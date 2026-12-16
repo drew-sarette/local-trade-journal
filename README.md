@@ -1,2 +1,131 @@
-# offline-trade-journal
-Offline trade journaling
+# Offline Trade Journal
+
+A personal futures trade journal that runs entirely in the browser. There is no server and no account: all data is stored locally in the browser's IndexedDB. It imports fills from Tradovate, groups them into trades, and lets you journal setups, grades, key levels, tags and notes, with stats on top.
+
+## Requirements
+
+- [Node.js](https://nodejs.org) LTS (includes `npm`)
+
+## Getting started
+
+```bash
+npm install        # once, to install dependencies
+npm run dev        # start the app at http://localhost:5173
+```
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server with live reload |
+| `npm test` | Run the unit tests once (`npm run test:watch` re-runs on save) |
+| `npm run typecheck` | Check TypeScript types |
+| `npm run build` | Type check and build the static site into `dist/` |
+| `npm run preview` | Serve the built `dist/` locally |
+
+## Using the journal
+
+### 1. Import trades from Tradovate
+
+Export the **Fills** report from Tradovate as CSV, then drop it on the **Import** page. You can drop several files at once.
+
+- Re-importing the same file or overlapping date ranges is safe: fills are matched by Tradovate's fill ID, and duplicates are skipped.
+- The account comes from the file's Account column. You can also type an account or leave it blank.
+- Times are stored in UTC. The import summary shows the timezone offset detected in the export (e.g. `UTC-6`).
+- If you drop the wrong report (Performance, Orders or Position History), the app tells you to export Fills instead.
+
+### 2. How fills become trades
+
+A trade runs from flat → position → flat, per account and contract.
+
+- Scaling in and partial exits stay in one trade.
+- A fill that reverses the position (long 2 → sell 5 → short 3) closes one trade and opens the next. Its quantity and commission are split between the two.
+- A position still open at the end of the data is an **open** trade. It is completed when later fills are imported.
+
+### 3. Journal each trade
+
+On a trade's page:
+
+- **Setup:** pick from your list, or create one with "+ New setup…".
+- **Grade:** one click, A+ to F. The scale is editable in Settings.
+- **Levels:** levels are names (PDH, VWAP, POC…) attached to a **day** and shared by that day's trades. Tick the ones the trade was taken at.
+- **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`).
+- **Notes**, **initial stop** (gives R), and **MAE / MFE** in points.
+
+Edits save automatically.
+
+### 4. MAE / MFE from TradingView bars (optional)
+
+Import your fills first. Then, in TradingView, export a **1-minute** chart of the contract you traded (chart menu → *Export chart data…*) and drop the CSV on the Import page, under "MAE/MFE from price bars".
+
+- **Use the specific contract**, e.g. `NQZ2026`, not the continuous `NQ1!`. After the roll, `NQ1!` shows the next month's prices, and the import will warn that your fills are outside the bars.
+- **One file can cover several products.** NQ bars also cover MNQ and NNQ trades, and the same goes for ES/MES, YM/MYM, RTY/M2K, CL/MCL and GC/MGC.
+- **The bars are used once and not stored.**
+- **Values you typed by hand are kept** unless you choose to replace them.
+- **Values are approximate.** A 1-minute bar's high and low cover the whole minute, including the moments before your entry and after your exit, so computed values can be slightly larger than what the trade actually experienced.
+
+### 5. Review
+
+- **Trades:** a sortable table with filters for date, contract, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them.
+- **Days:** each day's P&L, plus a day page with its trades, levels, day tags and notes.
+- **Stats:** for the current filter you get win rate, P&L, average win and loss, profit factor, expectancy and average R, plus breakdowns by setup, grade and tag.
+
+The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown and counted:
+
+| | Points (default) | $ |
+|---|---|---|
+| P&L | Per contract, **before fees** (avg exit − avg entry) | **Net** of fees, whole position |
+| MAE / MFE | Points per contract | × point value × contracts |
+| Winners / losers | Judged in points | Judged in net dollars |
+
+### 6. Settings
+
+- **General**
+  - **Display timezone** for times, and for which calendar day a trade belongs to (by its entry time).
+  - **Default fee per contract**, used only when the export has no commission.
+- **Contracts:** point value and tick size per product root. Changing a point value recalculates P&L.
+- **Setups, grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day.
+- **Storage:** whether the browser granted persistent storage.
+- **Backup:** see below.
+
+## Your data and backups
+
+Everything lives in this browser only, on this computer. Clearing site data, or using a different browser or computer, means starting empty.
+
+- **Export regularly.** Use Settings → Backup → **Export all data**. It downloads `trade-journal-backup-YYYY-MM-DD.json`. Keep it somewhere safe, such as a cloud drive.
+- **Restoring** a backup replaces all current data. The app shows what's in the file and asks for confirmation first, and it refuses files that aren't valid backups or that come from a newer version of the app.
+- The app asks the browser for **persistent storage**, so the browser won't clear the data on its own. Settings shows whether the browser agreed.
+
+## Project structure
+
+```
+src/
+  domain/   Pure TypeScript logic, no React or database; most of the unit tests are here
+            grouping.ts (fills → trades), stats.ts, filters.ts, excursion.ts (MAE/MFE),
+            contracts.ts (specs, symbol → root), time.ts, types.ts (the data model)
+  import/   CSV parsers. Column names are mapped in one place per source:
+            tradovateColumns.ts and TRADINGVIEW_COLUMNS in parseTradingView.ts
+  db/       Dexie (IndexedDB) schema and everything that reads or writes the database
+  ui/       React pages and components
+samples/    Example Tradovate and TradingView exports, used by the tests
+```
+
+## Design notes
+
+- **Data model:**
+  - **Sync-ready records:** every record has a UUID `id`, `createdAt`, `updatedAt` and a soft-delete `deleted` flag. This is in preparation for Google Drive sync, which will merge by `id` with last-write-wins on `updatedAt`.
+  - **Deterministic IDs:** imported fills, trades and days get UUIDs derived from their natural key, so importing the same CSV on two devices produces the same IDs.
+  - **Computed data and your data are separate:** trades are rebuilt from fills on every import or settings change, and your journal entries are stored separately under the same ID, so they are never overwritten.
+- **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
+  - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
+  - Version 2 removed stored price bars, and `src/db/schema.test.ts` tests that upgrade.
+- **Tradovate format changes:** if Tradovate renames a column, fix it in `src/import/tradovateColumns.ts`.
+
+## Not built yet
+
+These are out of scope for the MVP:
+
+- Google Drive sync
+- Screenshots UI (the `screenshots` table already exists)
+- Charts
+- Hosting
+
+The build is ready for static hosting such as GitHub Pages: it uses relative paths and hash-based URLs.
