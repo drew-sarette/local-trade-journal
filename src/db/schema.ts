@@ -1,0 +1,93 @@
+/**
+ * The IndexedDB database, via Dexie.
+ *
+ * In `stores()`, each string lists the primary key first, then the indexed fields
+ * (fields you can query/sort by quickly). Non-indexed fields are still stored; they
+ * just can't be searched by index. Prefixes: `&` = unique, `*` = one index entry per
+ * array element, `[a+b]` = compound index.
+ *
+ * SCHEMA CHANGES: never edit version(1). Add `db.version(2).stores({...}).upgrade(...)`
+ * below it and bump SCHEMA_VERSION; Dexie migrates existing data in place.
+ */
+import Dexie, { type Table } from 'dexie';
+import { DEFAULT_CONTRACT_SPECS } from '../domain/contracts';
+import { newBase, seedIdFor } from '../domain/ids';
+import type {
+  ContractSpec,
+  Day,
+  DayLevel,
+  Fill,
+  Grade,
+  ImportBatch,
+  LevelName,
+  PriceBar,
+  Screenshot,
+  Setting,
+  Setup,
+  Tag,
+  TagCategory,
+  Trade,
+  TradeJournal,
+} from '../domain/types';
+
+export const SCHEMA_VERSION = 1;
+export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
+export const DEFAULT_LEVEL_NAMES = ['PDH', 'PDL', 'PDC', 'ONH', 'ONL', 'VWAP', 'POC', 'VAH', 'VAL'];
+
+export class JournalDB extends Dexie {
+  fills!: Table<Fill, string>;
+  trades!: Table<Trade, string>;
+  tradeJournals!: Table<TradeJournal, string>;
+  days!: Table<Day, string>;
+  dayLevels!: Table<DayLevel, string>;
+  levelNames!: Table<LevelName, string>;
+  setups!: Table<Setup, string>;
+  grades!: Table<Grade, string>;
+  tagCategories!: Table<TagCategory, string>;
+  tags!: Table<Tag, string>;
+  contractSpecs!: Table<ContractSpec, string>;
+  priceBars!: Table<PriceBar, string>;
+  screenshots!: Table<Screenshot, string>;
+  importBatches!: Table<ImportBatch, string>;
+  settings!: Table<Setting, string>;
+
+  constructor(name = 'trade-journal') {
+    super(name);
+
+    this.version(1).stores({
+      fills: 'id, &externalId, [account+symbol], time, importBatchId',
+      trades: 'id, &key, entryTime, tradingDate, root, symbol, status',
+      tradeJournals: 'id, setupId, gradeId, *tagIds, *levelIds',
+      days: 'id, &date, *tagIds',
+      dayLevels: 'id, date, levelNameId',
+      levelNames: 'id, name',
+      setups: 'id, name',
+      grades: 'id, sortOrder',
+      tagCategories: 'id, name',
+      tags: 'id, name, categoryId',
+      contractSpecs: 'id, &root',
+      priceBars: 'id, [root+time]',
+      screenshots: 'id, tradeId, date',
+      importBatches: 'id, importedAt',
+      settings: 'id, &key',
+    });
+
+    // Runs once, when the database is first created: fill in sensible defaults.
+    // Seeded records get deterministic IDs so two devices seed identical records.
+    this.on('populate', (tx) => {
+      tx.table('contractSpecs').bulkAdd(
+        DEFAULT_CONTRACT_SPECS.map((s) => ({ ...newBase(seedIdFor('contractSpecs', s.root)), ...s })),
+      );
+      tx.table('grades').bulkAdd(
+        DEFAULT_GRADES.map((label, i) => ({ ...newBase(seedIdFor('grades', label)), label, sortOrder: i })),
+      );
+      tx.table('levelNames').bulkAdd(
+        DEFAULT_LEVEL_NAMES.map((name) => ({ ...newBase(seedIdFor('levelNames', name)), name, archived: false })),
+      );
+      tx.table('settings').add({ ...newBase(seedIdFor('settings', 'schemaVersion')), key: 'schemaVersion', value: SCHEMA_VERSION });
+    });
+  }
+}
+
+/** The app's single database instance. */
+export const db = new JournalDB();

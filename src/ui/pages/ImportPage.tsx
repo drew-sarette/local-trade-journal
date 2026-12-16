@@ -1,0 +1,179 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useState } from 'react';
+import { importTradovateFiles } from '../../db/importService';
+import { db } from '../../db/schema';
+import type { ImportSummary } from '../../domain/types';
+import { formatInZone } from '../../domain/time';
+import { useSettings } from '../hooks';
+
+export default function ImportPage() {
+  const settings = useSettings();
+  const [useFileAccount, setUseFileAccount] = useState(true);
+  const [account, setAccount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Prefill the account box with the last account used.
+  useEffect(() => setAccount(settings.lastImportAccount), [settings.lastImportAccount]);
+
+  const counts = useLiveQuery(async () => ({
+    fills: await db.fills.count(),
+    trades: (await db.trades.toArray()).filter((t) => !t.deleted).length,
+  }));
+  const batches = useLiveQuery(() => db.importBatches.orderBy('importedAt').reverse().limit(10).toArray(), []);
+
+  async function handleFiles(fileList: FileList | null) {
+    const files = Array.from(fileList ?? []).filter((f) => f.name.toLowerCase().endsWith('.csv'));
+    if (files.length === 0) return;
+    setBusy(true);
+    setError(null);
+    setSummary(null);
+    try {
+      const loaded = await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() })));
+      const result = await importTradovateFiles(db, loaded, {
+        accountOverride: useFileAccount ? null : account.trim(),
+      });
+      setSummary(result);
+    } catch (e) {
+      console.error(e);
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <h1>Import Tradovate fills</h1>
+      <p className="muted">
+        Export the <strong>Fills</strong> report from Tradovate as CSV and drop one or more files below. Fills you
+        already imported are skipped automatically, so overlapping date ranges are fine.
+      </p>
+
+      <fieldset className="card">
+        <legend>Account</legend>
+        <label className="row">
+          <input type="radio" checked={useFileAccount} onChange={() => setUseFileAccount(true)} />
+          Use the Account column from the file
+        </label>
+        <label className="row">
+          <input type="radio" checked={!useFileAccount} onChange={() => setUseFileAccount(false)} />
+          Set account:
+          <input
+            type="text"
+            value={account}
+            placeholder="(blank)"
+            disabled={useFileAccount}
+            onChange={(e) => setAccount(e.target.value)}
+          />
+        </label>
+      </fieldset>
+
+      {/* A <label> wrapping a hidden file input: clicking anywhere opens the file picker. */}
+      <label
+        className={`dropzone ${dragOver ? 'dragover' : ''} ${busy ? 'busy' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault(); // required to allow dropping
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          void handleFiles(e.dataTransfer.files);
+        }}
+      >
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          multiple
+          hidden
+          disabled={busy}
+          onChange={(e) => {
+            void handleFiles(e.target.files);
+            e.target.value = ''; // allow choosing the same file again
+          }}
+        />
+        {busy ? 'Importing…' : 'Drop CSV files here, or click to choose'}
+      </label>
+
+      {error && <div className="card error">Import failed: {error}</div>}
+      {summary && <SummaryCard summary={summary} />}
+
+      <p className="muted">
+        In the journal: {counts?.fills ?? 0} fills, {counts?.trades ?? 0} trades.
+      </p>
+
+      {batches && batches.length > 0 && (
+        <section>
+          <h2>Recent imports</h2>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Files</th>
+                <th className="num">Read</th>
+                <th className="num">New</th>
+                <th className="num">Duplicates</th>
+                <th className="num">Trades created</th>
+                <th className="num">Trades updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {batches.map((b) => (
+                <tr key={b.id}>
+                  <td>{formatInZone(b.importedAt, settings.displayTimeZone, 'MM/dd/yyyy HH:mm')}</td>
+                  <td>{b.fileName}</td>
+                  <td className="num">{b.summary.fillsRead}</td>
+                  <td className="num">{b.summary.newFills}</td>
+                  <td className="num">{b.summary.duplicatesSkipped}</td>
+                  <td className="num">{b.summary.tradesCreated}</td>
+                  <td className="num">{b.summary.tradesUpdated}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function SummaryCard({ summary: s }: { summary: ImportSummary }) {
+  const stats: [string, number][] = [
+    ['Fills read', s.fillsRead],
+    ['New fills', s.newFills],
+    ['Duplicates skipped', s.duplicatesSkipped],
+    ['Trades created', s.tradesCreated],
+    ['Trades updated', s.tradesUpdated],
+  ];
+  if (s.tradesRemoved) stats.push(['Trades removed', s.tradesRemoved]);
+
+  return (
+    <div className="card">
+      <h2>Import summary</h2>
+      <div className="stat-grid">
+        {stats.map(([label, value]) => (
+          <div key={label} className="stat">
+            <div className="stat-value">{value}</div>
+            <div className="stat-label">{label}</div>
+          </div>
+        ))}
+      </div>
+      {s.detectedOffset && (
+        <p className="muted">
+          Export timezone detected: {s.detectedOffset}. Times are stored in UTC.
+        </p>
+      )}
+      {s.warnings.length > 0 && (
+        <ul className="warnings">
+          {s.warnings.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

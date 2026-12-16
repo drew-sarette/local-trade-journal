@@ -37,10 +37,10 @@ export function dedupeFills<T extends { externalId: string }>(
   return { newFills, duplicates };
 }
 
-export interface ReconcileResult<S> {
-  created: ComputedTrade[];
+export interface ReconcileResult<C, S> {
+  created: C[];
   /** Pairs of (stored trade, new computed values) where something changed. */
-  updated: { stored: S; next: ComputedTrade }[];
+  updated: { stored: S; next: C }[];
   unchanged: number;
   /** Stored trades that no longer exist in the new grouping. */
   removed: S[];
@@ -48,15 +48,17 @@ export interface ReconcileResult<S> {
 
 /**
  * Compare freshly computed trades against stored (non-deleted) trades by `key`.
- * `stored` can be full Trade records; only `key` and the computed fields are compared.
+ * Every field of a computed trade is compared; `stored` can be full Trade records with
+ * extra database fields (id, timestamps), which are ignored. The computed objects may also
+ * carry extra fields (e.g. tradingDate) and those are compared too.
  */
-export function reconcileTrades<S extends ComputedTrade>(
+export function reconcileTrades<C extends ComputedTrade, S extends C>(
   stored: S[],
-  computed: ComputedTrade[],
-): ReconcileResult<S> {
+  computed: C[],
+): ReconcileResult<C, S> {
   const storedByKey = new Map(stored.map((t) => [t.key, t]));
   const computedKeys = new Set(computed.map((t) => t.key));
-  const result: ReconcileResult<S> = { created: [], updated: [], unchanged: 0, removed: [] };
+  const result: ReconcileResult<C, S> = { created: [], updated: [], unchanged: 0, removed: [] };
 
   for (const next of computed) {
     const existing = storedByKey.get(next.key);
@@ -70,8 +72,8 @@ export function reconcileTrades<S extends ComputedTrade>(
   return result;
 }
 
-/** True if any computed field differs (ignores id, timestamps and other database fields). */
-function computedFieldsDiffer(a: ComputedTrade, b: ComputedTrade): boolean {
-  const keys = Object.keys(b) as (keyof ComputedTrade)[];
+/** True if any field of the computed trade `b` differs in `a`. */
+function computedFieldsDiffer<C extends ComputedTrade>(a: C, b: C): boolean {
+  const keys = Object.keys(b) as (keyof C)[];
   return keys.some((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 }

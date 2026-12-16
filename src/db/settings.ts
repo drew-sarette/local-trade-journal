@@ -1,0 +1,50 @@
+/**
+ * Typed access to the key/value `settings` table.
+ * Each setting has a default, used until the user changes it.
+ */
+import { newBase, nowIso, seedIdFor } from '../domain/ids';
+import { browserTimeZone } from '../domain/time';
+import type { JournalDB } from './schema';
+
+export interface Settings {
+  /** IANA timezone for displaying times and assigning trades to calendar days. */
+  displayTimeZone: string;
+  /** Dollars per contract per side, used when a fill has no commission in the export. */
+  defaultFeePerContract: number;
+  /** Result of navigator.storage.persist(); null = not asked yet. */
+  storagePersisted: boolean | null;
+  /** Last account typed on the import page. */
+  lastImportAccount: string;
+  schemaVersion: number;
+}
+
+export const SETTING_DEFAULTS: Settings = {
+  displayTimeZone: browserTimeZone(),
+  defaultFeePerContract: 0,
+  storagePersisted: null,
+  lastImportAccount: '',
+  schemaVersion: 1,
+};
+
+export async function getSetting<K extends keyof Settings>(db: JournalDB, key: K): Promise<Settings[K]> {
+  const row = await db.settings.where('key').equals(key).first();
+  return row && !row.deleted ? (row.value as Settings[K]) : SETTING_DEFAULTS[key];
+}
+
+export async function getAllSettings(db: JournalDB): Promise<Settings> {
+  const rows = await db.settings.toArray();
+  const result = { ...SETTING_DEFAULTS };
+  for (const row of rows) {
+    if (!row.deleted && row.key in result) (result as Record<string, unknown>)[row.key] = row.value;
+  }
+  return result;
+}
+
+export async function setSetting<K extends keyof Settings>(db: JournalDB, key: K, value: Settings[K]): Promise<void> {
+  const existing = await db.settings.where('key').equals(key).first();
+  if (existing) {
+    await db.settings.update(existing.id, { value, updatedAt: nowIso(), deleted: false });
+  } else {
+    await db.settings.add({ ...newBase(seedIdFor('settings', key)), key, value });
+  }
+}
