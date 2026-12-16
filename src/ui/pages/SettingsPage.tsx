@@ -1,6 +1,7 @@
 import { GradeManager, NamedListManager } from '../components/ListManagers';
+import TagManager from '../components/TagManager';
 
-/** Settings. More sections (contracts, timezone, fees, tags, backup) are added in later steps. */
+/** Settings. More sections (contracts, timezone, fees, backup) are added in later steps. */
 export default function SettingsPage() {
   return (
     <div className="stack">
@@ -17,6 +18,7 @@ export default function SettingsPage() {
           title="Level names"
           help='Reusable names for daily key levels, e.g. "PDH", "VWAP", "ONL".'
         />
+        <TagManager />
       </div>
     </div>
   );

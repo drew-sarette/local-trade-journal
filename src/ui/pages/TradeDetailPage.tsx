@@ -12,6 +12,7 @@ import DayLevelsEditor from '../components/DayLevelsEditor';
 import { AutoSaveTextarea, NumberField } from '../components/fields';
 import GradePicker from '../components/GradePicker';
 import QuickAddSelect from '../components/QuickAddSelect';
+import TagInput from '../components/TagInput';
 import { formatDate, formatMoney, formatPrice, formatR, pnlClass } from '../format';
 import { useSettings } from '../hooks';
 
@@ -177,6 +178,11 @@ export default function TradeDetailPage() {
               <div>{formatMoney(excursionDollars(journal.mfePoints, trade, pointValue)) || '—'}</div>
             </div>
           </div>
+          <label className="stack-tight">
+            Tags
+            <TagInput value={journal.tagIds} onChange={(tagIds) => save({ tagIds })} />
+          </label>
+
           <p className="muted small">
             MAE/MFE are measured per contract from the average entry price
             {journal.excursionSource && <> · source: {journal.excursionSource === 'bars' ? 'computed (1-min bars)' : 'manual'}</>}

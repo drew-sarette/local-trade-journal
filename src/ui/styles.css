@@ -409,3 +409,87 @@ button:disabled {
   opacity: 0.35;
   cursor: default;
 }
+
+/* ---------- Tags ---------- */
+code {
+  background: var(--bg);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.taginput {
+  position: relative;
+}
+.taginput-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 3px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+}
+.taginput-box:focus-within {
+  border-color: var(--accent);
+}
+.taginput-box input {
+  flex: 1;
+  min-width: 140px;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 2px;
+}
+.taginput-chip {
+  display: inline-flex;
+  align-items: center;
+}
+.taginput-chip .chip {
+  margin-right: 2px;
+}
+.taginput-menu {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  color: var(--text);
+}
+.taginput-menu li {
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.taginput-menu li.active {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.tag-manager {
+  grid-column: 1 / -1;
+}
+.tag-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.tag-row {
+  padding-left: 24px;
+}
+input[type='color'] {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}

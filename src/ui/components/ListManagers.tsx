@@ -15,7 +15,7 @@ import {
 import { db } from '../../db/schema';
 
 /** A text box that saves on blur/Enter; reverts and shows the error if saving fails. */
-function InlineRename({ value, onSave }: { value: string; onSave: (v: string) => Promise<void> }) {
+export function InlineRename({ value, onSave }: { value: string; onSave: (v: string) => Promise<void> }) {
   const [text, setText] = useState(value);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setText(value), [value]); // show renames made elsewhere
@@ -44,7 +44,7 @@ function InlineRename({ value, onSave }: { value: string; onSave: (v: string) =>
 }
 
 /** Add box: type a name and press Enter. */
-function AddBox({ placeholder, onAdd }: { placeholder: string; onAdd: (name: string) => Promise<unknown> }) {
+export function AddBox({ placeholder, onAdd }: { placeholder: string; onAdd: (name: string) => Promise<unknown> }) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   async function add() {
