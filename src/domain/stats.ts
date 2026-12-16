@@ -1,9 +1,12 @@
 /**
  * Performance statistics for a set of trades. Pure.
  *
- * Definitions (all money is NET of fees):
+ * Every amount is in the chosen unit: dollars NET of fees, or points per contract BEFORE
+ * fees (see Unit in tradeRows.ts). Wins and losses are judged in that unit too.
+ *
+ * Definitions:
  * - Only closed trades count; open trades are reported separately.
- * - Win = net P&L > 0, loss = net P&L < 0, breakeven = exactly 0.
+ * - Win = P&L > 0, loss = P&L < 0, breakeven = exactly 0.
  * - Win rate      = wins ÷ closed trades (breakevens count as "not a win").
  * - Average win   = total of winning trades ÷ number of wins.
  * - Average loss  = total of losing trades ÷ number of losses (a negative number).
@@ -11,7 +14,7 @@
  * - Expectancy    = net P&L ÷ closed trades (what an average trade made).
  * - Average R     = mean of R over trades that have a stop set.
  */
-import type { TradeRow } from './tradeRows';
+import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 
 export interface Stats {
   trades: number; // closed trades
@@ -36,7 +39,7 @@ export interface Stats {
 
 const cents = (x: number) => Math.round(x * 100) / 100;
 
-export function computeStats(rows: TradeRow[]): Stats {
+export function computeStats(rows: TradeRow[], unit: Unit = 'dollars'): Stats {
   let wins = 0;
   let losses = 0;
   let breakeven = 0;
@@ -50,7 +53,7 @@ export function computeStats(rows: TradeRow[]): Stats {
   let openTrades = 0;
 
   for (const row of rows) {
-    const pnl = row.trade.pnlNet;
+    const pnl = pnlIn(row, unit);
     if (pnl === null) {
       openTrades++;
       continue;
@@ -109,7 +112,7 @@ export const NONE_KEY = '__none__';
  * to: a trade with several tags counts once in EACH of its tags' groups. A trade with no
  * keys goes into the NONE_KEY group. Groups are sorted by net P&L, best first.
  */
-export function breakdown(rows: TradeRow[], keysOf: (row: TradeRow) => string[]): Breakdown[] {
+export function breakdown(rows: TradeRow[], keysOf: (row: TradeRow) => string[], unit: Unit = 'dollars'): Breakdown[] {
   const groups = new Map<string, TradeRow[]>();
   for (const row of rows) {
     const keys = keysOf(row);
@@ -120,6 +123,6 @@ export function breakdown(rows: TradeRow[], keysOf: (row: TradeRow) => string[])
     }
   }
   return [...groups.entries()]
-    .map(([key, list]) => ({ key, stats: computeStats(list) }))
+    .map(([key, list]) => ({ key, stats: computeStats(list, unit) }))
     .sort((a, b) => b.stats.net - a.stats.net);
 }

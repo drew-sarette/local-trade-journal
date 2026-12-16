@@ -2,14 +2,16 @@ import { Link, useSearchParams } from 'react-router';
 import { applyFilter, filterToParams } from '../../domain/filters';
 import FilterBar from '../components/FilterBar';
 import TradesTable, { type SortState } from '../components/TradesTable';
-import { formatMoney, pnlClass } from '../format';
-import { useJournalData, useSettings, useTradeFilter } from '../hooks';
+import { pnlIn } from '../../domain/tradeRows';
+import { formatAmount, pnlClass } from '../format';
+import { useJournalData, useSettings, useTradeFilter, useUnit } from '../hooks';
 
 export default function TradesPage() {
   const data = useJournalData();
   const settings = useSettings();
   const [filter, setFilter] = useTradeFilter();
   const [params, setParams] = useSearchParams();
+  const [unit] = useUnit();
 
   if (!data) return <p className="muted">Loading…</p>;
 
@@ -38,8 +40,8 @@ export default function TradesPage() {
       { replace: true },
     );
 
-  const filtered = applyFilter(data.rows, filter);
-  const totalNet = filtered.reduce((sum, r) => sum + (r.trade.pnlNet ?? 0), 0);
+  const filtered = applyFilter(data.rows, filter, unit);
+  const total = Math.round(filtered.reduce((sum, r) => sum + (pnlIn(r, unit) ?? 0), 0) * 100) / 100;
 
   return (
     <div className="stack">
@@ -47,8 +49,8 @@ export default function TradesPage() {
         <h1>Trades</h1>
         <div className="row">
           <span className="muted">
-            {filtered.length} of {data.rows.length} trades · Net{' '}
-            <strong className={pnlClass(totalNet)}>{formatMoney(totalNet)}</strong>
+            {filtered.length} of {data.rows.length} trades · {unit === 'points' ? 'P&L' : 'Net'}{' '}
+            <strong className={pnlClass(total)}>{formatAmount(total, unit)}</strong>
           </span>
           <Link to={`/stats?${filterToParams(filter).toString()}`}>Stats for these trades →</Link>
         </div>
@@ -60,6 +62,7 @@ export default function TradesPage() {
         rows={filtered}
         data={data}
         timeZone={settings.displayTimeZone}
+        unit={unit}
         sort={sort}
         onSort={setSort}
         emptyText="No trades match these filters."

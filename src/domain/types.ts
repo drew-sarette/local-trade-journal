@@ -152,16 +152,6 @@ export interface ContractSpec extends BaseRecord {
   tickSize: number;
 }
 
-/** One 1-minute OHLC bar, used to compute MAE/MFE. */
-export interface PriceBar extends BaseRecord {
-  root: string;
-  time: string; // bar open time, UTC ISO
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-}
-
 /** Planned for later; no UI in the MVP. */
 export interface Screenshot extends BaseRecord {
   tradeId: string | null;

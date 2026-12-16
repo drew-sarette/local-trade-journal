@@ -5,6 +5,7 @@ import { db } from '../../db/schema';
 import type { ImportSummary } from '../../domain/types';
 import { formatInZone } from '../../domain/time';
 import { useSettings } from '../hooks';
+import BarImport from '../components/BarImport';
 
 export default function ImportPage() {
   const settings = useSettings();
@@ -46,7 +47,8 @@ export default function ImportPage() {
 
   return (
     <div className="stack">
-      <h1>Import Tradovate fills</h1>
+      <h1>Import</h1>
+      <h2>Tradovate fills</h2>
       <p className="muted">
         Export the <strong>Fills</strong> report from Tradovate as CSV and drop one or more files below. Fills you
         already imported are skipped automatically, so overlapping date ranges are fine.
@@ -137,6 +139,9 @@ export default function ImportPage() {
           </table>
         </section>
       )}
+
+      <hr />
+      <BarImport />
     </div>
   );
 }

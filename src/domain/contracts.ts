@@ -29,10 +29,30 @@ export const DEFAULT_CONTRACT_SPECS: SpecDefaults[] = [
 ];
 
 // Lazy `+?` so "M2KZ6" gives root "M2K" (not "M2KZ" + "6").
-const SYMBOL_RE = /^([A-Z0-9]+?)([FGHJKMNQUVXZ])(\d{1,2})$/;
+// Years can be 1, 2 or 4 digits: NQZ6, NQZ26, NQZ2026 (TradingView uses 4).
+const SYMBOL_RE = /^([A-Z0-9]+?)([FGHJKMNQUVXZ])(\d{1,2}|\d{4})$/;
 
 /** "NQZ6" -> "NQ". Returns the input unchanged if it doesn't look like a futures symbol. */
 export function symbolToRoot(symbol: string): string {
   const m = SYMBOL_RE.exec(symbol.trim().toUpperCase());
   return m ? m[1] : symbol.trim().toUpperCase();
+}
+
+/**
+ * Products that track the same underlying at the same prices. Price bars of any member
+ * can be used for MAE/MFE of the others (NQ bars for an MNQ trade, and so on).
+ */
+const PRODUCT_FAMILIES: string[][] = [
+  ['NQ', 'MNQ', 'NNQ'],
+  ['ES', 'MES'],
+  ['YM', 'MYM'],
+  ['RTY', 'M2K'],
+  ['CL', 'MCL'],
+  ['GC', 'MGC'],
+];
+
+/** Roots whose bars can be used for `root`, its own root first. */
+export function barRootsFor(root: string): string[] {
+  const family = PRODUCT_FAMILIES.find((f) => f.includes(root)) ?? [root];
+  return [root, ...family.filter((r) => r !== root)];
 }

@@ -6,12 +6,13 @@
  * just can't be searched by index. Prefixes: `&` = unique, `*` = one index entry per
  * array element, `[a+b]` = compound index.
  *
- * SCHEMA CHANGES: never edit version(1). Add `db.version(2).stores({...}).upgrade(...)`
- * below it and bump SCHEMA_VERSION; Dexie migrates existing data in place.
+ * SCHEMA CHANGES: never edit an existing version. Add the next one, e.g.
+ * `this.version(3).stores({...}).upgrade(...)`, below the others and bump SCHEMA_VERSION;
+ * Dexie upgrades existing databases in place. Only list tables that change.
  */
 import Dexie, { type Table } from 'dexie';
 import { DEFAULT_CONTRACT_SPECS } from '../domain/contracts';
-import { newBase, seedIdFor } from '../domain/ids';
+import { newBase, nowIso, seedIdFor } from '../domain/ids';
 import type {
   ContractSpec,
   Day,
@@ -20,7 +21,6 @@ import type {
   Grade,
   ImportBatch,
   LevelName,
-  PriceBar,
   Screenshot,
   Setting,
   Setup,
@@ -30,7 +30,7 @@ import type {
   TradeJournal,
 } from '../domain/types';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
 export const DEFAULT_LEVEL_NAMES = ['PDH', 'PDL', 'PDC', 'ONH', 'ONL', 'VWAP', 'POC', 'VAH', 'VAL'];
 
@@ -46,7 +46,6 @@ export class JournalDB extends Dexie {
   tagCategories!: Table<TagCategory, string>;
   tags!: Table<Tag, string>;
   contractSpecs!: Table<ContractSpec, string>;
-  priceBars!: Table<PriceBar, string>;
   screenshots!: Table<Screenshot, string>;
   importBatches!: Table<ImportBatch, string>;
   settings!: Table<Setting, string>;
@@ -71,6 +70,18 @@ export class JournalDB extends Dexie {
       importBatches: 'id, importedAt',
       settings: 'id, &key',
     });
+
+    // Version 2: price bars are no longer stored (they're used once to compute MAE/MFE and
+    // discarded). `null` tells Dexie to delete the table. Nothing else changes.
+    this.version(2)
+      .stores({ priceBars: null })
+      .upgrade(async (tx) => {
+        await tx
+          .table('settings')
+          .where('key')
+          .equals('schemaVersion')
+          .modify({ value: 2, updatedAt: nowIso() });
+      });
 
     // Runs once, when the database is first created: fill in sensible defaults.
     // Seeded records get deterministic IDs so two devices seed identical records.

@@ -4,6 +4,24 @@
  */
 import type { DayLevel, Trade, TradeJournal } from './types';
 
+/**
+ * How P&L and excursions are shown and counted.
+ * - points: per contract, before fees (avg exit − avg entry; MAE/MFE points). Comparable across NQ/MNQ/NNQ.
+ * - dollars: net of fees for P&L; MAE/MFE × point value × contracts.
+ */
+export type Unit = 'points' | 'dollars';
+
+/** A trade's P&L in the chosen unit (null while open). */
+export function pnlIn(row: TradeRow, unit: Unit): number | null {
+  return unit === 'points' ? row.trade.pnlPoints : row.trade.pnlNet;
+}
+
+/** MAE or MFE in the chosen unit (null if not set). */
+export function excursionIn(row: TradeRow, which: 'mae' | 'mfe', unit: Unit): number | null {
+  if (which === 'mae') return unit === 'points' ? row.maePoints : row.maeDollars;
+  return unit === 'points' ? row.mfePoints : row.mfeDollars;
+}
+
 export interface TradeRow {
   trade: Trade;
   journal: TradeJournal | null;
@@ -13,6 +31,8 @@ export interface TradeRow {
   tagIds: string[];
   /** Level *names* (e.g. "PDH") the trade was taken at, via the day's levels. */
   levelNameIds: string[];
+  maePoints: number | null;
+  mfePoints: number | null;
   /** Net P&L in R (multiples of initial risk), if a stop price is set. */
   r: number | null;
   maeDollars: number | null;
@@ -44,6 +64,8 @@ export function buildTradeRows(
         gradeId: journal?.gradeId ?? null,
         tagIds: journal?.tagIds ?? [],
         levelNameIds: [...new Set(levelNameIds)],
+        maePoints: journal?.maePoints ?? null,
+        mfePoints: journal?.mfePoints ?? null,
         r: rMultiple(trade, journal?.stopPrice ?? null, pointValue),
         maeDollars: excursionDollars(journal?.maePoints ?? null, trade, pointValue),
         mfeDollars: excursionDollars(journal?.mfePoints ?? null, trade, pointValue),

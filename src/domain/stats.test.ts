@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { breakdown, computeStats, NONE_KEY } from './stats';
 import type { TradeRow } from './tradeRows';
 
-const row = (pnlNet: number | null, extra: Partial<TradeRow> = {}, fees = 1): TradeRow =>
-  ({ trade: { pnlNet, fees }, r: null, setupId: null, tagIds: [], ...extra }) as unknown as TradeRow;
+const row = (pnlNet: number | null, extra: Partial<TradeRow> = {}, fees = 1, pnlPoints: number | null = pnlNet): TradeRow =>
+  ({ trade: { pnlNet, pnlPoints, fees }, r: null, setupId: null, tagIds: [], ...extra }) as unknown as TradeRow;
 
 describe('computeStats', () => {
   const s = computeStats([
@@ -51,5 +51,14 @@ describe('breakdown', () => {
   it('a trade with several tags counts in each tag', () => {
     const groups = breakdown([row(10, { tagIds: ['x', 'y'] }), row(-4, { tagIds: ['y'] })], (r) => r.tagIds);
     expect(Object.fromEntries(groups.map((g) => [g.key, g.stats.trades]))).toEqual({ x: 1, y: 2 });
+  });
+});
+
+describe('points', () => {
+  it('uses per-contract points before fees, judging wins in points', () => {
+    // +0.25 pts but -$0.28 after fees: a win in points, a loss in dollars.
+    const scalp = row(-0.28, {}, 0.78, 0.25);
+    expect(computeStats([scalp], 'points')).toMatchObject({ wins: 1, losses: 0, net: 0.25 });
+    expect(computeStats([scalp], 'dollars')).toMatchObject({ wins: 0, losses: 1, net: -0.28 });
   });
 });

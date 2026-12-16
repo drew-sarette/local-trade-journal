@@ -1,12 +1,12 @@
 /** Per-day summaries. Pure. */
-import type { TradeRow } from './tradeRows';
+import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 
 export interface DaySummary {
   date: string; // "YYYY-MM-DD"
   trades: number;
   wins: number;
   losses: number;
-  /** Sum of net P&L of closed trades. */
+  /** Sum of P&L of closed trades, in the chosen unit. */
   net: number;
   fees: number;
   openTrades: number;
@@ -16,7 +16,7 @@ export interface DaySummary {
  * Summaries for every date that has trades, plus `extraDates` (days with only notes,
  * tags or levels). Newest first.
  */
-export function summarizeDays(rows: TradeRow[], extraDates: Iterable<string> = []): DaySummary[] {
+export function summarizeDays(rows: TradeRow[], extraDates: Iterable<string> = [], unit: Unit = 'dollars'): DaySummary[] {
   const byDate = new Map<string, DaySummary>();
   const get = (date: string) => {
     let s = byDate.get(date);
@@ -27,15 +27,16 @@ export function summarizeDays(rows: TradeRow[], extraDates: Iterable<string> = [
     return s;
   };
 
-  for (const { trade } of rows) {
-    const s = get(trade.tradingDate);
+  for (const row of rows) {
+    const s = get(row.trade.tradingDate);
+    const pnl = pnlIn(row, unit);
     s.trades++;
-    s.fees += trade.fees;
-    if (trade.pnlNet === null) s.openTrades++;
+    s.fees += row.trade.fees;
+    if (pnl === null) s.openTrades++;
     else {
-      s.net += trade.pnlNet;
-      if (trade.pnlNet > 0) s.wins++;
-      if (trade.pnlNet < 0) s.losses++;
+      s.net += pnl;
+      if (pnl > 0) s.wins++;
+      if (pnl < 0) s.losses++;
     }
   }
   for (const date of extraDates) get(date);

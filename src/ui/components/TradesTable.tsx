@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { sortRows, type SortValue } from '../../domain/filters';
-import type { TradeRow } from '../../domain/tradeRows';
+import { excursionIn, pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
 import { formatInZone } from '../../domain/time';
-import { formatDate, formatMoney, formatPrice, formatR, pnlClass } from '../format';
+import { formatAmount, formatDate, formatPrice, formatR, pnlClass } from '../format';
 import type { JournalData } from '../hooks';
 import TagChip from './TagChip';
 
@@ -16,7 +16,8 @@ export interface Column {
   render: (row: TradeRow) => ReactNode;
 }
 
-export function buildColumns(data: JournalData, timeZone: string): Column[] {
+export function buildColumns(data: JournalData, timeZone: string, unit: Unit): Column[] {
+  const pts = unit === 'points';
   const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone, 'HH:mm:ss') : '');
   return [
     { id: 'date', label: 'Date', sortValue: (r) => r.trade.entryTime, render: (r) => formatDate(r.trade.tradingDate) },
@@ -39,14 +40,26 @@ export function buildColumns(data: JournalData, timeZone: string): Column[] {
     { id: 'exitPrice', label: 'Exit price', numeric: true, sortValue: (r) => r.trade.avgExit, render: (r) => formatPrice(r.trade.avgExit) },
     {
       id: 'pnl',
-      label: 'Net P&L',
+      label: pts ? 'P&L (pts)' : 'Net P&L',
       numeric: true,
-      sortValue: (r) => r.trade.pnlNet,
-      render: (r) => <span className={pnlClass(r.trade.pnlNet)}>{formatMoney(r.trade.pnlNet)}</span>,
+      sortValue: (r) => pnlIn(r, unit),
+      render: (r) => <span className={pnlClass(pnlIn(r, unit))}>{formatAmount(pnlIn(r, unit), unit)}</span>,
     },
     { id: 'r', label: 'R', numeric: true, sortValue: (r) => r.r, render: (r) => <span className={pnlClass(r.r)}>{formatR(r.r)}</span> },
-    { id: 'mae', label: 'MAE', numeric: true, sortValue: (r) => r.maeDollars, render: (r) => formatMoney(r.maeDollars) },
-    { id: 'mfe', label: 'MFE', numeric: true, sortValue: (r) => r.mfeDollars, render: (r) => formatMoney(r.mfeDollars) },
+    {
+      id: 'mae',
+      label: pts ? 'MAE (pts)' : 'MAE ($)',
+      numeric: true,
+      sortValue: (r) => excursionIn(r, 'mae', unit),
+      render: (r) => formatAmount(excursionIn(r, 'mae', unit), unit, false),
+    },
+    {
+      id: 'mfe',
+      label: pts ? 'MFE (pts)' : 'MFE ($)',
+      numeric: true,
+      sortValue: (r) => excursionIn(r, 'mfe', unit),
+      render: (r) => formatAmount(excursionIn(r, 'mfe', unit), unit, false),
+    },
     {
       id: 'setup',
       label: 'Setup',
@@ -80,6 +93,7 @@ interface Props {
   rows: TradeRow[];
   data: JournalData;
   timeZone: string;
+  unit: Unit;
   /** If given, rows are sorted by this column and headers are clickable. Otherwise rows are shown as given. */
   sort?: SortState;
   onSort?: (next: SortState) => void;
@@ -89,9 +103,9 @@ interface Props {
 }
 
 /** The trades table, shared by the trades list and the day view. Click a row to open the trade. */
-export default function TradesTable({ rows, data, timeZone, sort, onSort, hide = [], emptyText }: Props) {
+export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, hide = [], emptyText }: Props) {
   const navigate = useNavigate();
-  const columns = buildColumns(data, timeZone).filter((c) => !hide.includes(c.id));
+  const columns = buildColumns(data, timeZone, unit).filter((c) => !hide.includes(c.id));
   const sortColumn = sort ? (columns.find((c) => c.id === sort.id && c.sortValue) ?? columns[0]) : null;
   const shown = sort && sortColumn?.sortValue ? sortRows(rows, sortColumn.sortValue, sort.order) : rows;
 

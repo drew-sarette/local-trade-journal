@@ -4,7 +4,7 @@
  */
 import { newBase, nowIso, seedIdFor } from '../domain/ids';
 import { browserTimeZone } from '../domain/time';
-import type { JournalDB } from './schema';
+import { SCHEMA_VERSION, type JournalDB } from './schema';
 
 export interface Settings {
   /** IANA timezone for displaying times and assigning trades to calendar days. */
@@ -13,6 +13,8 @@ export interface Settings {
   defaultFeePerContract: number;
   /** Result of navigator.storage.persist(); null = not asked yet. */
   storagePersisted: boolean | null;
+  /** Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net). */
+  amountUnit: 'points' | 'dollars';
   /** Last account typed on the import page. */
   lastImportAccount: string;
   schemaVersion: number;
@@ -22,8 +24,9 @@ export const SETTING_DEFAULTS: Settings = {
   displayTimeZone: browserTimeZone(),
   defaultFeePerContract: 0,
   storagePersisted: null,
+  amountUnit: 'points',
   lastImportAccount: '',
-  schemaVersion: 1,
+  schemaVersion: SCHEMA_VERSION,
 };
 
 export async function getSetting<K extends keyof Settings>(db: JournalDB, key: K): Promise<Settings[K]> {

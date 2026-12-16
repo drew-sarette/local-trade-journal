@@ -13,13 +13,14 @@ import { AutoSaveTextarea, NumberField } from '../components/fields';
 import GradePicker from '../components/GradePicker';
 import QuickAddSelect from '../components/QuickAddSelect';
 import TagInput from '../components/TagInput';
-import { formatDate, formatMoney, formatPrice, formatR, pnlClass } from '../format';
-import { useSettings } from '../hooks';
+import { formatAmount, formatDate, formatMoney, formatPrice, formatR, pnlClass } from '../format';
+import { useSettings, useUnit } from '../hooks';
 
 export default function TradeDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const settings = useSettings();
+  const [unit] = useUnit();
   const tz = settings.displayTimeZone;
 
   // Load the trade, its journal entry, its fills and its contract spec together.
@@ -76,7 +77,10 @@ export default function TradeDetailPage() {
           <span className="muted">· {formatDate(trade.tradingDate)}</span>
           {trade.status === 'open' && <span className="badge">Open</span>}
         </h1>
-        <div className={`headline-pnl ${pnlClass(trade.pnlNet)}`}>{formatMoney(trade.pnlNet)}</div>
+        {/* Headline in the chosen unit; the Trade card below shows both. */}
+        <div className={`headline-pnl ${pnlClass(unit === 'points' ? trade.pnlPoints : trade.pnlNet)}`}>
+          {formatAmount(unit === 'points' ? trade.pnlPoints : trade.pnlNet, unit)}
+        </div>
       </div>
 
       {trade.deleted && (
@@ -187,6 +191,8 @@ export default function TradeDetailPage() {
             MAE/MFE are measured per contract from the average entry price
             {journal.excursionSource && <> · source: {journal.excursionSource === 'bars' ? 'computed (1-min bars)' : 'manual'}</>}
             .
+            {journal.excursionSource === 'bars' &&
+              ' 1-minute bars approximate the true extremes (the entry and exit minutes include prices from before entry and after exit). Typing a value makes it manual.'}
           </p>
 
           <label className="stack-tight">

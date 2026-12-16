@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router';
+import { useUnit } from './hooks';
 import DayPage from './pages/DayPage';
 import DaysPage from './pages/DaysPage';
 import ImportPage from './pages/ImportPage';
@@ -9,6 +10,7 @@ import TradesPage from './pages/TradesPage';
 
 /** App shell: top navigation + the page for the current URL. */
 export default function App() {
+  const [unit, setUnit] = useUnit();
   return (
     <div className="app">
       <header className="topbar">
@@ -20,6 +22,15 @@ export default function App() {
           <NavLink to="/import">Import</NavLink>
           <NavLink to="/settings">Settings</NavLink>
         </nav>
+        {/* P&L and MAE/MFE unit for every page. Points = per contract, before fees. */}
+        <div className="segmented unit-toggle" title="Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net)">
+          <button type="button" className={unit === 'points' ? 'selected' : ''} onClick={() => setUnit('points')}>
+            Points
+          </button>
+          <button type="button" className={unit === 'dollars' ? 'selected' : ''} onClick={() => setUnit('dollars')}>
+            $
+          </button>
+        </div>
       </header>
       <main className="page">
         <Routes>

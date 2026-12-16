@@ -3,7 +3,7 @@
  * Pure functions, shared by the trades list and the stats page.
  */
 import type { Direction } from './types';
-import type { TradeRow } from './tradeRows';
+import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 
 export interface TradeFilter {
   from: string | null; // "YYYY-MM-DD", inclusive
@@ -15,7 +15,7 @@ export interface TradeFilter {
   levelNameIds: string[]; // trades taken at any of these level names
   tagIds: string[];
   tagMode: 'any' | 'all';
-  outcome: 'win' | 'loss' | null; // win: net P&L > 0, loss: < 0 (open trades excluded)
+  outcome: 'win' | 'loss' | null; // win: P&L > 0, loss: < 0 in the chosen unit (open trades excluded)
 }
 
 export const EMPTY_FILTER: TradeFilter = {
@@ -31,8 +31,10 @@ export const EMPTY_FILTER: TradeFilter = {
   outcome: null,
 };
 
-export function applyFilter(rows: TradeRow[], f: TradeFilter): TradeRow[] {
+/** Filter rows. Winners/losers are judged in `unit` (points before fees, or net dollars). */
+export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'dollars'): TradeRow[] {
   return rows.filter((row) => {
+    const pnl = pnlIn(row, unit);
     const t = row.trade;
     if (f.from && t.tradingDate < f.from) return false;
     if (f.to && t.tradingDate > f.to) return false;
@@ -45,8 +47,8 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter): TradeRow[] {
       const has = (id: string) => row.tagIds.includes(id);
       if (f.tagMode === 'all' ? !f.tagIds.every(has) : !f.tagIds.some(has)) return false;
     }
-    if (f.outcome === 'win' && !(t.pnlNet !== null && t.pnlNet > 0)) return false;
-    if (f.outcome === 'loss' && !(t.pnlNet !== null && t.pnlNet < 0)) return false;
+    if (f.outcome === 'win' && !(pnl !== null && pnl > 0)) return false;
+    if (f.outcome === 'loss' && !(pnl !== null && pnl < 0)) return false;
     return true;
   });
 }

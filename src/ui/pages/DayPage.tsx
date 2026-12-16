@@ -8,14 +8,15 @@ import DayLevelsEditor from '../components/DayLevelsEditor';
 import { AutoSaveTextarea } from '../components/fields';
 import TagInput from '../components/TagInput';
 import TradesTable from '../components/TradesTable';
-import { formatDate, formatMoney, pnlClass } from '../format';
-import { useJournalData, useSettings } from '../hooks';
+import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
+import { useJournalData, useSettings, useUnit } from '../hooks';
 
 /** One trading day: its trades, P&L, levels, tags and notes. */
 export default function DayPage() {
   const { date = '' } = useParams();
   const data = useJournalData();
   const settings = useSettings();
+  const [unit] = useUnit();
   const extra = useLiveQuery(async () => {
     const [day, dates] = await Promise.all([db.days.get(dayIdFor(date)), datesWithDayContent(db)]);
     return { day: day && !day.deleted ? day : null, dates };
@@ -28,7 +29,7 @@ export default function DayPage() {
   const rows = data.rows
     .filter((r) => r.trade.tradingDate === date)
     .sort((a, b) => (a.trade.entryTime < b.trade.entryTime ? -1 : 1));
-  const [summary] = summarizeDays(rows, [date]);
+  const [summary] = summarizeDays(rows, [date], unit);
   const decided = summary.wins + summary.losses;
 
   // Previous/next day = nearest day with trades or day content.
@@ -49,12 +50,12 @@ export default function DayPage() {
             {decided > 0 && ` · ${summary.wins} won / ${summary.losses} lost (${Math.round((summary.wins / decided) * 100)}%)`}
             {summary.trades > 0 && ` · fees ${formatMoney(summary.fees)}`}
           </span>
-          <span className={`headline-pnl ${pnlClass(summary.net)}`}>{formatMoney(summary.net)}</span>
+          <span className={`headline-pnl ${pnlClass(summary.net)}`}>{formatAmount(summary.net, unit)}</span>
         </div>
       </div>
 
       {rows.length > 0 ? (
-        <TradesTable rows={rows} data={data} timeZone={settings.displayTimeZone} hide={['date']} />
+        <TradesTable rows={rows} data={data} timeZone={settings.displayTimeZone} unit={unit} hide={['date']} />
       ) : (
         <p className="muted">No trades on this day.</p>
       )}

@@ -575,3 +575,23 @@ input[type='color'] {
   flex: 1 1 80px;
   width: auto;
 }
+
+/* ---------- Price bars ---------- */
+.dropzone.small-drop {
+  min-height: 80px;
+  font-size: 0.95rem;
+}
+h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 8px 0;
+}
+
+/* ---------- Units toggle ---------- */
+.unit-toggle {
+  margin-left: auto;
+}
