@@ -292,3 +292,74 @@ button.sort {
 .dir-short {
   color: var(--loss);
 }
+
+/* ---------- Trade detail ---------- */
+.headline-pnl {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+h1 .badge {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  align-items: end;
+}
+.field-grid label,
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+}
+.field-grid input {
+  color: var(--text);
+}
+.field-label {
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.small {
+  font-size: 0.85rem;
+}
+.textarea-wrap {
+  position: relative;
+}
+.textarea-wrap textarea {
+  width: 100%;
+  resize: vertical;
+  color: var(--text);
+}
+.save-status {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  font-size: 0.75rem;
+}
+input.invalid {
+  border-color: var(--loss);
+  outline-color: var(--loss);
+}
