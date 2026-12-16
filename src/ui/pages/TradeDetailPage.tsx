@@ -198,13 +198,10 @@ export default function TradeDetailPage() {
 
       <section className="card">
         <h2>Levels on {formatDate(trade.tradingDate)}</h2>
-        <p className="muted small">
-          Tick the level(s) this trade was taken at. Distance = avg entry ({formatPrice(trade.avgEntry)}) − level, in points.
-        </p>
+        <p className="muted small">Tick the level(s) this trade was taken at. Levels belong to the day, so they are shared by all its trades.</p>
         <DayLevelsEditor
           date={trade.tradingDate}
           selection={{
-            avgEntry: trade.avgEntry,
             selectedIds: journal.levelIds,
             onChange: (levelIds) => save({ levelIds }),
           }}
@@ -259,7 +256,7 @@ export default function TradeDetailPage() {
       </section>
 
       <p className="muted small">
-        <Link to={`/trades?from=${trade.tradingDate}&to=${trade.tradingDate}`}>All trades on {formatDate(trade.tradingDate)}</Link>
+        <Link to={`/days/${trade.tradingDate}`}>Day view: {formatDate(trade.tradingDate)}</Link>
       </p>
     </div>
   );

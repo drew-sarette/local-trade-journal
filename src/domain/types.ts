@@ -112,11 +112,10 @@ export interface Day extends BaseRecord {
   notes: string;
 }
 
-/** A key level on a given day, e.g. PDH 21450.25. */
+/** A key level on a given day, e.g. "PDH" or "VWAP" (name only, no price). */
 export interface DayLevel extends BaseRecord {
   date: string;
   levelNameId: string;
-  price: number;
 }
 
 /** Reusable level name ("PDH", "VWAP", "POC", ...). */

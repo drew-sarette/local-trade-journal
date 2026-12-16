@@ -1,4 +1,6 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router';
+import DayPage from './pages/DayPage';
+import DaysPage from './pages/DaysPage';
 import ImportPage from './pages/ImportPage';
 import SettingsPage from './pages/SettingsPage';
 import TradeDetailPage from './pages/TradeDetailPage';
@@ -12,6 +14,7 @@ export default function App() {
         <span className="brand">Trade Journal</span>
         <nav>
           <NavLink to="/trades">Trades</NavLink>
+          <NavLink to="/days">Days</NavLink>
           <NavLink to="/import">Import</NavLink>
           <NavLink to="/settings">Settings</NavLink>
         </nav>
@@ -20,6 +23,8 @@ export default function App() {
         <Routes>
           <Route path="/trades" element={<TradesPage />} />
           <Route path="/trades/:id" element={<TradeDetailPage />} />
+          <Route path="/days" element={<DaysPage />} />
+          <Route path="/days/:date" element={<DayPage />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/trades" replace />} />

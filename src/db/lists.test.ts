@@ -69,10 +69,17 @@ describe('grades', () => {
 });
 
 describe('day levels', () => {
+  it('one level per name per day', async () => {
+    const vwap = (await db.levelNames.toArray()).find((l) => l.name === 'VWAP')!;
+    const a = await addDayLevel(db, '2026-12-08', vwap.id);
+    expect(await addDayLevel(db, '2026-12-08', vwap.id)).toBe(a);
+    expect(await addDayLevel(db, '2026-12-09', vwap.id)).not.toBe(a);
+  });
+
   it('deleting a level unlinks it from trades', async () => {
-    const pdh = (await db.levelNames.toArray()).find((l) => l.name === 'PDH')!;
-    const lvl = await addDayLevel(db, '2026-12-08', pdh.id, 21450.25);
-    const keep = await addDayLevel(db, '2026-12-08', pdh.id, 21400);
+    const names = await db.levelNames.toArray();
+    const lvl = await addDayLevel(db, '2026-12-08', names.find((l) => l.name === 'PDH')!.id);
+    const keep = await addDayLevel(db, '2026-12-08', names.find((l) => l.name === 'VWAP')!.id);
     await updateJournal(db, 't', { levelIds: [lvl, keep] });
     await deleteDayLevel(db, lvl);
     expect((await db.tradeJournals.get('t'))?.levelIds).toEqual([keep]);

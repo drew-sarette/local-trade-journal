@@ -395,10 +395,6 @@ input.invalid {
 .table tr.selected td {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-input.price-input {
-  width: 110px;
-  text-align: right;
-}
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -492,4 +488,29 @@ input[type='color'] {
   border-radius: 4px;
   background: none;
   cursor: pointer;
+}
+
+/* ---------- Day view ---------- */
+.day-title {
+  min-width: 170px;
+  text-align: center;
+}
+.level-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.level.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 600;
 }

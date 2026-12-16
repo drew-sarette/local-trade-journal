@@ -90,15 +90,15 @@ export async function deleteGrade(db: JournalDB, id: string): Promise<void> {
 
 // ---------- day levels ----------
 
-export async function addDayLevel(db: JournalDB, date: string, levelNameId: string, price: number): Promise<string> {
-  if (!Number.isFinite(price)) throw new Error('Price must be a number.');
-  const record: DayLevel = { ...newBase(), date, levelNameId, price };
+/** Add a level to a day. If the day already has a level with this name, that one is returned. */
+export async function addDayLevel(db: JournalDB, date: string, levelNameId: string): Promise<string> {
+  const existing = (await db.dayLevels.where('date').equals(date).toArray()).find(
+    (l) => !l.deleted && l.levelNameId === levelNameId,
+  );
+  if (existing) return existing.id;
+  const record: DayLevel = { ...newBase(), date, levelNameId };
   await db.dayLevels.add(record);
   return record.id;
-}
-
-export async function updateDayLevel(db: JournalDB, id: string, patch: Partial<Pick<DayLevel, 'price' | 'levelNameId'>>) {
-  await db.dayLevels.update(id, { ...patch, updatedAt: nowIso() });
 }
 
 /** Soft-delete a level and unlink it from any trades that selected it. */

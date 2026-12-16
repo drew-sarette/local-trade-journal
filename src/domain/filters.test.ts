@@ -54,8 +54,8 @@ function journal(id: string, over: Partial<TradeJournal> = {}): TradeJournal {
 }
 
 const levels: DayLevel[] = [
-  { ...base, id: 'lvl-pdh-8', date: '2026-12-08', levelNameId: 'PDH', price: 105 },
-  { ...base, id: 'lvl-vwap-9', date: '2026-12-09', levelNameId: 'VWAP', price: 99 },
+  { ...base, id: 'lvl-pdh-8', date: '2026-12-08', levelNameId: 'PDH' },
+  { ...base, id: 'lvl-vwap-9', date: '2026-12-09', levelNameId: 'VWAP' },
 ];
 
 const rows = buildTradeRows(
