@@ -1,5 +1,6 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import ImportPage from './pages/ImportPage';
+import SettingsPage from './pages/SettingsPage';
 import TradeDetailPage from './pages/TradeDetailPage';
 import TradesPage from './pages/TradesPage';
 
@@ -12,6 +13,7 @@ export default function App() {
         <nav>
           <NavLink to="/trades">Trades</NavLink>
           <NavLink to="/import">Import</NavLink>
+          <NavLink to="/settings">Settings</NavLink>
         </nav>
       </header>
       <main className="page">
@@ -19,6 +21,7 @@ export default function App() {
           <Route path="/trades" element={<TradesPage />} />
           <Route path="/trades/:id" element={<TradeDetailPage />} />
           <Route path="/import" element={<ImportPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/trades" replace />} />
         </Routes>
       </main>

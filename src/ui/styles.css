@@ -363,3 +363,49 @@ input.invalid {
   border-color: var(--loss);
   outline-color: var(--loss);
 }
+
+/* ---------- Journal fields & settings ---------- */
+.wrap {
+  flex-wrap: wrap;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.segmented button {
+  background: var(--surface);
+  border: none;
+  border-right: 1px solid var(--border);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.segmented button:last-child {
+  border-right: none;
+}
+.segmented button.selected {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.table.compact td {
+  padding: 3px 8px;
+}
+.table tr.selected td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+input.price-input {
+  width: 110px;
+  text-align: right;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

@@ -7,7 +7,11 @@ import { tradeFillRows } from '../../domain/tradeFills';
 import { excursionDollars, rMultiple } from '../../domain/tradeRows';
 import type { Fill } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
+import { createNamed } from '../../db/lists';
+import DayLevelsEditor from '../components/DayLevelsEditor';
 import { AutoSaveTextarea, NumberField } from '../components/fields';
+import GradePicker from '../components/GradePicker';
+import QuickAddSelect from '../components/QuickAddSelect';
 import { formatDate, formatMoney, formatPrice, formatR, pnlClass } from '../format';
 import { useSettings } from '../hooks';
 
@@ -21,13 +25,22 @@ export default function TradeDetailPage() {
   const data = useLiveQuery(async () => {
     const trade = await db.trades.get(id);
     if (!trade) return null;
-    const [journal, fills, spec] = await Promise.all([
+    const [journal, fills, spec, setups, grades] = await Promise.all([
       db.tradeJournals.get(id),
       db.fills.bulkGet(trade.allocations.map((a) => a.fillId)),
       db.contractSpecs.where('root').equals(trade.root).first(),
+      db.setups.toArray(),
+      db.grades.orderBy('sortOrder').toArray(),
     ]);
     const fillsById = new Map(fills.filter((f): f is Fill => !!f).map((f) => [f.id, f]));
-    return { trade, journal: journal ?? null, fillsById, pointValue: spec?.pointValue ?? 1 };
+    return {
+      trade,
+      journal: journal ?? null,
+      fillsById,
+      pointValue: spec?.pointValue ?? 1,
+      setups: setups.filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)),
+      grades: grades.filter((g) => !g.deleted),
+    };
   }, [id]);
 
   const back = (
@@ -108,6 +121,26 @@ export default function TradeDetailPage() {
 
           <div className="field-grid">
             <label>
+              Setup
+              <QuickAddSelect
+                // Archived setups are hidden, except the one this trade already uses.
+                options={data.setups
+                  .filter((x) => !x.archived || x.id === journal.setupId)
+                  .map((x) => ({ value: x.id, label: x.archived ? `${x.name} (archived)` : x.name }))}
+                value={journal.setupId}
+                onChange={(setupId) => save({ setupId })}
+                onCreate={(name) => createNamed(db, 'setups', name)}
+                newLabel="+ New setup…"
+              />
+            </label>
+            <div>
+              <div className="field-label">Grade</div>
+              <GradePicker grades={data.grades} value={journal.gradeId} onChange={(gradeId) => save({ gradeId })} />
+            </div>
+          </div>
+
+          <div className="field-grid">
+            <label>
               Initial stop
               <NumberField value={journal.stopPrice} onSave={(v) => save({ stopPrice: v })} placeholder="price" />
             </label>
@@ -156,6 +189,21 @@ export default function TradeDetailPage() {
           </label>
         </section>
       </div>
+
+      <section className="card">
+        <h2>Levels on {formatDate(trade.tradingDate)}</h2>
+        <p className="muted small">
+          Tick the level(s) this trade was taken at. Distance = avg entry ({formatPrice(trade.avgEntry)}) − level, in points.
+        </p>
+        <DayLevelsEditor
+          date={trade.tradingDate}
+          selection={{
+            avgEntry: trade.avgEntry,
+            selectedIds: journal.levelIds,
+            onChange: (levelIds) => save({ levelIds }),
+          }}
+        />
+      </section>
 
       <section>
         <h2>Fills</h2>
