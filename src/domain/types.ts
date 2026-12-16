@@ -1,0 +1,199 @@
+/**
+ * Data model for the trade journal.
+ *
+ * Every stored record extends BaseRecord. These four fields exist so a future
+ * Google Drive sync can merge two copies of the database record-by-record:
+ * same `id` = same thing, and the copy with the newer `updatedAt` wins.
+ * Records are never hard-deleted; `deleted: true` hides them (a "soft delete"),
+ * so a deletion can also be synced.
+ *
+ * All timestamps are UTC ISO strings, e.g. "2026-12-08T15:44:07.518Z".
+ */
+
+export interface BaseRecord {
+  id: string; // UUID
+  createdAt: string;
+  updatedAt: string;
+  deleted: boolean;
+}
+
+export type Side = 'buy' | 'sell';
+export type Direction = 'long' | 'short';
+
+/** One execution from the broker. Imported fills never change. */
+export interface Fill extends BaseRecord {
+  source: 'tradovate';
+  /** The broker's own fill ID; used to skip duplicates on re-import. */
+  externalId: string;
+  orderId: string;
+  /** May be blank if the user chose not to set an account. */
+  account: string;
+  /** Full contract symbol, e.g. "NQZ6". */
+  symbol: string;
+  /** Product root, e.g. "NQ". */
+  root: string;
+  side: Side;
+  qty: number;
+  price: number;
+  /** UTC ISO timestamp with milliseconds. */
+  time: string;
+  /** Total commission for this fill (all contracts), or null if the export had none. */
+  commission: number | null;
+  importBatchId: string;
+}
+
+/** How much of one fill belongs to one trade. A reversal fill is split between two trades. */
+export interface FillAllocation {
+  fillId: string;
+  qty: number;
+  role: 'entry' | 'exit';
+}
+
+/**
+ * A trade: flat → position → flat for one account + contract.
+ * Everything here is *computed* from fills and is rewritten on every import.
+ * The user's own data (notes, tags, ...) lives in TradeJournal so it is never overwritten.
+ */
+export interface Trade extends BaseRecord {
+  /** Stable identity: `${account}|${symbol}|${opening fill externalId}`. */
+  key: string;
+  account: string;
+  symbol: string;
+  root: string;
+  direction: Direction;
+  status: 'open' | 'closed';
+  entryTime: string;
+  /** null while the trade is still open. */
+  exitTime: string | null;
+  /** Calendar date of the entry in the display timezone, "YYYY-MM-DD". */
+  tradingDate: string;
+  avgEntry: number;
+  /** null if nothing has been exited yet. */
+  avgExit: number | null;
+  /** Total contracts entered (sum of all entries, counting scale-ins). */
+  totalQty: number;
+  /** Largest absolute position held during the trade. */
+  maxPosition: number;
+  fillCount: number;
+  durationSec: number | null;
+  /** Points per contract: (avgExit - avgEntry), sign-adjusted for direction. null while open. */
+  pnlPoints: number | null;
+  /** Dollars before fees. null while open. */
+  pnlGross: number | null;
+  /** Commissions + fees in dollars (always counted, even while open). */
+  fees: number;
+  /** pnlGross - fees. null while open. */
+  pnlNet: number | null;
+  /** True if any fee came from the default fee setting instead of the export. */
+  feesEstimated: boolean;
+  allocations: FillAllocation[];
+}
+
+/** The user's journal entry for one trade. Same `id` as the trade (1:1). */
+export interface TradeJournal extends BaseRecord {
+  setupId: string | null;
+  gradeId: string | null;
+  /** IDs of DayLevel records the trade was taken at. */
+  levelIds: string[];
+  tagIds: string[];
+  notes: string;
+  /** Initial stop price; when set, R = net P&L / initial risk. */
+  stopPrice: number | null;
+  /** Points per contract, measured from the average entry price. Always >= 0. */
+  maePoints: number | null;
+  mfePoints: number | null;
+  excursionSource: 'manual' | 'bars' | null;
+}
+
+/** A trading day (calendar date in the display timezone). */
+export interface Day extends BaseRecord {
+  date: string; // "YYYY-MM-DD"
+  tagIds: string[];
+  notes: string;
+}
+
+/** A key level on a given day, e.g. PDH 21450.25. */
+export interface DayLevel extends BaseRecord {
+  date: string;
+  levelNameId: string;
+  price: number;
+}
+
+/** Reusable level name ("PDH", "VWAP", "POC", ...). */
+export interface LevelName extends BaseRecord {
+  name: string;
+  archived: boolean;
+}
+
+export interface Setup extends BaseRecord {
+  name: string;
+  archived: boolean;
+}
+
+export interface Grade extends BaseRecord {
+  label: string; // "A+", "A", ...
+  sortOrder: number; // lower = better
+}
+
+export interface TagCategory extends BaseRecord {
+  name: string; // "mistake", "emotion", ...
+  color: string;
+}
+
+export interface Tag extends BaseRecord {
+  name: string;
+  categoryId: string | null; // null = uncategorized
+  color: string;
+}
+
+/** Point value and tick size per product root. Editable in settings. */
+export interface ContractSpec extends BaseRecord {
+  root: string;
+  pointValue: number; // dollars per 1.00 point per contract
+  tickSize: number;
+}
+
+/** One 1-minute OHLC bar, used to compute MAE/MFE. */
+export interface PriceBar extends BaseRecord {
+  root: string;
+  time: string; // bar open time, UTC ISO
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+/** Planned for later; no UI in the MVP. */
+export interface Screenshot extends BaseRecord {
+  tradeId: string | null;
+  date: string | null;
+  blob: Blob;
+  thumbnail: Blob;
+  mimeType: string;
+  caption: string;
+}
+
+export interface ImportSummary {
+  fillsRead: number;
+  newFills: number;
+  duplicatesSkipped: number;
+  tradesCreated: number;
+  tradesUpdated: number;
+  /** Trades that no longer exist after regrouping (soft-deleted). */
+  tradesRemoved: number;
+  /** e.g. "UTC-6", detected by comparing the local and UTC timestamp columns. */
+  detectedOffset: string | null;
+  warnings: string[];
+}
+
+export interface ImportBatch extends BaseRecord {
+  fileName: string;
+  importedAt: string;
+  summary: ImportSummary;
+}
+
+/** Simple key/value settings (display timezone, default fee, ...). */
+export interface Setting extends BaseRecord {
+  key: string;
+  value: unknown;
+}
