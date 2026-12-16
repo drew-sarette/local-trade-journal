@@ -6,6 +6,7 @@ import { adjacentDates, summarizeDays } from '../../domain/days';
 import { dayIdFor } from '../../domain/ids';
 import DayLevelsEditor from '../components/DayLevelsEditor';
 import { AutoSaveTextarea } from '../components/fields';
+import ScreenshotsEditor from '../components/ScreenshotsEditor';
 import TagInput from '../components/TagInput';
 import TradesTable from '../components/TradesTable';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
@@ -85,6 +86,11 @@ export default function DayPage() {
           </label>
         </section>
       </div>
+
+      <section className="card">
+        <h2>Screenshots</h2>
+        <ScreenshotsEditor owner={{ date }} />
+      </section>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import DayLevelsEditor from '../components/DayLevelsEditor';
 import { AutoSaveTextarea, NumberField } from '../components/fields';
 import GradePicker from '../components/GradePicker';
 import QuickAddSelect from '../components/QuickAddSelect';
+import ScreenshotsEditor from '../components/ScreenshotsEditor';
 import TagInput from '../components/TagInput';
 import { formatAmount, formatDate, formatMoney, formatPrice, formatR, pnlClass } from '../format';
 import { useSettings, useUnit } from '../hooks';
@@ -212,6 +213,11 @@ export default function TradeDetailPage() {
             onChange: (levelIds) => save({ levelIds }),
           }}
         />
+      </section>
+
+      <section className="card">
+        <h2>Screenshots</h2>
+        <ScreenshotsEditor owner={{ tradeId: trade.id }} />
       </section>
 
       <section>

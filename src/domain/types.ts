@@ -152,13 +152,14 @@ export interface ContractSpec extends BaseRecord {
   tickSize: number;
 }
 
-/** Planned for later; no UI in the MVP. */
+/**
+ * A link to a chart screenshot (TradingView snapshot, Google Drive file or any web link).
+ * Only the URL is stored, never the image. Belongs to a trade OR a day (the other is null).
+ */
 export interface Screenshot extends BaseRecord {
   tradeId: string | null;
   date: string | null;
-  blob: Blob;
-  thumbnail: Blob;
-  mimeType: string;
+  url: string;
   caption: string;
 }
 

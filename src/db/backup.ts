@@ -2,7 +2,8 @@
  * Whole-database backup: export to one JSON file, and restore from it.
  *
  * The file contains every row of every table, including soft-deleted rows (future sync
- * needs to know about deletions). Binary values (screenshot images) are stored as base64.
+ * needs to know about deletions). Any Blob values are stored as base64 (none today:
+ * screenshots are links only; kept so a future binary field works without changes).
  */
 import { nowIso } from '../domain/ids';
 import { SCHEMA_VERSION, type JournalDB } from './schema';

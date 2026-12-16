@@ -49,8 +49,19 @@ On a trade's page:
 - **Levels:** levels are names (PDH, VWAP, POC…) attached to a **day** and shared by that day's trades. Tick the ones the trade was taken at.
 - **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`).
 - **Notes**, **initial stop** (gives R), and **MAE / MFE** in points.
+- **Screenshots:** see below.
 
 Edits save automatically.
+
+#### Screenshots
+
+Trades and days can have screenshot **links**. Only the link is stored, not the image, so screenshots don't take up space and are not in backups as images. Paste a link and an optional caption:
+
+- **TradingView snapshot**: use the camera icon → *Copy link*, which gives `https://www.tradingview.com/x/…/`. A preview is shown.
+- **Google Drive file**: use *Share* → *Copy link*. For the preview to show, the file must be shared as **"Anyone with the link"**. Otherwise you get a link only.
+- **Any other web link**: links ending in `.png`, `.jpg`, `.gif` or `.webp` show a preview, and other links are shown as plain links.
+
+Click a preview to open the original in a new tab. Files on your computer are not supported: upload them to Google Drive first.
 
 ### 4. MAE / MFE from TradingView bars (optional)
 
@@ -65,7 +76,7 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 ### 5. Review
 
 - **Trades:** a sortable table with filters for date, contract, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them.
-- **Days:** each day's P&L, plus a day page with its trades, levels, day tags and notes.
+- **Days:** each day's P&L, plus a day page with its trades, levels, day tags, notes and screenshots.
 - **Stats:** for the current filter you get win rate, P&L, average win and loss, profit factor, expectancy and average R, plus breakdowns by setup, grade and tag.
 
 The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown and counted:
@@ -124,7 +135,6 @@ samples/    Example Tradovate and TradingView exports, used by the tests
 These are out of scope for the MVP:
 
 - Google Drive sync
-- Screenshots UI (the `screenshots` table already exists)
 - Charts
 - Hosting
 

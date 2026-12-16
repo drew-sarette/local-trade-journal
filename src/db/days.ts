@@ -15,11 +15,12 @@ export async function updateDay(db: JournalDB, date: string, patch: Partial<Pick
   });
 }
 
-/** Dates that have day notes/tags or key levels (used to list days without trades too). */
+/** Dates that have day notes/tags, key levels or screenshots (used to list days without trades too). */
 export async function datesWithDayContent(db: JournalDB): Promise<Set<string>> {
-  const [days, levels] = await Promise.all([db.days.toArray(), db.dayLevels.toArray()]);
+  const [days, levels, shots] = await Promise.all([db.days.toArray(), db.dayLevels.toArray(), db.screenshots.toArray()]);
   const dates = new Set<string>();
   for (const d of days) if (!d.deleted && (d.notes.trim() || d.tagIds.length)) dates.add(d.date);
   for (const l of levels) if (!l.deleted) dates.add(l.date);
+  for (const s of shots) if (!s.deleted && s.date) dates.add(s.date);
   return dates;
 }
