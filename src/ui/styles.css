@@ -514,3 +514,15 @@ input[type='color'] {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   font-weight: 600;
 }
+
+/* ---------- Stats ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

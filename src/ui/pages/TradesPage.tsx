@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
-import { applyFilter } from '../../domain/filters';
+import { applyFilter, filterToParams } from '../../domain/filters';
 import FilterBar from '../components/FilterBar';
 import TradesTable, { type SortState } from '../components/TradesTable';
 import { formatMoney, pnlClass } from '../format';
@@ -45,9 +45,12 @@ export default function TradesPage() {
     <div className="stack">
       <div className="row spread">
         <h1>Trades</h1>
-        <div className="muted">
-          {filtered.length} of {data.rows.length} trades · Net{' '}
-          <strong className={pnlClass(totalNet)}>{formatMoney(totalNet)}</strong>
+        <div className="row">
+          <span className="muted">
+            {filtered.length} of {data.rows.length} trades · Net{' '}
+            <strong className={pnlClass(totalNet)}>{formatMoney(totalNet)}</strong>
+          </span>
+          <Link to={`/stats?${filterToParams(filter).toString()}`}>Stats for these trades →</Link>
         </div>
       </div>
 
