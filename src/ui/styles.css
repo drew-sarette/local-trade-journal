@@ -595,3 +595,13 @@ hr {
 .unit-toggle {
   margin-left: auto;
 }
+
+/* ---------- Backup ---------- */
+button.danger {
+  border: 1px solid var(--loss);
+  color: var(--loss);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}

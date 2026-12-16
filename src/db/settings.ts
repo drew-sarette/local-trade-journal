@@ -15,6 +15,8 @@ export interface Settings {
   storagePersisted: boolean | null;
   /** Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net). */
   amountUnit: 'points' | 'dollars';
+  /** When the database was last exported (UTC ISO), null = never. */
+  lastBackupAt: string | null;
   /** Last account typed on the import page. */
   lastImportAccount: string;
   schemaVersion: number;
@@ -25,6 +27,7 @@ export const SETTING_DEFAULTS: Settings = {
   defaultFeePerContract: 0,
   storagePersisted: null,
   amountUnit: 'points',
+  lastBackupAt: null,
   lastImportAccount: '',
   schemaVersion: SCHEMA_VERSION,
 };

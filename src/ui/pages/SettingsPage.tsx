@@ -1,8 +1,8 @@
 import { GradeManager, NamedListManager } from '../components/ListManagers';
-import { ContractSpecsManager, GeneralSettings, StorageStatus } from '../components/SettingsSections';
+import { BackupSection, ContractSpecsManager, GeneralSettings, StorageStatus } from '../components/SettingsSections';
 import TagManager from '../components/TagManager';
 
-/** Settings. A backup (export/import) section is added in a later step. */
+/** Settings. */
 export default function SettingsPage() {
   return (
     <div className="stack">
@@ -10,6 +10,7 @@ export default function SettingsPage() {
       <div className="settings-grid">
         <GeneralSettings />
         <StorageStatus />
+        <BackupSection />
         <ContractSpecsManager />
         <NamedListManager
           table="setups"

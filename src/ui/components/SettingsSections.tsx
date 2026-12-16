@@ -1,10 +1,20 @@
 /** Settings sections: general (timezone, default fee), contract specs, storage. */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import {
+  backupFileName,
+  checkBackup,
+  deleteAllData,
+  exportDatabase,
+  restoreBackup,
+  tableCounts,
+  type BackupCheck,
+} from '../../db/backup';
 import { requestPersistentStorage } from '../../db/init';
+import { setSetting } from '../../db/settings';
 import { addContractSpec, deleteContractSpec, setDefaultFee, setDisplayTimeZone, updateContractSpec } from '../../db/preferences';
 import { db } from '../../db/schema';
-import { browserTimeZone } from '../../domain/time';
+import { browserTimeZone, dateInZone, formatInZone } from '../../domain/time';
 import { useSettings } from '../hooks';
 import { NumberField } from './fields';
 
@@ -202,6 +212,158 @@ export function StorageStatus() {
         All data lives only in this browser. Browsers grant persistence based on how you use the site (bookmarking or
         installing it helps). Either way, export a backup regularly.
       </p>
+    </section>
+  );
+}
+
+/** Readable names for the tables shown in the import summary. */
+const TABLE_LABELS: Record<string, string> = {
+  fills: 'Fills',
+  trades: 'Trades',
+  tradeJournals: 'Trade journal entries',
+  days: 'Day notes/tags',
+  dayLevels: 'Day levels',
+  levelNames: 'Level names',
+  setups: 'Setups',
+  grades: 'Grades',
+  tagCategories: 'Tag categories',
+  tags: 'Tags',
+  contractSpecs: 'Contracts',
+  screenshots: 'Screenshots',
+  importBatches: 'Import history',
+  settings: 'Settings',
+};
+
+/** Save a text file to the user's Downloads folder. */
+function downloadText(fileName: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function BackupSection() {
+  const settings = useSettings();
+  const tz = settings.displayTimeZone;
+  const [pending, setPending] = useState<{ fileName: string; check: BackupCheck; current: Record<string, number> } | null>(null);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function doExport() {
+    setBusy(true);
+    try {
+      const backup = await exportDatabase(db);
+      downloadText(backupFileName(dateInZone(backup.exportedAt, tz)), JSON.stringify(backup));
+      await setSetting(db, 'lastBackupAt', backup.exportedAt);
+      setMessage({ text: 'Backup downloaded. Keep it somewhere safe (e.g. a cloud drive).', ok: true });
+    } catch (e) {
+      setMessage({ text: `Export failed: ${e instanceof Error ? e.message : String(e)}`, ok: false });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chooseFile(file: File | undefined) {
+    if (!file) return;
+    setMessage(null);
+    try {
+      const check = checkBackup(db, await file.text());
+      setPending({ fileName: file.name, check, current: await tableCounts(db) });
+    } catch (e) {
+      setPending(null);
+      setMessage({ text: `${file.name}: ${e instanceof Error ? e.message : String(e)}`, ok: false });
+    }
+  }
+
+  async function doRestore() {
+    if (!pending) return;
+    if (!confirm('Replace ALL current data with this backup? This cannot be undone. Consider exporting first.')) return;
+    setBusy(true);
+    try {
+      await restoreBackup(db, pending.check);
+      setPending(null);
+      setMessage({ text: 'Backup restored.', ok: true });
+    } catch (e) {
+      setMessage({ text: `Import failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, ok: false });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doDeleteAll() {
+    const typed = prompt('This deletes ALL trades, notes, tags and settings in this browser. Type DELETE to confirm.');
+    if (typed !== 'DELETE') return;
+    await deleteAllData(db);
+    window.location.reload(); // start the app fresh
+  }
+
+  return (
+    <section className="card stack-tight">
+      <h2>Backup</h2>
+      <p className="muted small">
+        Last backup:{' '}
+        {settings.lastBackupAt ? formatInZone(settings.lastBackupAt, tz, 'MM/dd/yyyy HH:mm') : <strong className="loss">never</strong>}
+      </p>
+      <div>
+        <button type="button" disabled={busy} onClick={() => void doExport()}>
+          Export all data (JSON)
+        </button>
+      </div>
+
+      <label className="stack-tight">
+        Restore from a backup file
+        <input type="file" accept=".json,application/json" disabled={busy} onChange={(e) => {
+          void chooseFile(e.target.files?.[0]);
+          e.target.value = '';
+        }} />
+      </label>
+
+      {pending && (
+        <div className="stack-tight">
+          <p className="small">
+            <strong>{pending.fileName}</strong>, exported {formatInZone(pending.check.backup.exportedAt, tz, 'MM/dd/yyyy HH:mm')}
+          </p>
+          <table className="table compact">
+            <thead>
+              <tr>
+                <th></th>
+                <th className="num">In backup</th>
+                <th className="num">Now</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.keys(pending.current)
+                .filter((t) => pending.check.counts[t] || pending.current[t])
+                .map((t) => (
+                  <tr key={t}>
+                    <td>{TABLE_LABELS[t] ?? t}</td>
+                    <td className="num">{pending.check.counts[t] ?? 0}</td>
+                    <td className="num">{pending.current[t]}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+          <div className="row">
+            <button type="button" className="danger" disabled={busy} onClick={() => void doRestore()}>
+              Replace all data with this backup
+            </button>
+            <button type="button" className="link" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {message && <p className={`small ${message.ok ? 'win' : 'loss'}`}>{message.text}</p>}
+
+      <details>
+        <summary className="muted small">Danger zone</summary>
+        <button type="button" className="danger" onClick={() => void doDeleteAll()}>
+          Delete all data…
+        </button>
+      </details>
     </section>
   );
 }
