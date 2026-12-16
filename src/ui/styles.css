@@ -197,3 +197,98 @@ fieldset.card {
 .loss {
   color: var(--loss);
 }
+
+/* ---------- Trades list ---------- */
+.spread {
+  justify-content: space-between;
+}
+.filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.multiselect {
+  position: relative;
+}
+.multiselect summary {
+  list-style: none;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.multiselect summary::-webkit-details-marker {
+  display: none;
+}
+.multiselect[open] summary {
+  border-color: var(--accent);
+}
+.multiselect-label {
+  color: var(--muted);
+}
+.multiselect-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 180px;
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  white-space: nowrap;
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  text-align: left;
+}
+button.sort {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.table tr.clickable {
+  cursor: pointer;
+}
+.table tr.clickable:hover td {
+  background: var(--bg);
+}
+.chip {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+.badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--warn-bg);
+  font-size: 0.8rem;
+}
+.dir-long {
+  color: var(--win);
+}
+.dir-short {
+  color: var(--loss);
+}

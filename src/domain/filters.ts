@@ -1,0 +1,126 @@
+/**
+ * Trade filters, sorting, and converting filters to/from the URL query string.
+ * Pure functions, shared by the trades list and the stats page.
+ */
+import type { Direction } from './types';
+import type { TradeRow } from './tradeRows';
+
+export interface TradeFilter {
+  from: string | null; // "YYYY-MM-DD", inclusive
+  to: string | null; // "YYYY-MM-DD", inclusive
+  roots: string[]; // product roots, e.g. ["NQ", "MNQ"]; empty = all
+  direction: Direction | null;
+  setupIds: string[];
+  gradeIds: string[];
+  levelNameIds: string[]; // trades taken at any of these level names
+  tagIds: string[];
+  tagMode: 'any' | 'all';
+  outcome: 'win' | 'loss' | null; // win: net P&L > 0, loss: < 0 (open trades excluded)
+}
+
+export const EMPTY_FILTER: TradeFilter = {
+  from: null,
+  to: null,
+  roots: [],
+  direction: null,
+  setupIds: [],
+  gradeIds: [],
+  levelNameIds: [],
+  tagIds: [],
+  tagMode: 'any',
+  outcome: null,
+};
+
+export function applyFilter(rows: TradeRow[], f: TradeFilter): TradeRow[] {
+  return rows.filter((row) => {
+    const t = row.trade;
+    if (f.from && t.tradingDate < f.from) return false;
+    if (f.to && t.tradingDate > f.to) return false;
+    if (f.roots.length && !f.roots.includes(t.root)) return false;
+    if (f.direction && t.direction !== f.direction) return false;
+    if (f.setupIds.length && !(row.setupId && f.setupIds.includes(row.setupId))) return false;
+    if (f.gradeIds.length && !(row.gradeId && f.gradeIds.includes(row.gradeId))) return false;
+    if (f.levelNameIds.length && !f.levelNameIds.some((id) => row.levelNameIds.includes(id))) return false;
+    if (f.tagIds.length) {
+      const has = (id: string) => row.tagIds.includes(id);
+      if (f.tagMode === 'all' ? !f.tagIds.every(has) : !f.tagIds.some(has)) return false;
+    }
+    if (f.outcome === 'win' && !(t.pnlNet !== null && t.pnlNet > 0)) return false;
+    if (f.outcome === 'loss' && !(t.pnlNet !== null && t.pnlNet < 0)) return false;
+    return true;
+  });
+}
+
+// ---------- URL query string ----------
+// Lists are comma-separated: ?root=NQ,MNQ&tags=<id>,<id>&tagMode=all
+
+const LIST_PARAMS = {
+  roots: 'root',
+  setupIds: 'setup',
+  gradeIds: 'grade',
+  levelNameIds: 'level',
+  tagIds: 'tags',
+} as const;
+
+export function filterToParams(f: TradeFilter, params = new URLSearchParams()): URLSearchParams {
+  const set = (key: string, value: string | null) => (value ? params.set(key, value) : params.delete(key));
+  set('from', f.from);
+  set('to', f.to);
+  set('dir', f.direction);
+  set('outcome', f.outcome);
+  set('tagMode', f.tagMode === 'all' ? 'all' : null);
+  for (const [field, key] of Object.entries(LIST_PARAMS)) {
+    set(key, f[field as keyof typeof LIST_PARAMS].join(','));
+  }
+  return params;
+}
+
+export function paramsToFilter(params: URLSearchParams): TradeFilter {
+  const list = (key: string) => (params.get(key) ?? '').split(',').filter(Boolean);
+  const oneOf = <T extends string>(key: string, allowed: readonly T[]): T | null => {
+    const v = params.get(key);
+    return allowed.includes(v as T) ? (v as T) : null;
+  };
+  const date = (key: string) => (/^\d{4}-\d{2}-\d{2}$/.test(params.get(key) ?? '') ? params.get(key) : null);
+  return {
+    from: date('from'),
+    to: date('to'),
+    roots: list(LIST_PARAMS.roots),
+    direction: oneOf('dir', ['long', 'short'] as const),
+    setupIds: list(LIST_PARAMS.setupIds),
+    gradeIds: list(LIST_PARAMS.gradeIds),
+    levelNameIds: list(LIST_PARAMS.levelNameIds),
+    tagIds: list(LIST_PARAMS.tagIds),
+    tagMode: params.get('tagMode') === 'all' ? 'all' : 'any',
+    outcome: oneOf('outcome', ['win', 'loss'] as const),
+  };
+}
+
+export function isFilterEmpty(f: TradeFilter): boolean {
+  return filterToParams(f).toString() === '';
+}
+
+// ---------- sorting ----------
+
+export type SortValue = string | number | null;
+
+/**
+ * Sort rows by a value taken from each row. Nulls always go last, whatever the direction.
+ * Ties keep entry-time order (newest first), so the list never jumps around.
+ */
+export function sortRows(rows: TradeRow[], value: (row: TradeRow) => SortValue, dir: 'asc' | 'desc'): TradeRow[] {
+  const sign = dir === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const va = value(a);
+    const vb = value(b);
+    if (va === null && vb === null) return compareNewestFirst(a, b);
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb));
+    return c !== 0 ? c * sign : compareNewestFirst(a, b);
+  });
+}
+
+function compareNewestFirst(a: TradeRow, b: TradeRow): number {
+  return a.trade.entryTime < b.trade.entryTime ? 1 : a.trade.entryTime > b.trade.entryTime ? -1 : 0;
+}

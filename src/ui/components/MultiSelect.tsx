@@ -1,0 +1,62 @@
+/**
+ * A compact multi-select dropdown built on the native <details> element:
+ * click the summary to open a list of checkboxes.
+ */
+import { useEffect, useRef } from 'react';
+
+export interface Option {
+  value: string;
+  label: string;
+}
+
+interface Props {
+  label: string;
+  options: Option[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+}
+
+export default function MultiSelect({ label, options, selected, onChange }: Props) {
+  const ref = useRef<HTMLDetailsElement>(null);
+
+  // Close the menu when clicking anywhere outside it.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+
+  const toggle = (value: string) =>
+    onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
+
+  const summary =
+    selected.length === 0
+      ? 'All'
+      : selected.length === 1
+        ? (options.find((o) => o.value === selected[0])?.label ?? '1 selected')
+        : `${selected.length} selected`;
+
+  return (
+    <details className="multiselect" ref={ref}>
+      <summary>
+        <span className="multiselect-label">{label}:</span> {summary}
+      </summary>
+      <div className="multiselect-menu">
+        {options.length === 0 && <div className="muted">None yet</div>}
+        {options.map((o) => (
+          <label key={o.value} className="row">
+            <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)} />
+            {o.label}
+          </label>
+        ))}
+        {selected.length > 0 && (
+          <button type="button" className="link" onClick={() => onChange([])}>
+            Clear
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
