@@ -526,3 +526,52 @@ input[type='color'] {
   flex-direction: column;
   gap: 2px;
 }
+
+/* ---------- Settings ---------- */
+/* All settings cards share one height; longer content scrolls inside the card. */
+.settings-grid > .card {
+  height: 440px;
+  min-width: 0; /* let grid cells shrink instead of overflowing */
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* Keep each card's title visible while its content scrolls. */
+.settings-grid > .card > h2 {
+  position: sticky;
+  top: -16px; /* the card's top padding */
+  margin: -16px -16px 0;
+  padding: 16px 16px 8px;
+  background: var(--surface);
+  z-index: 1;
+}
+/* Nothing inside a settings card may be wider than the card. */
+.settings-grid .row {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.settings-grid input,
+.settings-grid select {
+  max-width: 100%;
+  min-width: 0;
+}
+/* Contracts table: fixed column widths that fit a narrow card. */
+.spec-table {
+  table-layout: fixed;
+}
+.spec-table th {
+  white-space: normal;
+}
+.spec-table col.col-root {
+  width: 64px;
+}
+.spec-table col.col-delete {
+  width: 32px;
+}
+.spec-table input {
+  width: 100%;
+  text-align: right;
+}
+.spec-add input {
+  flex: 1 1 80px;
+  width: auto;
+}
