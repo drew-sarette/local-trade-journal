@@ -16,6 +16,7 @@ import { addContractSpec, deleteContractSpec, setDefaultFee, setDisplayTimeZone,
 import { db } from '../../db/schema';
 import { browserTimeZone, dateInZone, formatInZone } from '../../domain/time';
 import { useSettings } from '../hooks';
+import { getSyncStatus, localDataReplaced } from '../../sync/syncManager';
 import { NumberField } from './fields';
 
 /** Run an async action, showing "Saving…" and any error message. */
@@ -279,10 +280,14 @@ export function BackupSection() {
 
   async function doRestore() {
     if (!pending) return;
-    if (!confirm('Replace ALL current data with this backup? This cannot be undone. Consider exporting first.')) return;
+    const syncNote = getSyncStatus().connected
+      ? '\n\nGoogle Drive sync is connected: after restoring, it merges with the copy in Drive, and records changed more recently there win.'
+      : '';
+    if (!confirm(`Replace ALL current data with this backup? This cannot be undone. Consider exporting first.${syncNote}`)) return;
     setBusy(true);
     try {
       await restoreBackup(db, pending.check);
+      localDataReplaced(); // with Drive sync on, merge the restored data with Drive's copy
       setPending(null);
       setMessage({ text: 'Backup restored.', ok: true });
     } catch (e) {
@@ -293,9 +298,13 @@ export function BackupSection() {
   }
 
   async function doDeleteAll() {
-    const typed = prompt('This deletes ALL trades, notes, tags and settings in this browser. Type DELETE to confirm.');
+    const syncNote = getSyncStatus().connected
+      ? '\n\nGoogle Drive sync is connected, so the data will come back from Drive on the next sync. To start over everywhere, disconnect Drive first.'
+      : '';
+    const typed = prompt(`This deletes ALL trades, notes, tags and settings in this browser. Type DELETE to confirm.${syncNote}`);
     if (typed !== 'DELETE') return;
     await deleteAllData(db);
+    localDataReplaced();
     window.location.reload(); // start the app fresh
   }
 

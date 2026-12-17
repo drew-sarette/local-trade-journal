@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router';
+import { SyncIndicator } from './components/DriveSync';
 import { useUnit } from './hooks';
 import DayPage from './pages/DayPage';
 import DaysPage from './pages/DaysPage';
@@ -31,6 +32,7 @@ export default function App() {
             $
           </button>
         </div>
+        <SyncIndicator />
       </header>
       <main className="page">
         <Routes>

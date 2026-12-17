@@ -1,3 +1,4 @@
+import { DriveSyncSection } from '../components/DriveSync';
 import { GradeManager, NamedListManager } from '../components/ListManagers';
 import { BackupSection, ContractSpecsManager, GeneralSettings, StorageStatus } from '../components/SettingsSections';
 import TagManager from '../components/TagManager';
@@ -11,6 +12,7 @@ export default function SettingsPage() {
         <GeneralSettings />
         <StorageStatus />
         <BackupSection />
+        <DriveSyncSection />
         <ContractSpecsManager />
         <NamedListManager
           table="setups"

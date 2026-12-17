@@ -1,0 +1,161 @@
+// Two "devices" (two in-memory databases) syncing through a fake Google Drive.
+import 'fake-indexeddb/auto';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { checkBackup } from './backup';
+import { importTradovateFiles } from './importService';
+import { updateJournal } from './journal';
+import { JournalDB } from './schema';
+import { getSetting, setSetting } from './settings';
+import { parseSyncFile, syncWithDrive, type SyncDrive, type SyncFileRef, type SyncMemory } from './sync';
+import { findOrCreateTag } from './tags';
+
+const fillsCsv = readFileSync(new URL('../../samples/Fills.csv', import.meta.url), 'utf8');
+
+/** In-memory stand-in for the sync file in Drive's app folder. */
+class FakeDrive implements SyncDrive {
+  file: { id: string; version: number; content: string } | null = null;
+  uploads = 0;
+  /** Called before each version check (to simulate another device uploading mid-round). */
+  onGetVersion: (() => void) | null = null;
+
+  private ref(): SyncFileRef | null {
+    return this.file ? { id: this.file.id, version: String(this.file.version) } : null;
+  }
+  async findSyncFile() {
+    return this.ref();
+  }
+  async getVersion(id: string) {
+    this.onGetVersion?.();
+    return this.file?.id === id ? String(this.file.version) : null;
+  }
+  async download(id: string) {
+    if (this.file?.id !== id) throw new Error('not found');
+    return this.file.content;
+  }
+  async create(content: string) {
+    this.uploads++;
+    this.file = { id: 'file-1', version: 1, content };
+    return this.ref()!;
+  }
+  async update(id: string, content: string) {
+    if (this.file?.id !== id) throw new Error('not found');
+    this.uploads++;
+    this.file = { id, version: this.file.version + 1, content };
+    return this.ref()!;
+  }
+}
+
+let a: JournalDB;
+let b: JournalDB;
+let drive: FakeDrive;
+let memA: SyncMemory;
+let memB: SyncMemory;
+const empty: SyncMemory = { fileId: null, version: null };
+
+beforeEach(async () => {
+  a = new JournalDB(`a-${Math.random()}`);
+  b = new JournalDB(`b-${Math.random()}`);
+  await Promise.all([a.open(), b.open()]);
+  drive = new FakeDrive();
+  memA = empty;
+  memB = empty;
+});
+afterEach(async () => {
+  await Promise.all([a.delete(), b.delete()]);
+});
+
+const syncA = async (changed = true) => (memA = (await syncWithDrive(a, drive, memA, changed)).memory);
+const syncB = async (changed = true) => (memB = (await syncWithDrive(b, drive, memB, changed)).memory);
+
+describe('syncWithDrive', () => {
+  it('first sync creates the file; another device gets everything and rebuilds trades', async () => {
+    await setSetting(a, 'displayTimeZone', 'America/Chicago');
+    await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+    const tradeId = (await a.trades.toArray())[0].id;
+    await updateJournal(a, tradeId, { notes: 'from A' });
+
+    await syncA();
+    expect(drive.uploads).toBe(1);
+
+    const r = await syncWithDrive(b, drive, memB, false);
+    expect(r.pulled).toBeGreaterThan(279);
+    expect(r.pushed).toBe(false);
+    expect(await b.fills.count()).toBe(279);
+    expect(await b.trades.count()).toBe(await a.trades.count()); // rebuilt, not synced
+    expect((await b.tradeJournals.get(tradeId))?.notes).toBe('from A');
+    expect(await getSetting(b, 'displayTimeZone')).toBe('America/Chicago');
+  });
+
+  it('edits flow both ways; the later edit of the same record wins', async () => {
+    const tagId = await findOrCreateTag(a, 'fomo');
+    await syncA();
+    await syncB(false);
+    expect((await b.tags.get(tagId))?.name).toBe('fomo');
+
+    await new Promise((r) => setTimeout(r, 5)); // make timestamps differ
+    await b.tags.update(tagId, { name: 'FOMO', updatedAt: new Date().toISOString() });
+    await syncB();
+    await syncA(false);
+    expect((await a.tags.get(tagId))?.name).toBe('FOMO');
+  });
+
+  it('does nothing when neither side changed', async () => {
+    await syncA();
+    const r = await syncWithDrive(a, drive, memA, false);
+    expect(r.checked).toBe(false);
+    expect(drive.uploads).toBe(1);
+  });
+
+  it('a fresh device does not overwrite edited defaults with its own defaults', async () => {
+    const aPlus = (await a.grades.toArray()).find((g) => g.label === 'A+')!;
+    await a.grades.update(aPlus.id, { label: 'A++', updatedAt: new Date().toISOString() });
+    await syncA();
+    await syncB(true); // B is "new" and has the seeded grades
+    expect((await b.grades.get(aPlus.id))?.label).toBe('A++');
+    await syncA(false);
+    expect((await a.grades.get(aPlus.id))?.label).toBe('A++');
+  });
+
+  it('device-only settings are not synced', async () => {
+    await setSetting(a, 'lastBackupAt', '2026-12-01T00:00:00.000Z');
+    await syncA();
+    await syncB(false);
+    expect(await getSetting(b, 'lastBackupAt')).toBeNull();
+  });
+
+  it('starts over when another device uploads in the middle of a round', async () => {
+    await syncA();
+    await syncB(false);
+    await findOrCreateTag(a, 'from-a');
+    await findOrCreateTag(b, 'from-b');
+    // B uploads (to a copy of the drive) ...
+    const other = new FakeDrive();
+    other.file = { ...drive.file! };
+    memB = (await syncWithDrive(b, other, memB, true)).memory;
+    // ... and that upload lands while A is in the middle of its round: after A's first
+    // version check, before the check that precedes A's upload.
+    let calls = 0;
+    drive.onGetVersion = () => {
+      if (++calls === 2) drive.file = { ...other.file! };
+    };
+    const r = await syncWithDrive(a, drive, memA, true);
+    memA = r.memory;
+    expect(r.pushed).toBe(true);
+    await syncB(false);
+    const names = async (db: JournalDB) => (await db.tags.toArray()).map((t) => t.name).sort();
+    expect(await names(a)).toEqual(['from-a', 'from-b']);
+    expect(await names(b)).toEqual(['from-a', 'from-b']);
+  });
+
+  it('the sync file is a valid backup file', async () => {
+    await findOrCreateTag(a, 'x');
+    await syncA();
+    expect(checkBackup(a, drive.file!.content).counts.tags).toBe(1);
+  });
+
+  it('refuses data from a newer app version', () => {
+    const text = JSON.stringify({ app: 'offline-trade-journal', format: 1, schemaVersion: 999, tables: {} });
+    expect(() => parseSyncFile(text)).toThrow('newer version');
+  });
+});

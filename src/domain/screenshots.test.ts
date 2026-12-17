@@ -28,6 +28,7 @@ describe('parseScreenshotUrl', () => {
       kind: 'google-drive',
       url: 'https://drive.google.com/file/d/1aB-c_D2e3/view',
       imageUrl: 'https://drive.google.com/thumbnail?id=1aB-c_D2e3&sz=w1600',
+      driveFileId: '1aB-c_D2e3',
     });
   });
 

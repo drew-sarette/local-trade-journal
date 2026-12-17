@@ -89,7 +89,7 @@ export default function DayPage() {
 
       <section className="card">
         <h2>Screenshots</h2>
-        <ScreenshotsEditor owner={{ date }} />
+        <ScreenshotsEditor owner={{ date }} fileNameHint={date} />
       </section>
     </div>
   );

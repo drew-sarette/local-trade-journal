@@ -5,9 +5,12 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router';
 import App from './ui/App';
 import { requestPersistentStorage } from './db/init';
+import { db } from './db/schema';
+import { startSync } from './sync/syncManager';
 import './ui/styles.css';
 
 requestPersistentStorage();
+startSync(db); // Google Drive sync, if connected
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

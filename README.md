@@ -55,13 +55,15 @@ Edits save automatically.
 
 #### Screenshots
 
-Trades and days can have screenshot **links**. Only the link is stored, not the image, so screenshots don't take up space and are not in backups as images. Paste a link and an optional caption:
+Trades and days can have screenshots. The journal stores only a **link**, not the image. There are two ways to add one:
 
-- **TradingView snapshot**: use the camera icon → *Copy link*, which gives `https://www.tradingview.com/x/…/`. A preview is shown.
-- **Google Drive file**: use *Share* → *Copy link*. For the preview to show, the file must be shared as **"Anyone with the link"**. Otherwise you get a link only.
-- **Any other web link**: links ending in `.png`, `.jpg`, `.gif` or `.webp` show a preview, and other links are shown as plain links.
+- **Paste a link**, with an optional caption:
+  - **TradingView snapshot**: use the camera icon → *Copy link*, which gives `https://www.tradingview.com/x/…/`. A preview is shown.
+  - **Google Drive file**: use *Share* → *Copy link*. Files you upload from the app (see below) always preview while Drive is connected. For other Drive files, the preview shows only if the file is shared as **"Anyone with the link"**.
+  - **Any other web link**: links ending in `.png`, `.jpg`, `.gif` or `.webp` show a preview, and other links are shown as plain links.
+- **Upload an image** when [Google Drive is connected](#google-drive-sync-and-screenshot-uploads): click *Upload image…*, drop an image on the Screenshots card, or paste one with Ctrl/Cmd+V, for example straight after a screen capture. The image goes to the **Trade Journal Screenshots** folder in your Drive and stays private.
 
-Click a preview to open the original in a new tab. Files on your computer are not supported: upload them to Google Drive first.
+Click a preview to open the original in a new tab. Removing a screenshot from the journal does not delete the file from Drive.
 
 ### 4. MAE / MFE from TradingView bars (optional)
 
@@ -97,9 +99,52 @@ The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown a
 - **Storage:** whether the browser granted persistent storage.
 - **Backup:** see below.
 
+## Google Drive sync and screenshot uploads
+
+This is optional. When it is on, the journal syncs between browsers and computers through your own Google Drive, in the same way [StackEdit](https://stackedit.io) does. You can also upload screenshots to Drive.
+
+### How it works
+
+- **The journal lives in one file in Drive's hidden app folder.** You won't see it in My Drive. It uses the same format as a backup file.
+- **What the app can access:** only that hidden folder and the files the app creates itself (the *Trade Journal Screenshots* folder and its images). It cannot see anything else in your Drive.
+- **When it syncs:**
+  - when the app opens
+  - about 5 seconds after any change
+  - every 5 minutes
+  - when you switch back to the tab
+  - when you click **Sync now** in Settings
+
+  The top bar shows the status.
+- **How it merges:** record by record. When the same record was changed on two devices, the most recent change wins. Deletions sync too. Trades themselves aren't synced: each device rebuilds them from the synced fills.
+- **Settings that sync:** timezone, default fee and the Points/$ choice. Settings about this browser, such as the last backup date and storage status, are not synced.
+- **Sign-in expiry:** Google sign-ins in the browser last about an hour. When yours runs out, the top bar shows **Drive: reconnect**. Click **Reconnect** in Settings; this usually needs no password.
+- **Restore and delete-all:** with sync connected, a restored backup is merged with the copy in Drive, and *Delete all data* only empties this browser, because the data comes back on the next sync. To start over everywhere, disconnect Drive first.
+
+### One-time setup: a Google OAuth client ID
+
+Google needs to know the app before it lets it access Drive. You create a free "OAuth client" for it once, in your own Google Cloud account:
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project, for example "Trade Journal".
+2. Under **APIs & Services → Library**, search for **Google Drive API** and click **Enable**.
+3. Open **Google Auth Platform** (the OAuth consent screen) and click **Get started**:
+   - Use any app name and your email.
+   - For **Audience**, choose **External**.
+   - Then, under **Audience → Test users**, add your own Google address.
+4. Under **Clients**, click **Create client**:
+   - **Application type:** Web application.
+   - **Authorized JavaScript origins:** add `http://localhost:5173`. Later, also add your GitHub Pages address, e.g. `https://yourname.github.io`.
+   - Redirect URIs are not needed.
+5. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`) into the `.env` file at the top of the project, as `VITE_GOOGLE_CLIENT_ID=…`. Restart `npm run dev` after changing it. This repo's `.env` already has one, so you only need these steps if you fork the app.
+
+Then click **Settings → Google Drive → Connect Google Drive**. If the app is built without a client ID, Settings shows a field to paste one instead.
+
+Google will probably warn that it "hasn't verified this app". That's expected for a personal project that is in testing mode: click **Continue**. Then allow both Drive permissions.
+
+A client ID is not a secret: it's visible in the app's code anyway, and Google only accepts sign-ins from the web addresses listed under its Authorized JavaScript origins.
+
 ## Your data and backups
 
-Everything lives in this browser only, on this computer. Clearing site data, or using a different browser or computer, means starting empty.
+Everything lives in this browser, on this computer. Clearing site data, or using a different browser or computer, means starting empty, unless [Google Drive sync](#google-drive-sync-and-screenshot-uploads) is on.
 
 - **Export regularly.** Use Settings → Backup → **Export all data**. It downloads `trade-journal-backup-YYYY-MM-DD.json`. Keep it somewhere safe, such as a cloud drive.
 - **Restoring** a backup replaces all current data. The app shows what's in the file and asks for confirmation first, and it refuses files that aren't valid backups or that come from a newer version of the app.
@@ -114,7 +159,9 @@ src/
             contracts.ts (specs, symbol → root), time.ts, types.ts (the data model)
   import/   CSV parsers. Column names are mapped in one place per source:
             tradovateColumns.ts and TRADINGVIEW_COLUMNS in parseTradingView.ts
-  db/       Dexie (IndexedDB) schema and everything that reads or writes the database
+  db/       Dexie (IndexedDB) schema and everything that reads or writes the database,
+            including sync.ts (one sync round with Drive; merge rules in domain/syncMerge.ts)
+  sync/     Google sign-in, Drive API calls, and the background sync scheduler
   ui/       React pages and components
 samples/    Example Tradovate and TradingView exports, used by the tests
 ```
@@ -122,7 +169,8 @@ samples/    Example Tradovate and TradingView exports, used by the tests
 ## Design notes
 
 - **Data model:**
-  - **Sync-ready records:** every record has a UUID `id`, `createdAt`, `updatedAt` and a soft-delete `deleted` flag. This is in preparation for Google Drive sync, which will merge by `id` with last-write-wins on `updatedAt`.
+  - **Sync-ready records:** every record has a UUID `id`, `createdAt`, `updatedAt` and a soft-delete `deleted` flag. Google Drive sync merges by `id`, and the later `updatedAt` wins.
+  - **Default records** (grades, level names, contract specs) are created with a fixed old timestamp, so a new device's defaults never overwrite your edits when it first syncs.
   - **Deterministic IDs:** imported fills, trades and days get UUIDs derived from their natural key, so importing the same CSV on two devices produces the same IDs.
   - **Computed data and your data are separate:** trades are rebuilt from fills on every import or settings change, and your journal entries are stored separately under the same ID, so they are never overwritten.
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
@@ -134,7 +182,6 @@ samples/    Example Tradovate and TradingView exports, used by the tests
 
 These are out of scope for the MVP:
 
-- Google Drive sync
 - Charts
 - Hosting
 

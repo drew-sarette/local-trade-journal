@@ -53,6 +53,7 @@ button {
   color: inherit;
 }
 input[type='text'],
+input[type='url'],
 input[type='number'],
 select,
 textarea {
@@ -651,4 +652,29 @@ button.danger {
 }
 .shot-add input[type='text'] {
   flex: 1 1 160px;
+}
+
+/* ---------- Google Drive sync ---------- */
+.sync-indicator {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* A <label> that looks like a button (wraps a hidden file input). */
+label.button {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+}
+label.button.disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.shot-editor.dragover {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius);
 }

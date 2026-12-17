@@ -19,6 +19,8 @@ export interface ScreenshotLink {
   url: string;
   /** Image to show as a preview, or null if there is none. */
   imageUrl: string | null;
+  /** Google Drive file id (Drive links only). */
+  driveFileId?: string;
 }
 
 const TV_PAGE = /^https?:\/\/(?:[a-z]+\.)?tradingview\.com\/x\/([A-Za-z0-9]+)\/?/i;
@@ -47,7 +49,7 @@ export function parseScreenshotUrl(input: string): ScreenshotLink {
   if (m) return { kind: 'tradingview', url: `https://www.tradingview.com/x/${m[1]}/`, imageUrl: tvImage(m[1]) };
 
   m = DRIVE_FILE.exec(text) ?? DRIVE_QUERY.exec(text);
-  if (m) return { kind: 'google-drive', url: `https://drive.google.com/file/d/${m[1]}/view`, imageUrl: driveImage(m[1]) };
+  if (m) return { kind: 'google-drive', url: `https://drive.google.com/file/d/${m[1]}/view`, imageUrl: driveImage(m[1]), driveFileId: m[1] };
 
   if (IMAGE_FILE.test(url.pathname)) return { kind: 'image', url: url.href, imageUrl: url.href };
   return { kind: 'link', url: url.href, imageUrl: null };

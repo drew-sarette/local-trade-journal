@@ -32,6 +32,8 @@ import type {
 
 export const SCHEMA_VERSION = 2;
 export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
+/** createdAt/updatedAt of records seeded on first run (older than any real edit). */
+export const SEED_TIME = '2000-01-01T00:00:00.000Z';
 export const DEFAULT_LEVEL_NAMES = ['PDH', 'PDL', 'PDC', 'ONH', 'ONL', 'VWAP', 'POC', 'VAH', 'VAL'];
 
 export class JournalDB extends Dexie {
@@ -84,16 +86,17 @@ export class JournalDB extends Dexie {
       });
 
     // Runs once, when the database is first created: fill in sensible defaults.
-    // Seeded records get deterministic IDs so two devices seed identical records.
+    // Seeded records get deterministic IDs and a fixed old timestamp, so every device
+    // seeds identical records, and when syncing any real edit (newer) beats a fresh default.
     this.on('populate', (tx) => {
       tx.table('contractSpecs').bulkAdd(
-        DEFAULT_CONTRACT_SPECS.map((s) => ({ ...newBase(seedIdFor('contractSpecs', s.root)), ...s })),
+        DEFAULT_CONTRACT_SPECS.map((s) => ({ ...newBase(seedIdFor('contractSpecs', s.root), SEED_TIME), ...s })),
       );
       tx.table('grades').bulkAdd(
-        DEFAULT_GRADES.map((label, i) => ({ ...newBase(seedIdFor('grades', label)), label, sortOrder: i })),
+        DEFAULT_GRADES.map((label, i) => ({ ...newBase(seedIdFor('grades', label), SEED_TIME), label, sortOrder: i })),
       );
       tx.table('levelNames').bulkAdd(
-        DEFAULT_LEVEL_NAMES.map((name) => ({ ...newBase(seedIdFor('levelNames', name)), name, archived: false })),
+        DEFAULT_LEVEL_NAMES.map((name) => ({ ...newBase(seedIdFor('levelNames', name), SEED_TIME), name, archived: false })),
       );
       tx.table('settings').add({ ...newBase(seedIdFor('settings', 'schemaVersion')), key: 'schemaVersion', value: SCHEMA_VERSION });
     });

@@ -217,7 +217,10 @@ export default function TradeDetailPage() {
 
       <section className="card">
         <h2>Screenshots</h2>
-        <ScreenshotsEditor owner={{ tradeId: trade.id }} />
+        <ScreenshotsEditor
+          owner={{ tradeId: trade.id }}
+          fileNameHint={`${trade.tradingDate} ${formatInZone(trade.entryTime, tz, 'HH.mm')} ${trade.symbol} ${trade.direction}`}
+        />
       </section>
 
       <section>
