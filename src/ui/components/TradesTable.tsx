@@ -30,7 +30,7 @@ export function buildColumns(data: JournalData, timeZone: string, unit: Unit): C
       render: (r) => (isReviewed(r) ? <ReviewedMark /> : null),
     },
     { id: 'date', label: 'Date', sortValue: (r) => r.trade.entryTime, render: (r) => formatDate(r.trade.tradingDate) },
-    { id: 'contract', label: 'Contract', sortValue: (r) => r.trade.symbol, render: (r) => r.trade.symbol },
+    { id: 'contract', label: 'Instrument', sortValue: (r) => r.trade.symbol, render: (r) => r.trade.symbol },
     {
       id: 'dir',
       label: 'Dir',

@@ -117,8 +117,8 @@ export const STATS: StatItem[] = [
   {
     id: 'byContract',
     group: 'breakdowns',
-    title: 'By contract',
-    text: 'Stats per product. Expiries are combined (NQZ6 and NQH7 both count as NQ). Click a row to see its trades.',
+    title: 'By instrument',
+    text: 'Stats per instrument. Sizes and expiries are combined: NQ, MNQ and NNQ, in any month, all count as NQ (P&L in points per contract is the same for each size). Click a row to see its trades.',
   },
   { id: 'bySize', group: 'breakdowns', title: 'By position size', text: 'Stats per the largest number of contracts held at once during the trade.' },
 

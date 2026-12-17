@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyResults, daySummary, dayStreaks, periodEnd, periodTotals, tagDayStats, type DayResult } from './dayStats';
+import { dailyResults, daySummary, filterByDayTags, dayStreaks, periodEnd, periodTotals, tagDayStats, type DayResult } from './dayStats';
 import type { TradeRow } from './tradeRows';
 
 const trade = (date: string, pnl: number | null, tagIds: string[] = []): TradeRow =>
@@ -81,5 +81,21 @@ describe('periodEnd', () => {
     expect(periodEnd('2026-12-27', 'week')).toBe('2027-01-02');
     expect(periodEnd('2028-02-01', 'month')).toBe('2028-02-29');
     expect(periodEnd('2026-01-01', 'year')).toBe('2026-12-31');
+  });
+});
+
+describe('filterByDayTags', () => {
+  const days = [day('d1', 10, ['news', 'fomo']), day('d2', -5, ['news']), day('d3', 3, ['fomo'])];
+  // Day-journal tags only: d3's "fomo" came from a trade.
+  const dayTags = new Map([
+    ['d1', ['news', 'fomo']],
+    ['d2', ['news']],
+  ]);
+  const dates = (ds: DayResult[]) => ds.map((d) => d.date);
+  it('keeps every day without tags', () => expect(dates(filterByDayTags(days, dayTags, [], 'any'))).toEqual(['d1', 'd2', 'd3']));
+  it('matches day tags, not trade tags', () => expect(dates(filterByDayTags(days, dayTags, ['fomo'], 'any'))).toEqual(['d1']));
+  it('any or all', () => {
+    expect(dates(filterByDayTags(days, dayTags, ['news', 'fomo'], 'any'))).toEqual(['d1', 'd2']);
+    expect(dates(filterByDayTags(days, dayTags, ['news', 'fomo'], 'all'))).toEqual(['d1']);
   });
 });

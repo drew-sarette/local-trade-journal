@@ -2,6 +2,7 @@
  * Trade filters, sorting, and converting filters to/from the URL query string.
  * Pure functions, shared by the trades list and the stats page.
  */
+import { instrumentOf } from './contracts';
 import type { Direction } from './types';
 import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 
@@ -9,7 +10,7 @@ export interface TradeFilter {
   from: string | null; // "YYYY-MM-DD", inclusive
   to: string | null; // "YYYY-MM-DD", inclusive
   accounts: string[]; // broker accounts ("" = trades without an account); empty = all
-  roots: string[]; // product roots, e.g. ["NQ", "MNQ"]; empty = all
+  instruments: string[]; // e.g. ["NQ"], which covers NQ, MNQ and NNQ (see instrumentOf); empty = all
   direction: Direction | null;
   setupIds: string[];
   gradeIds: string[];
@@ -30,7 +31,7 @@ export const EMPTY_FILTER: TradeFilter = {
   from: null,
   to: null,
   accounts: [],
-  roots: [],
+  instruments: [],
   direction: null,
   setupIds: [],
   gradeIds: [],
@@ -49,7 +50,7 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
     if (f.from && t.tradingDate < f.from) return false;
     if (f.to && t.tradingDate > f.to) return false;
     if (f.accounts.length && !f.accounts.includes(t.account)) return false;
-    if (f.roots.length && !f.roots.includes(t.root)) return false;
+    if (f.instruments.length && !f.instruments.includes(instrumentOf(t.root))) return false;
     if (f.direction && t.direction !== f.direction) return false;
     if (f.setupIds.length && !(row.setupId && f.setupIds.includes(row.setupId))) return false;
     if (f.gradeIds.length && !(row.gradeId && f.gradeIds.includes(row.gradeId))) return false;
@@ -69,7 +70,7 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
 // Lists are comma-separated: ?root=NQ,MNQ&tags=<id>,<id>&tagMode=all
 
 const LIST_PARAMS = {
-  roots: 'root',
+  instruments: 'instrument',
   setupIds: 'setup',
   gradeIds: 'grade',
   levelNameIds: 'level',
@@ -102,7 +103,8 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
     from: date('from'),
     to: date('to'),
     accounts: list('account').map((a) => (a === NO_ACCOUNT_PARAM ? '' : a)),
-    roots: list(LIST_PARAMS.roots),
+    // Older links used ?root=MNQ: read those as its instrument.
+    instruments: [...new Set([...list(LIST_PARAMS.instruments), ...list('root').map(instrumentOf)])],
     direction: oneOf('dir', ['long', 'short'] as const),
     setupIds: list(LIST_PARAMS.setupIds),
     gradeIds: list(LIST_PARAMS.gradeIds),

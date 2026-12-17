@@ -58,8 +58,8 @@ export default function StatsDisplaySettings() {
 export function StatsDisplaySection() {
   return (
     <section className="card stack-tight">
-      <h2>Stats page</h2>
-      <p className="muted small">Choose what the Stats page shows. Hidden stats are still calculated; nothing is lost.</p>
+      <h2>Trade stats page</h2>
+      <p className="muted small">Choose what the Trade stats page shows. Hidden stats are still calculated; nothing is lost.</p>
       <StatsDisplaySettings />
     </section>
   );

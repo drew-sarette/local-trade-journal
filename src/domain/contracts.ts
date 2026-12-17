@@ -51,6 +51,15 @@ const PRODUCT_FAMILIES: string[][] = [
   ['GC', 'MGC'],
 ];
 
+/**
+ * The instrument a contract root belongs to: the full-size root of its family, so NQ, MNQ and
+ * NNQ are all "NQ" (and MES is "ES"). Filters and breakdowns group by instrument, because
+ * points per contract mean the same in all sizes. A root outside the families is its own instrument.
+ */
+export function instrumentOf(root: string): string {
+  return PRODUCT_FAMILIES.find((f) => f.includes(root))?.[0] ?? root;
+}
+
 /** Roots whose bars can be used for `root`, its own root first. */
 export function barRootsFor(root: string): string[] {
   const family = PRODUCT_FAMILIES.find((f) => f.includes(root)) ?? [root];

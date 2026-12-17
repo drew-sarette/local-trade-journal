@@ -22,7 +22,7 @@ export default function App() {
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/trades">Trades</NavLink>
           <NavLink to="/days">Days</NavLink>
-          <NavLink to="/stats">Stats</NavLink>
+          <NavLink to="/stats">Trade stats</NavLink>
           <NavLink to="/import">Import</NavLink>
           <NavLink to="/settings">Settings</NavLink>
         </nav>

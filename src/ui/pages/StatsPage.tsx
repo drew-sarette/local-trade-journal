@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { instrumentOf } from '../../domain/contracts';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
 import { dailyPnl, entryHour, equityCurve, maxDrawdown, maxRunup, riskRatios, streaks } from '../../domain/performance';
 import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio, type Breakdown, type Stats } from '../../domain/stats';
@@ -73,13 +74,14 @@ export default function StatsPage() {
     <div className="stack">
       <div className="row spread">
         <div className="row title-row">
-          <h1>Stats</h1>
+          <h1>Trade stats</h1>
           <span className="unit-badge" title="Change with the Points | $ switch at the top">
             {unit === 'points' ? 'Points per contract, before fees' : 'Dollars, net of fees'}
           </span>
         </div>
         <div className="row">
-          <Link to={`/days/stats${search}`}>Day stats →</Link>
+          {/* Tags mean trade tags here and day tags on Day stats, so they don't carry over. */}
+          <Link to={`/days/stats?${filterToParams({ ...filter, tagIds: [], tagMode: 'any' }).toString()}`}>Day stats →</Link>
           <Link to={`/trades${search}`}>View these trades →</Link>
         </div>
       </div>
@@ -216,9 +218,9 @@ function Breakdowns({ data, rows, unit, tz, shown, drill }: BreakdownsProps) {
     }),
     byContract: () => ({
       id: 'byContract',
-      groups: breakdown(rows, (r) => [r.trade.root], unit),
+      groups: breakdown(rows, (r) => [instrumentOf(r.trade.root)], unit),
       label: (key) => key,
-      onOpen: (key) => drill({ roots: [key] }),
+      onOpen: (key) => drill({ instruments: [key] }),
     }),
     bySize: () => ({
       id: 'bySize',

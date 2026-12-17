@@ -1,22 +1,30 @@
 /** The trade filter controls. Used by the trades list and the stats page. */
+import { instrumentOf } from '../../domain/contracts';
 import { EMPTY_FILTER, isFilterEmpty, type TradeFilter } from '../../domain/filters';
+import type { Tag } from '../../domain/types';
 import type { JournalData } from '../hooks';
 import MultiSelect from './MultiSelect';
 import { tagLabel } from './TagChip';
+
+export type HideableFilter = 'direction' | 'outcome' | 'review' | 'setup' | 'grade' | 'level';
 
 interface Props {
   data: JournalData;
   filter: TradeFilter;
   onChange: (f: TradeFilter) => void;
-  /** Filters to leave out, e.g. winners/losers on the day stats page. */
-  hide?: ('outcome' | 'review')[];
+  /** Filters to leave out, e.g. the per-trade ones on the day stats page. */
+  hide?: HideableFilter[];
+  /** Tags filter: its label and the tags it offers (default "Tags", every tag). Day stats offers day tags only. */
+  tagsLabel?: string;
+  tagOptions?: Tag[];
 }
 
-export default function FilterBar({ data, filter, onChange, hide = [] }: Props) {
+export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel = 'Tags', tagOptions }: Props) {
   const set = <K extends keyof TradeFilter>(key: K, value: TradeFilter[K]) => onChange({ ...filter, [key]: value });
 
   // Only offer contracts and accounts that actually have trades.
-  const roots = [...new Set(data.rows.map((r) => r.trade.root))].sort();
+  // NQ, MNQ and NNQ are one instrument (NQ), and so on.
+  const instruments = [...new Set(data.rows.map((r) => instrumentOf(r.trade.root)))].sort();
   const accounts = [...new Set(data.rows.map((r) => r.trade.account))].sort();
 
   return (
@@ -40,20 +48,19 @@ export default function FilterBar({ data, filter, onChange, hide = [] }: Props) 
       )}
 
       <MultiSelect
-        label="Contract"
-        options={roots.map((r) => ({ value: r, label: r }))}
-        selected={filter.roots}
-        onChange={(v) => set('roots', v)}
+        label="Instrument"
+        options={instruments.map((r) => ({ value: r, label: r }))}
+        selected={filter.instruments}
+        onChange={(v) => set('instruments', v)}
       />
 
-      <select
-        value={filter.direction ?? ''}
-        onChange={(e) => set('direction', (e.target.value || null) as TradeFilter['direction'])}
-      >
-        <option value="">Long & short</option>
-        <option value="long">Long</option>
-        <option value="short">Short</option>
-      </select>
+      {!hide.includes('direction') && (
+        <select value={filter.direction ?? ''} onChange={(e) => set('direction', (e.target.value || null) as TradeFilter['direction'])}>
+          <option value="">Long & short</option>
+          <option value="long">Long</option>
+          <option value="short">Short</option>
+        </select>
+      )}
 
       {!hide.includes('outcome') && (
         <select value={filter.outcome ?? ''} onChange={(e) => set('outcome', (e.target.value || null) as TradeFilter['outcome'])}>
@@ -71,27 +78,33 @@ export default function FilterBar({ data, filter, onChange, hide = [] }: Props) 
         </select>
       )}
 
+      {!hide.includes('setup') && (
+        <MultiSelect
+          label="Setup"
+          options={data.setups.map((s) => ({ value: s.id, label: s.archived ? `${s.name} (archived)` : s.name }))}
+          selected={filter.setupIds}
+          onChange={(v) => set('setupIds', v)}
+        />
+      )}
+      {!hide.includes('grade') && (
+        <MultiSelect
+          label="Grade"
+          options={data.grades.map((g) => ({ value: g.id, label: g.label }))}
+          selected={filter.gradeIds}
+          onChange={(v) => set('gradeIds', v)}
+        />
+      )}
+      {!hide.includes('level') && (
+        <MultiSelect
+          label="Level"
+          options={data.levelNames.map((l) => ({ value: l.id, label: l.name }))}
+          selected={filter.levelNameIds}
+          onChange={(v) => set('levelNameIds', v)}
+        />
+      )}
       <MultiSelect
-        label="Setup"
-        options={data.setups.map((s) => ({ value: s.id, label: s.archived ? `${s.name} (archived)` : s.name }))}
-        selected={filter.setupIds}
-        onChange={(v) => set('setupIds', v)}
-      />
-      <MultiSelect
-        label="Grade"
-        options={data.grades.map((g) => ({ value: g.id, label: g.label }))}
-        selected={filter.gradeIds}
-        onChange={(v) => set('gradeIds', v)}
-      />
-      <MultiSelect
-        label="Level"
-        options={data.levelNames.map((l) => ({ value: l.id, label: l.name }))}
-        selected={filter.levelNameIds}
-        onChange={(v) => set('levelNameIds', v)}
-      />
-      <MultiSelect
-        label="Tags"
-        options={data.tags
+        label={tagsLabel}
+        options={(tagOptions ?? data.tags)
           .map((t) => ({ value: t.id, label: tagLabel(t, data.categoryById) }))
           .sort((a, b) => a.label.localeCompare(b.label))}
         selected={filter.tagIds}

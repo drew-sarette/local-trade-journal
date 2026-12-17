@@ -97,7 +97,7 @@ export default function TradeDetailPage() {
           <h2>Trade</h2>
           <dl className="facts">
             <Fact label="Account">{trade.account || <span className="muted">(none)</span>}</Fact>
-            <Fact label="Contract">
+            <Fact label="Instrument">
               {trade.symbol} <span className="muted">(${pointValue}/point)</span>
             </Fact>
             <Fact label="Entry time">{dateTime(trade.entryTime)}</Fact>

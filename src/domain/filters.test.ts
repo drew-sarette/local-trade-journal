@@ -102,7 +102,10 @@ describe('buildTradeRows', () => {
 describe('applyFilter', () => {
   it('empty filter keeps everything', () => expect(ids({})).toEqual(['t1', 't2', 't3', 't4']));
   it('date range is inclusive', () => expect(ids({ from: '2026-12-09', to: '2026-12-10' })).toEqual(['t2', 't3', 't4']));
-  it('contract root', () => expect(ids({ roots: ['MNQ'] })).toEqual(['t2']));
+  it('instrument covers mini, micro and nano', () => {
+    expect(ids({ instruments: ['NQ'] })).toEqual(['t1', 't2', 't3', 't4']);
+    expect(ids({ instruments: ['ES'] })).toEqual([]);
+  });
   it('direction', () => expect(ids({ direction: 'short' })).toEqual(['t2']));
   it('setup', () => expect(ids({ setupIds: ['S1', 'S2'] })).toEqual(['t1', 't2']));
   it('grade', () => expect(ids({ gradeIds: ['A'] })).toEqual(['t1']));
@@ -111,7 +114,7 @@ describe('applyFilter', () => {
   it('tags: match all', () => expect(ids({ tagIds: ['fomo', 'trend'], tagMode: 'all' })).toEqual(['t1']));
   it('winners exclude open and breakeven', () => expect(ids({ outcome: 'win' })).toEqual(['t1']));
   it('losers', () => expect(ids({ outcome: 'loss' })).toEqual(['t2']));
-  it('combines filters with AND', () => expect(ids({ roots: ['NQ'], tagIds: ['fomo'] })).toEqual(['t1']));
+  it('combines filters with AND', () => expect(ids({ direction: 'long', tagIds: ['fomo', 'trend'] })).toEqual(['t1']));
 });
 
 describe('filter ⇄ URL', () => {
@@ -120,7 +123,7 @@ describe('filter ⇄ URL', () => {
       from: '2026-12-01',
       to: '2026-12-31',
       accounts: ['DEMO1', ''],
-      roots: ['NQ', 'MNQ'],
+      instruments: ['NQ', 'ES'],
       direction: 'long',
       setupIds: ['s'],
       gradeIds: ['g1', 'g2'],
@@ -138,12 +141,16 @@ describe('filter ⇄ URL', () => {
     expect(isFilterEmpty(EMPTY_FILTER)).toBe(true);
   });
 
+  it('reads old ?root= links as instruments', () => {
+    expect(paramsToFilter(new URLSearchParams('root=MNQ,NNQ,MES')).instruments).toEqual(['NQ', 'ES']);
+  });
+
   it('ignores junk values', () => {
     expect(paramsToFilter(new URLSearchParams('from=yesterday&dir=sideways&outcome=maybe'))).toEqual(EMPTY_FILTER);
   });
 
   it('keeps unrelated params (e.g. sort)', () => {
-    const p = filterToParams({ ...EMPTY_FILTER, roots: ['NQ'] }, new URLSearchParams('sort=pnl'));
+    const p = filterToParams({ ...EMPTY_FILTER, instruments: ['NQ'] }, new URLSearchParams('sort=pnl'));
     expect(p.get('sort')).toBe('pnl');
   });
 });
