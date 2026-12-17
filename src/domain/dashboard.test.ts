@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountSummaries, monthStart, periodTotal, unreviewedDays, unreviewedTrades, weekStart } from './dashboard';
+import { accountSummaries, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart } from './dashboard';
 import type { DaySummary } from './days';
 import type { TradeRow } from './tradeRows';
 
@@ -43,6 +43,24 @@ describe('review lists', () => {
     const day = (date: string, trades: number) => ({ date, trades }) as DaySummary;
     expect(unreviewedDays([day('2026-12-16', 2), day('2026-12-15', 1), day('2026-12-14', 0)], new Set(['2026-12-15'])).map((d) => d.date)).toEqual([
       '2026-12-16',
+    ]);
+  });
+});
+
+describe('reviewQueue', () => {
+  it('groups what needs reviewing by day, newest first', () => {
+    const rows = [
+      row('A', '2026-12-14', 5), // day reviewed, trade not
+      row('A', '2026-12-15', 5, true), // all reviewed
+      row('A', '2026-12-16', -5), // neither
+      row('A', '2026-12-16', 3, true),
+      row('A', '2026-12-13', 1, true), // trade reviewed, day not
+    ];
+    const q = reviewQueue(rows, new Set(['2026-12-14', '2026-12-15']));
+    expect(q.map((i) => [i.date, i.dayUnreviewed, i.trades.length])).toEqual([
+      ['2026-12-16', true, 1],
+      ['2026-12-14', false, 1],
+      ['2026-12-13', true, 0],
     ]);
   });
 });

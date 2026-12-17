@@ -20,14 +20,17 @@ interface Props {
   tz: string;
 }
 
-interface Line {
+/** One highlight, ready to show: "<label>: <name> · <detail>". */
+export interface HighlightLine {
   key: string;
   label: string;
   name: string;
   detail: string;
 }
+type Line = HighlightLine;
 
-export default function Highlights({ data, rows, unit, tz }: Props) {
+/** What is working (strengths) and what is costing money (leaks) in these trades. */
+export function findHighlights({ data, rows, unit, tz }: Props): { strengths: Line[]; leaks: Line[] } {
   const closed = rows.filter((r) => r.trade.status === 'closed');
   const tagName = (id: string) => {
     const tag = data.tagById.get(id);
@@ -64,7 +67,11 @@ export default function Highlights({ data, rows, unit, tz }: Props) {
       detail: `on ${pct(lt.loserShare)} of losing trades (${lt.losers} of ${lt.ofLosers}), ${pct(lt.winnerShare)} of winners`,
     });
   }
+  return { strengths, leaks };
+}
 
+export default function Highlights(props: Props) {
+  const { strengths, leaks } = findHighlights(props);
   return (
     <section className="card stack-tight highlights">
       <h2 className="with-tip">

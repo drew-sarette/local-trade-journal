@@ -1,29 +1,39 @@
 /**
- * The start page: today / this week / this month, accounts, what still needs reviewing,
- * recent days, data housekeeping, and FinancialJuice market widgets.
+ * The start page: today / this week / this month, today's journal (with a reminder of
+ * your biggest leaks), what still needs reviewing, the last trading days, accounts (with
+ * more than one), and the state of your data.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { datesWithDayContent } from '../../db/days';
 import { reviewedDates } from '../../db/review';
 import { db } from '../../db/schema';
-import { accountSummaries, monthStart, periodTotal, unreviewedDays, unreviewedTrades, weekStart, type PeriodTotal } from '../../domain/dashboard';
-import { summarizeDays } from '../../domain/days';
+import { accountSummaries, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart, type PeriodTotal } from '../../domain/dashboard';
+import { summarizeDays, type DaySummary } from '../../domain/days';
 import { EMPTY_FILTER, filterToParams } from '../../domain/filters';
+import { dayIdFor } from '../../domain/ids';
+import { WEEKDAYS } from '../../domain/reports';
 import { dateInZone, formatInZone } from '../../domain/time';
-import type { Unit } from '../../domain/tradeRows';
+import type { TradeRow, Unit } from '../../domain/tradeRows';
 import { pnlIn } from '../../domain/tradeRows';
+import type { Day } from '../../domain/types';
 import { useSyncStatus } from '../../sync/useSyncStatus';
-import { FinancialJuiceWidget } from '../components/FinancialJuice';
+import DayJournalFields from '../components/DayJournalFields';
+import DayLevelsEditor from '../components/DayLevelsEditor';
+import { findHighlights, type HighlightLine } from '../components/Highlights';
+import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, pnlClass } from '../format';
-import { useJournalData, useSettings, useUnit } from '../hooks';
+import { useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
 
-const SHOWN_IN_LIST = 8;
-const MARKET_KEY = 'tj.dashboard.market'; // "hidden" when the market widgets are collapsed (per browser)
+/** Days shown in the review list and in the strip of recent days. */
+const REVIEW_DAYS_SHOWN = 6;
+const TRADES_PER_REVIEW_DAY = 4;
+const RECENT_DAYS = 10;
 const BACKUP_STALE_DAYS = 7;
 
 const tradesLink = (extra: Partial<typeof EMPTY_FILTER>) => `/trades?${filterToParams({ ...EMPTY_FILTER, ...extra }).toString()}`;
+const weekdayOfDate = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
 export default function DashboardPage() {
   const data = useJournalData();
@@ -32,9 +42,14 @@ export default function DashboardPage() {
   const tz = settings.displayTimeZone;
   const today = dateInZone(new Date().toISOString(), tz);
   const extra = useLiveQuery(async () => {
-    const [reviewed, dates, lastImport] = await Promise.all([reviewedDates(db), datesWithDayContent(db), db.importBatches.orderBy('importedAt').last()]);
-    return { reviewed, dates, lastImport };
-  }, []);
+    const [reviewed, dates, lastImport, day] = await Promise.all([
+      reviewedDates(db),
+      datesWithDayContent(db),
+      db.importBatches.orderBy('importedAt').last(),
+      db.days.get(dayIdFor(today)),
+    ]);
+    return { reviewed, dates, lastImport, today: day && !day.deleted ? day : null };
+  }, [today]);
 
   if (!data || !extra) return <p className="muted">Loading…</p>;
 
@@ -44,7 +59,6 @@ export default function DashboardPage() {
   const toReviewDays = unreviewedDays(days, extra.reviewed);
   const openTrades = rows.filter((r) => r.trade.status === 'open');
   const accounts = accountSummaries(rows, unit, today);
-  const recentDays = days.filter((d) => d.trades > 0).slice(0, 7);
 
   return (
     <div className="stack">
@@ -60,140 +74,82 @@ export default function DashboardPage() {
           </p>
         </section>
       ) : (
-        <>
-          <div className="tiles">
-            <PeriodTile label="Today" total={periodTotal(rows, unit, today)} unit={unit} link={tradesLink({ from: today })} />
-            <PeriodTile label="This week" total={periodTotal(rows, unit, weekStart(today))} unit={unit} link={tradesLink({ from: weekStart(today) })} />
-            <PeriodTile label="This month" total={periodTotal(rows, unit, monthStart(today))} unit={unit} link={tradesLink({ from: monthStart(today) })} />
-            <Link to={tradesLink({ review: 'unreviewed' })} className="card tile tile-link">
-              <span className="stat-label">To review</span>
-              <span className="stat-value">{toReviewTrades.length}</span>
-              <span className="stat-label">
-                trade{toReviewTrades.length === 1 ? '' : 's'} · {toReviewDays.length} day{toReviewDays.length === 1 ? '' : 's'}
-              </span>
-            </Link>
-            {openTrades.length > 0 && (
-              <div className="card tile">
-                <span className="stat-label">Open trades</span>
-                <span className="stat-value">{openTrades.length}</span>
-                <span className="stat-label">not closed in the imported fills</span>
-              </div>
-            )}
-          </div>
-
-          <div className="dashboard-grid">
-            <Card title={`Trades to review (${toReviewTrades.length})`}>
-              {toReviewTrades.length > 0 && <p className="muted small">Open a trade and tick Reviewed in its journal.</p>}
-              {toReviewTrades.length === 0 ? (
-                <p className="muted small">All caught up.</p>
-              ) : (
-                <ul className="review-list">
-                  {toReviewTrades.slice(0, SHOWN_IN_LIST).map((r) => (
-                    <li key={r.trade.id}>
-                      <Link to={`/trades/${r.trade.id}`}>
-                        {formatInZone(r.trade.entryTime, tz, 'MM/dd HH:mm')} {r.trade.symbol}{' '}
-                        <span className={`dir-${r.trade.direction}`}>{r.trade.direction === 'long' ? 'Long' : 'Short'}</span>
-                      </Link>
-                      <span className={`num ${pnlClass(pnlIn(r, unit))}`}>{r.trade.status === 'open' ? 'open' : formatAmount(pnlIn(r, unit), unit)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {toReviewTrades.length > SHOWN_IN_LIST && (
-                <Link to={tradesLink({ review: 'unreviewed' })} className="small">
-                  All {toReviewTrades.length} →
-                </Link>
-              )}
-            </Card>
-
-            <Card title={`Days to review (${toReviewDays.length})`}>
-              {toReviewDays.length > 0 && <p className="muted small">Open a day and tick Reviewed in its day journal.</p>}
-              {toReviewDays.length === 0 ? (
-                <p className="muted small">All caught up.</p>
-              ) : (
-                <ul className="review-list">
-                  {toReviewDays.slice(0, SHOWN_IN_LIST).map((d) => (
-                    <li key={d.date}>
-                      <Link to={`/days/${d.date}`}>{formatDate(d.date)}</Link>
-                      <span className={`num ${pnlClass(d.net)}`}>{formatAmount(d.net, unit)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {toReviewDays.length > SHOWN_IN_LIST && <span className="muted small">and {toReviewDays.length - SHOWN_IN_LIST} more</span>}
-            </Card>
-
-            <Card title="Accounts">
-              <div className="table-scroll">
-                <table className="table compact">
-                  <thead>
-                    <tr>
-                      <th>Account</th>
-                      <th className="num">Today</th>
-                      <th className="num">Week</th>
-                      <th className="num">Month</th>
-                      <th className="num">All time</th>
-                      <th className="num">Trades</th>
-                      <th>Last traded</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {accounts.map((a) => (
-                      <tr key={a.account}>
-                        <td>
-                          <Link to={tradesLink({ accounts: [a.account] })}>{a.account || '(no account)'}</Link>
-                          {a.openTrades > 0 && <span className="badge">{a.openTrades} open</span>}
-                        </td>
-                        <Amount total={a.today} unit={unit} />
-                        <Amount total={a.week} unit={unit} />
-                        <Amount total={a.month} unit={unit} />
-                        <Amount total={a.all} unit={unit} />
-                        <td className="num">{a.all.trades}</td>
-                        <td>{a.lastTradeDate ? formatDate(a.lastTradeDate) : ''}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-
-            <Card title="Recent days">
-              <table className="table compact">
-                <tbody>
-                  {recentDays.map((d) => (
-                    <tr key={d.date}>
-                      <td>
-                        <Link to={`/days/${d.date}`}>{formatDate(d.date)}</Link>
-                      </td>
-                      <td className="num muted">
-                        {d.trades} trade{d.trades === 1 ? '' : 's'}
-                      </td>
-                      <td className="num">
-                        <strong className={pnlClass(d.net)}>{formatAmount(d.net, unit)}</strong>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <Link to="/days?view=month" className="small">
-                Month view →
-              </Link>
-            </Card>
-
-            <Housekeeping lastImport={extra.lastImport?.importedAt ?? null} lastBackup={settings.lastBackupAt} tz={tz} />
-          </div>
-        </>
+        <div className="tiles">
+          <PeriodTile label="Today" total={periodTotal(rows, unit, today)} unit={unit} link={tradesLink({ from: today })} />
+          <PeriodTile label="This week" total={periodTotal(rows, unit, weekStart(today))} unit={unit} link={tradesLink({ from: weekStart(today) })} />
+          <PeriodTile label="This month" total={periodTotal(rows, unit, monthStart(today))} unit={unit} link={tradesLink({ from: monthStart(today) })} />
+          <Link to={tradesLink({ review: 'unreviewed' })} className="card tile tile-link">
+            <span className="stat-label">To review</span>
+            <span className="stat-value">{toReviewTrades.length}</span>
+            <span className="stat-label">
+              trade{toReviewTrades.length === 1 ? '' : 's'} · {toReviewDays.length} day{toReviewDays.length === 1 ? '' : 's'}
+            </span>
+          </Link>
+          {openTrades.length > 0 && (
+            <div className="card tile">
+              <span className="stat-label">Open trades</span>
+              <span className="stat-value">{openTrades.length}</span>
+              <span className="stat-label">not closed in the imported fills</span>
+            </div>
+          )}
+        </div>
       )}
 
-      <MarketWidgets />
+      <div className={`dashboard-main ${rows.length === 0 ? 'single' : ''}`}>
+        <TodayJournal today={today} day={extra.today} data={data} unit={unit} tz={tz} />
+        {rows.length > 0 && <ReviewCard rows={rows} reviewed={extra.reviewed} days={days} unit={unit} tz={tz} />}
+      </div>
+
+      {rows.length > 0 && <RecentDays days={days} reviewed={extra.reviewed} unit={unit} today={today} />}
+
+      {accounts.length > 1 && (
+        <Card title="Accounts">
+          <div className="table-scroll">
+            <table className="table compact">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th className="num">Today</th>
+                  <th className="num">Week</th>
+                  <th className="num">Month</th>
+                  <th className="num">All time</th>
+                  <th className="num">Trades</th>
+                  <th>Last traded</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((a) => (
+                  <tr key={a.account}>
+                    <td>
+                      <Link to={tradesLink({ accounts: [a.account] })}>{a.account || '(no account)'}</Link>
+                      {a.openTrades > 0 && <span className="badge">{a.openTrades} open</span>}
+                    </td>
+                    <Amount total={a.today} unit={unit} />
+                    <Amount total={a.week} unit={unit} />
+                    <Amount total={a.month} unit={unit} />
+                    <Amount total={a.all} unit={unit} />
+                    <td className="num">{a.all.trades}</td>
+                    <td>{a.lastTradeDate ? formatDate(a.lastTradeDate) : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      <DataStatus lastImport={extra.lastImport?.importedAt ?? null} lastBackup={settings.lastBackupAt} tz={tz} />
     </div>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, action, children, className = '' }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className="card dashboard-card">
-      <h2>{title}</h2>
+    <section className={`card dashboard-card ${className}`}>
+      <div className="row spread">
+        <h2>{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -216,80 +172,215 @@ function Amount({ total, unit }: { total: PeriodTotal; unit: Unit }) {
   return <td className={`num ${pnlClass(total.net)}`}>{total.trades ? formatAmount(total.net, unit) : ''}</td>;
 }
 
-function Housekeeping({ lastImport, lastBackup, tz }: { lastImport: string | null; lastBackup: string | null; tz: string }) {
-  const sync = useSyncStatus();
-  const backupAgeDays = lastBackup ? (Date.now() - Date.parse(lastBackup)) / 86_400_000 : null;
-  const backupStale = !sync.connected && (backupAgeDays === null || backupAgeDays > BACKUP_STALE_DAYS);
-  const when = (iso: string) => formatInZone(iso, tz, 'MM/dd/yyyy HH:mm');
+/** Leaks to keep in mind before trading, most useful first. */
+function watchOut(leaks: HighlightLine[], today: string): HighlightLine[] {
+  const todayName = WEEKDAYS[weekdayOfDate(today)];
+  const order = ['worst-weekday', 'worst-hour', 'loser-tag', 'worst-setup', 'worst-tag'];
+  return leaks
+    .filter((l) => l.key !== 'worst-weekday' || l.name === todayName) // the worst weekday only matters on that day
+    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
+    .slice(0, 2);
+}
+
+interface TodayProps {
+  today: string;
+  day: Day | null;
+  data: JournalData;
+  unit: Unit;
+  tz: string;
+}
+
+/** Today's day journal (the same entry as on the Day page), with a reminder of the biggest leaks. */
+function TodayJournal({ today, day, data, unit, tz }: TodayProps) {
+  const closed = data.rows.filter((r) => r.trade.status === 'closed');
+  const reminders = closed.length ? watchOut(findHighlights({ data, rows: closed, unit, tz }).leaks, today) : [];
   return (
-    <Card title="Your data">
-      <dl className="facts">
-        <dt>Last import</dt>
-        <dd>
-          {lastImport ? when(lastImport) : 'never'} · <Link to="/import">Import</Link>
-        </dd>
-        <dt>Google Drive</dt>
-        <dd>
-          {!sync.connected ? (
-            <span className="muted">not connected</span>
-          ) : sync.error ? (
-            <span className="loss">sync error</span>
-          ) : sync.needsSignIn ? (
-            <span className="loss">needs reconnect</span>
-          ) : (
-            <span>synced{sync.lastSyncAt ? ` ${formatInZone(sync.lastSyncAt, tz, 'MM/dd HH:mm')}` : ''}</span>
-          )}{' '}
-          · <Link to="/settings">Settings</Link>
-        </dd>
-        <dt>Last backup</dt>
-        <dd>
-          <span className={backupStale ? 'loss' : ''}>{lastBackup ? when(lastBackup) : 'never'}</span>
-          {backupStale && <span className="muted"> · your data only lives in this browser; export a backup in Settings</span>}
-        </dd>
-      </dl>
+    <Card
+      title="Today's journal"
+      className="today-journal"
+      action={
+        <Link to={`/days/${today}`} className="small">
+          Open day →
+        </Link>
+      }
+    >
+      {reminders.length > 0 && (
+        <div className="watch-out">
+          <span className="watch-out-title">Watch out today</span>
+          <ul>
+            {reminders.map((l) => (
+              <li key={l.key}>
+                {l.key === 'worst-weekday' ? 'Your worst weekday' : l.label}: <strong>{l.name}</strong> <span className="muted">· {l.detail}</span>
+              </li>
+            ))}
+          </ul>
+          <Link to="/stats" className="small">
+            All highlights →
+          </Link>
+        </div>
+      )}
+      <div className="today-fields">
+        <div className="stack-tight">
+          <span>Key levels</span>
+          <DayLevelsEditor date={today} />
+        </div>
+      </div>
+      <DayJournalFields date={today} day={day} rows={7} />
     </Card>
   );
 }
 
-function MarketWidgets() {
-  const [hidden, setHidden] = useState(() => localStorage.getItem(MARKET_KEY) === 'hidden');
-  const toggle = () => {
-    localStorage.setItem(MARKET_KEY, hidden ? 'shown' : 'hidden');
-    setHidden(!hidden);
-  };
+interface ReviewProps {
+  rows: TradeRow[];
+  reviewed: Set<string>;
+  days: DaySummary[];
+  unit: Unit;
+  tz: string;
+}
+
+/** What still needs reviewing, grouped by day. */
+function ReviewCard({ rows, reviewed, days, unit, tz }: ReviewProps) {
+  const queue = reviewQueue(rows, reviewed);
+  const netOf = new Map(days.map((d) => [d.date, d]));
   return (
-    <section className="stack-tight">
-      <div className="row spread">
-        <h2>Market</h2>
-        <button type="button" className="link" onClick={toggle}>
-          {hidden ? 'Show' : 'Hide'}
-        </button>
-      </div>
-      {!hidden && (
+    <Card title="To review">
+      {queue.length === 0 ? (
+        <p className="muted small">All caught up.</p>
+      ) : (
         <>
-          <p className="muted small">
-            Free widgets from{' '}
-            <a href="https://www.financialjuice.com" target="_blank" rel="noreferrer">
-              FinancialJuice
-            </a>{' '}
-            (delayed 15+ seconds; times in your computer's timezone). Turn on TickStrike's sound with its speaker button.
-          </p>
-          <div className="market-grid">
-            <div className="card market-ts">
-              <h3>TickStrike</h3>
-              <FinancialJuiceWidget type="TS" title="FinancialJuice TickStrike" width={300} height={90} />
-            </div>
-            <div className="card market-cal">
-              <h3>Economic calendar</h3>
-              <FinancialJuiceWidget type="ECOCAL" title="FinancialJuice economic calendar" height={560} />
-            </div>
-            <div className="card market-news">
-              <h3>Headlines</h3>
-              <FinancialJuiceWidget type="NEWS" title="FinancialJuice headlines" height={560} />
-            </div>
-          </div>
+          <p className="muted small">Open a day or trade and tick Reviewed.</p>
+          <ul className="review-days">
+            {queue.slice(0, REVIEW_DAYS_SHOWN).map((item) => {
+              const d = netOf.get(item.date);
+              return (
+                <li key={item.date}>
+                  <div className="review-day">
+                    <Link to={`/days/${item.date}`}>{formatDate(item.date)}</Link>
+                    <span className="muted small">
+                      {[item.dayUnreviewed ? 'day' : null, item.trades.length ? `${item.trades.length} trade${item.trades.length === 1 ? '' : 's'}` : null]
+                        .filter(Boolean)
+                        .join(' + ')}
+                    </span>
+                    {d && d.trades > 0 && <span className={`num ${pnlClass(d.net)}`}>{formatAmount(d.net, unit)}</span>}
+                  </div>
+                  {item.trades.length > 0 && (
+                    <ul className="review-trades">
+                      {item.trades.slice(0, TRADES_PER_REVIEW_DAY).map((r) => (
+                        <li key={r.trade.id}>
+                          <Link to={`/trades/${r.trade.id}`}>
+                            {formatInZone(r.trade.entryTime, tz, 'HH:mm')} {r.trade.symbol}{' '}
+                            <span className={`dir-${r.trade.direction}`}>{r.trade.direction === 'long' ? 'Long' : 'Short'}</span>
+                          </Link>
+                          <span className={`num ${pnlClass(pnlIn(r, unit))}`}>{r.trade.status === 'open' ? 'open' : formatAmount(pnlIn(r, unit), unit)}</span>
+                        </li>
+                      ))}
+                      {item.trades.length > TRADES_PER_REVIEW_DAY && (
+                        <li className="muted small">
+                          <Link to={`/days/${item.date}`}>and {item.trades.length - TRADES_PER_REVIEW_DAY} more</Link>
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {queue.length > REVIEW_DAYS_SHOWN && (
+            <Link to={tradesLink({ review: 'unreviewed' })} className="small">
+              {queue.length - REVIEW_DAYS_SHOWN} more day{queue.length - REVIEW_DAYS_SHOWN === 1 ? '' : 's'}: see unreviewed trades →
+            </Link>
+          )}
         </>
       )}
-    </section>
+    </Card>
+  );
+}
+
+/** The last trading days as small calendar cells: P&L, trades and the review mark. */
+function RecentDays({ days, reviewed, unit, today }: { days: DaySummary[]; reviewed: Set<string>; unit: Unit; today: string }) {
+  const recent = days
+    .filter((d) => d.trades > 0)
+    .slice(0, RECENT_DAYS)
+    .reverse(); // oldest on the left, like a calendar
+  const biggest = Math.max(1, ...recent.map((d) => Math.abs(d.net)));
+  return (
+    <Card
+      title="Recent trading days"
+      action={
+        <Link to="/days?view=month" className="small">
+          Month view →
+        </Link>
+      }
+    >
+      <div className="day-strip">
+        {recent.map((d) => {
+          // Same tint as the month calendar: stronger for bigger days.
+          const strength = Math.round(8 + (Math.abs(d.net) / biggest) * 22);
+          const tint = d.net !== 0 ? `color-mix(in srgb, var(${d.net > 0 ? '--win' : '--loss'}) ${strength}%, var(--surface))` : undefined;
+          return (
+            <Link key={d.date} to={`/days/${d.date}`} className={`day-cell ${d.date === today ? 'today' : ''}`} style={{ background: tint }}>
+              <span className="calendar-date">
+                {WEEKDAYS[weekdayOfDate(d.date)].slice(0, 3)} {d.date.slice(5, 7)}/{d.date.slice(8)}
+                {reviewed.has(d.date) && <ReviewedMark />}
+              </span>
+              <strong className="calendar-pnl">{formatAmount(d.net, unit)}</strong>
+              <span className="calendar-sub">
+                {d.trades} trade{d.trades === 1 ? '' : 's'}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+/** One quiet line when all is well; a warning card when something needs doing. */
+function DataStatus({ lastImport, lastBackup, tz }: { lastImport: string | null; lastBackup: string | null; tz: string }) {
+  const sync = useSyncStatus();
+  const backupAgeDays = lastBackup ? (Date.now() - Date.parse(lastBackup)) / 86_400_000 : null;
+  const backupStale = !sync.connected && (backupAgeDays === null || backupAgeDays > BACKUP_STALE_DAYS);
+  const when = (iso: string) => formatInZone(iso, tz, 'MM/dd HH:mm');
+
+  // (No imports yet is already said at the top of the page.)
+  const problems: ReactNode[] = [];
+  if (sync.connected && sync.error)
+    problems.push(
+      <>
+        Google Drive sync failed. <Link to="/settings">Check Settings</Link>
+      </>,
+    );
+  else if (sync.connected && sync.needsSignIn)
+    problems.push(
+      <>
+        Google Drive needs you to sign in again. <Link to="/settings">Reconnect in Settings</Link>
+      </>,
+    );
+  if (backupStale)
+    problems.push(
+      <>
+        {lastBackup ? `Last backup ${when(lastBackup)}.` : 'No backup yet.'} Your data only lives in this browser:{' '}
+        <Link to="/settings">export a backup or connect Google Drive</Link>
+      </>,
+    );
+
+  if (problems.length) {
+    return (
+      <section className="card data-warning" role="status">
+        <strong>Your data needs attention</strong>
+        <ul>
+          {problems.map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  const drive = sync.connected ? `Google Drive synced${sync.lastSyncAt ? ` ${when(sync.lastSyncAt)}` : ''}` : 'Google Drive not connected';
+  return (
+    <p className="muted small data-line">
+      Last import {lastImport ? when(lastImport) : 'never'} · {drive} · Last backup {lastBackup ? when(lastBackup) : 'never'} ·{' '}
+      <Link to="/settings">Settings</Link>
+    </p>
   );
 }

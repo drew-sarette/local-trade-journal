@@ -78,12 +78,12 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 ### 5. Review
 
 - **Dashboard** (the start page) shows:
-  - P&L for today, this week (weeks start on Sunday) and this month.
-  - Each account's P&L. Click an account to see its trades.
-  - The trades and days you haven't reviewed yet.
-  - Your recent days.
-  - When you last imported, synced and backed up.
-  - A **Market** section with FinancialJuice's free widgets: TickStrike, the economic calendar and headlines. These are delayed 15+ seconds and need an internet connection. You can hide the section, and that choice is remembered in each browser. The app shows FinancialJuice's widget pages in frames directly instead of running their embed script, so their code can't reach your journal data.
+  - P&L for today, this week (weeks start on Sunday) and this month, and how many trades and days still need reviewing.
+  - **Today's journal:** key levels, day tags and notes for today, the same entry as on today's Day page. *Insert template* adds Plan / Execution / Lessons headings to the notes (also on the Day page). Above it, **Watch out today** reminds you of your biggest leaks from the Stats highlights, such as your worst hour or the tag most linked to losses (and your worst weekday, on that weekday).
+  - **To review:** the days and trades you haven't reviewed yet, grouped by day, newest first.
+  - **Recent trading days:** the last 10 days you traded, colored by P&L like the month calendar, with ✓ on reviewed days.
+  - **Accounts:** each account's P&L, only when you have more than one. Click an account to see its trades.
+  - When you last imported, synced and backed up, in one line at the bottom. It turns into a warning when something needs doing (no recent backup while not syncing, or a Drive sync problem).
 - **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed* and by account.
 
 - **Trades:** a sortable table with filters for date, contract, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them.

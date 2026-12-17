@@ -828,12 +828,6 @@ a.calendar-cell:hover {
 }
 
 /* ---------- Dashboard ---------- */
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-  gap: 16px;
-  align-items: start;
-}
 .dashboard-card {
   display: flex;
   flex-direction: column;
@@ -849,46 +843,6 @@ a.tile-link {
 }
 a.tile-link:hover {
   border-color: var(--accent);
-}
-.review-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.review-list li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--border);
-}
-.review-list li:last-child {
-  border-bottom: none;
-}
-.market-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 16px;
-  align-items: start;
-}
-.market-grid .card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.market-ts {
-  grid-column: 1 / -1;
-}
-@media (max-width: 900px) {
-  .market-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.fj-widget {
-  width: 100%;
-  overflow: hidden;
 }
 .reviewed-box {
   color: var(--text);
@@ -914,9 +868,6 @@ a.tile-link:hover {
 .nowrap {
   white-space: nowrap;
   flex-wrap: wrap;
-}
-.market-ts {
-  justify-self: start;
 }
 .calendar-date {
   display: flex;
@@ -1327,4 +1278,114 @@ p.with-tip {
 }
 .net-bar.neg {
   background: var(--loss);
+}
+
+/* ---------- Dashboard layout ---------- */
+.dashboard-main {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.dashboard-main.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 1000px) {
+  .dashboard-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.watch-out {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--loss);
+  background: color-mix(in srgb, var(--loss) 6%, transparent);
+  border-radius: 0 6px 6px 0;
+}
+.watch-out-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.watch-out ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.watch-out > a {
+  align-self: flex-start;
+}
+.insert-template {
+  position: absolute;
+  right: 8px;
+  top: 6px;
+}
+.review-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.review-days > li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.review-days > li:last-child {
+  border-bottom: none;
+}
+.review-day {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+}
+.review-trades {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0 0 0 16px;
+  font-size: 0.9rem;
+}
+.review-trades li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0;
+}
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.day-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-card a.day-cell,
+.dashboard-card a.day-cell:visited {
+  color: var(--text);
+}
+.dashboard-card a.day-cell:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+}
+.day-cell.today {
+  border-color: var(--accent);
+}
+.day-cell .reviewed-mark {
+  color: var(--text);
+}
+.data-warning {
+  border-left: 3px solid var(--loss);
+}
+.data-warning ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
 }

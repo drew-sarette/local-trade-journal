@@ -68,9 +68,11 @@ interface TextareaProps {
   onSave: (value: string) => void | Promise<void>;
   placeholder?: string;
   rows?: number;
+  /** Offer an "Insert template" button that adds this text (hidden once its first line is in the notes). */
+  template?: string;
 }
 
-export function AutoSaveTextarea({ value, onSave, placeholder, rows = 6 }: TextareaProps) {
+export function AutoSaveTextarea({ value, onSave, placeholder, rows = 6, template }: TextareaProps) {
   const [text, setText] = useState(value);
   const [status, setStatus] = useState<'saved' | 'pending'>('saved');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -111,6 +113,22 @@ export function AutoSaveTextarea({ value, onSave, placeholder, rows = 6 }: Texta
         }}
       />
       <span className="save-status muted">{status === 'pending' ? 'Saving…' : 'Saved'}</span>
+      {template && !text.includes(template.split('\n')[0]) && (
+        <button
+          type="button"
+          className="link small insert-template"
+          // Keep the cursor in the notes, so typing isn't interrupted.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${template}` : template));
+            setStatus('pending');
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => void save(), 600);
+          }}
+        >
+          Insert template
+        </button>
+      )}
     </div>
   );
 }

@@ -4,14 +4,13 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { deleteDay } from '../../db/deletion';
 import { setDayReviewed } from '../../db/review';
 import { ReviewedBox } from './TradeDetailPage';
-import { datesWithDayContent, updateDay } from '../../db/days';
+import { datesWithDayContent } from '../../db/days';
 import { db } from '../../db/schema';
 import { adjacentDates, summarizeDays } from '../../domain/days';
 import { dayIdFor } from '../../domain/ids';
 import DayLevelsEditor from '../components/DayLevelsEditor';
-import { AutoSaveTextarea } from '../components/fields';
+import DayJournalFields from '../components/DayJournalFields';
 import ScreenshotsEditor from '../components/ScreenshotsEditor';
-import TagInput from '../components/TagInput';
 import TradesTable from '../components/TradesTable';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
 import { useJournalData, useSettings, useUnit } from '../hooks';
@@ -76,21 +75,7 @@ export default function DayPage() {
             <h2>Day journal</h2>
             <ReviewedBox reviewed={!!extra.day?.reviewedAt} onChange={(v) => void setDayReviewed(db, date, v)} />
           </div>
-          <label className="stack-tight">
-            Day tags
-            <TagInput value={extra.day?.tagIds ?? []} onChange={(tagIds) => updateDay(db, date, { tagIds })} />
-          </label>
-          <label className="stack-tight">
-            Notes
-            {/* key={date}: start a fresh editor when moving to another day. */}
-            <AutoSaveTextarea
-              key={date}
-              value={extra.day?.notes ?? ''}
-              onSave={(notes) => updateDay(db, date, { notes })}
-              placeholder="Plan, market context, how it went…"
-              rows={8}
-            />
-          </label>
+          <DayJournalFields date={date} day={extra.day} />
         </section>
       </div>
 
