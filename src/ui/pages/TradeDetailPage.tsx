@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
 import { deleteTrades, linkedTrades } from '../../db/deletion';
 import { EMPTY_JOURNAL, setManualExcursion, updateJournal } from '../../db/journal';
 import { setTradeReviewed } from '../../db/review';
@@ -48,16 +49,13 @@ export default function TradeDetailPage() {
     };
   }, [id]);
 
-  const back = (
-    <button type="button" className="link" onClick={() => navigate(-1)}>
-      ← Back
-    </button>
-  );
+  // Breadcrumbs back to the trades list as it was left (filters, sort).
+  const crumbs = (here: string) => <Breadcrumbs items={[{ label: 'Trades', to: lastListUrl('/trades') }, { label: here }]} />;
   if (data === undefined) return <p className="muted">Loading…</p>;
   if (data === null) {
     return (
       <div className="stack">
-        {back}
+        {crumbs('Trade not found')}
         <p>Trade not found.</p>
       </div>
     );
@@ -72,12 +70,14 @@ export default function TradeDetailPage() {
 
   return (
     <div className="stack">
-      {back}
+      {crumbs(`${trade.symbol} ${trade.direction === 'long' ? 'Long' : 'Short'}${trade.entryTime ? ` · ${formatInZone(trade.entryTime, tz, 'MM/dd HH:mm')}` : ''}`)}
 
       <div className="row spread">
         <h1>
           {trade.symbol} <span className={`dir-${trade.direction}`}>{trade.direction === 'long' ? 'Long' : 'Short'}</span>{' '}
-          <span className="muted">· {formatDate(trade.tradingDate)}</span>
+          <span className="muted">
+            · <Link className="quiet-link" to={`/days/${trade.tradingDate}`} title="Open this day">{formatDate(trade.tradingDate)}</Link>
+          </span>
           {trade.status === 'open' && <span className="badge">Open</span>}
         </h1>
         {/* Headline in the chosen unit; the Trade card below shows both. */}

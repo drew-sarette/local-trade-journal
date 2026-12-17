@@ -8,9 +8,11 @@ interface Props {
   data: JournalData;
   filter: TradeFilter;
   onChange: (f: TradeFilter) => void;
+  /** Filters to leave out, e.g. winners/losers on the day stats page. */
+  hide?: ('outcome' | 'review')[];
 }
 
-export default function FilterBar({ data, filter, onChange }: Props) {
+export default function FilterBar({ data, filter, onChange, hide = [] }: Props) {
   const set = <K extends keyof TradeFilter>(key: K, value: TradeFilter[K]) => onChange({ ...filter, [key]: value });
 
   // Only offer contracts and accounts that actually have trades.
@@ -53,20 +55,21 @@ export default function FilterBar({ data, filter, onChange }: Props) {
         <option value="short">Short</option>
       </select>
 
-      <select
-        value={filter.outcome ?? ''}
-        onChange={(e) => set('outcome', (e.target.value || null) as TradeFilter['outcome'])}
-      >
-        <option value="">Winners & losers</option>
-        <option value="win">Winners</option>
-        <option value="loss">Losers</option>
-      </select>
+      {!hide.includes('outcome') && (
+        <select value={filter.outcome ?? ''} onChange={(e) => set('outcome', (e.target.value || null) as TradeFilter['outcome'])}>
+          <option value="">Winners & losers</option>
+          <option value="win">Winners</option>
+          <option value="loss">Losers</option>
+        </select>
+      )}
 
-      <select value={filter.review ?? ''} onChange={(e) => set('review', (e.target.value || null) as TradeFilter['review'])}>
-        <option value="">Reviewed or not</option>
-        <option value="unreviewed">Not reviewed</option>
-        <option value="reviewed">Reviewed</option>
-      </select>
+      {!hide.includes('review') && (
+        <select value={filter.review ?? ''} onChange={(e) => set('review', (e.target.value || null) as TradeFilter['review'])}>
+          <option value="">Reviewed or not</option>
+          <option value="unreviewed">Not reviewed</option>
+          <option value="reviewed">Reviewed</option>
+        </select>
+      )}
 
       <MultiSelect
         label="Setup"

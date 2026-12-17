@@ -78,7 +78,10 @@ export default function StatsPage() {
             {unit === 'points' ? 'Points per contract, before fees' : 'Dollars, net of fees'}
           </span>
         </div>
-        <Link to={`/trades${search}`}>View these trades →</Link>
+        <div className="row">
+          <Link to={`/days/stats${search}`}>Day stats →</Link>
+          <Link to={`/trades${search}`}>View these trades →</Link>
+        </div>
       </div>
       <div className="stats-layout">
         <aside className="stats-sidebar">

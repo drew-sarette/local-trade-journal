@@ -7,6 +7,7 @@ import DaysPage from './pages/DaysPage';
 import ImportPage from './pages/ImportPage';
 import SettingsPage from './pages/SettingsPage';
 import StatsPage from './pages/StatsPage';
+import DayStatsPage from './pages/DayStatsPage';
 import TradeDetailPage from './pages/TradeDetailPage';
 import TradesPage from './pages/TradesPage';
 
@@ -42,8 +43,11 @@ export default function App() {
           <Route path="/trades" element={<TradesPage />} />
           <Route path="/trades/:id" element={<TradeDetailPage />} />
           <Route path="/days" element={<DaysPage />} />
+          {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}
+          <Route path="/days/stats" element={<DayStatsPage />} />
           <Route path="/days/:date" element={<DayPage />} />
           <Route path="/stats" element={<StatsPage />} />
+          <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

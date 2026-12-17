@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router';
 import { applyFilter, filterToParams } from '../../domain/filters';
+import { useRememberListUrl } from '../components/Breadcrumbs';
 import FilterBar from '../components/FilterBar';
 import TradesTable, { type SortState } from '../components/TradesTable';
 import { pnlIn } from '../../domain/tradeRows';
@@ -12,6 +13,7 @@ export default function TradesPage() {
   const [filter, setFilter] = useTradeFilter();
   const [params, setParams] = useSearchParams();
   const [unit] = useUnit();
+  useRememberListUrl(); // so the "Trades" breadcrumb returns to this filtered list
 
   if (!data) return <p className="muted">Loading…</p>;
 

@@ -8,6 +8,7 @@ import { adjacentDates, summarizeDays } from '../../domain/days';
 import { dayIdFor } from '../../domain/ids';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
 import { useJournalData, useSettings, useUnit } from '../hooks';
+import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
 import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 
 /** One trading day: its journal entry (limits, tags, notes, screenshots), then its trades. */
@@ -33,8 +34,18 @@ export default function DayPage() {
   const allDates = [...new Set([...data.rows.map((r) => r.trade.tradingDate), ...extra.dates])];
   const { prev, next } = adjacentDates(allDates, date);
 
+  const month = date.slice(0, 7);
+  const monthName = new Date(`${month}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
   return (
     <div className="stack">
+      <Breadcrumbs
+        items={[
+          { label: 'Days', to: lastListUrl('/days') },
+          { label: monthName, to: `/days?month=${month}` },
+          { label: formatDate(date) },
+        ]}
+      />
       <div className="row spread">
         <div className="row">
           {prev ? <Link to={`/days/${prev}`}>← {formatDate(prev)}</Link> : <span className="muted">←</span>}

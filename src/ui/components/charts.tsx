@@ -394,3 +394,91 @@ export function HistogramChart({ buckets, unit, height = 240 }: { buckets: Histo
     </div>
   );
 }
+
+// ---------- P&L per period (week / month / year) ----------
+
+export interface PeriodBar {
+  key: string;
+  /** Short axis label, e.g. "Dec" or "12/07". */
+  label: string;
+  net: number;
+  /** Tooltip lines under the amount. */
+  title: string;
+  lines: string[];
+}
+
+/** Net P&L per period: columns up (profit) or down (loss) from zero. Click a column to open it. */
+export function PeriodChart({ bars, unit, onOpen, height = 240 }: { bars: PeriodBar[]; unit: Unit; onOpen?: (key: string) => void; height?: number }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  if (!bars.length) return null;
+
+  const ticks = niceTicks(Math.min(0, ...bars.map((b) => b.net)), Math.max(0, ...bars.map((b) => b.net)), 4);
+  const yMin = ticks[0];
+  const yMax = ticks[ticks.length - 1];
+  const plotW = Math.max(0, width - PAD.left - PAD.right);
+  const plotH = height - PAD.top - PAD.bottom;
+  const band = plotW / bars.length;
+  const barW = Math.min(24, band * 0.6);
+  const y = (v: number) => PAD.top + ((yMax - v) / (yMax - yMin)) * plotH;
+  // Label every n-th column so labels never overlap (about 44px each).
+  const labelEvery = Math.max(1, Math.ceil(44 / band));
+
+  const column = (cx: number, v: number) => {
+    const x0 = cx - barW / 2;
+    const x1 = cx + barW / 2;
+    const y0 = y(0);
+    const y1 = y(v);
+    const r = Math.min(4, Math.abs(y1 - y0), barW / 2);
+    const dir = v >= 0 ? 1 : -1;
+    return `M${x0},${y0} V${y1 + dir * r} Q${x0},${y1} ${x0 + r},${y1} H${x1 - r} Q${x1},${y1} ${x1},${y1 + dir * r} V${y0} Z`;
+  };
+  const hovered = hover !== null ? bars[hover] : undefined;
+  const hoverX = hover !== null ? PAD.left + (hover + 0.5) * band : 0;
+
+  return (
+    <div ref={ref} className="chart">
+      {width > 0 && (
+        <svg width={width} height={height} role="img" aria-label="Net P&L per period">
+          <YAxis ticks={ticks} y={y} width={width} unit={unit} />
+          {bars.map((b, k) => {
+            const cx = PAD.left + (k + 0.5) * band;
+            const faded = hover !== null && hover !== k;
+            return (
+              <g key={b.key}>
+                {b.net !== 0 && <path d={column(cx, b.net)} className={b.net > 0 ? 'chart-bar-win' : 'chart-bar-loss'} opacity={faded ? 0.6 : 1} />}
+                {(bars.length - 1 - k) % labelEvery === 0 && (
+                  <text x={cx} y={height - 8} textAnchor="middle" className="chart-axis-text">
+                    {b.label}
+                  </text>
+                )}
+                <rect
+                  x={cx - band / 2}
+                  width={band}
+                  y={PAD.top}
+                  height={plotH}
+                  fill="transparent"
+                  style={{ cursor: onOpen ? 'pointer' : undefined }}
+                  onPointerEnter={() => setHover(k)}
+                  onPointerLeave={() => setHover(null)}
+                  onClick={() => onOpen?.(b.key)}
+                />
+              </g>
+            );
+          })}
+        </svg>
+      )}
+      {hovered && (
+        <Tooltip x={hoverX} y={y(Math.max(0, hovered.net))} width={width}>
+          <div className="muted">{hovered.title}</div>
+          <div>
+            <strong>{formatAmount(hovered.net, unit)}</strong>
+          </div>
+          {hovered.lines.map((l) => (
+            <div key={l}>{l}</div>
+          ))}
+        </Tooltip>
+      )}
+    </div>
+  );
+}

@@ -86,14 +86,23 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
   - When you last imported, synced and backed up, in one line at the bottom. It turns into a warning when something needs doing (no recent backup while not syncing, or a Drive sync problem).
 - **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed* and by account.
 
+- **Breadcrumbs** at the top of a trade, a day and Day stats (for example *Days › December 2026 › Thu 12/10/26*) lead back up. *Trades* and *Days* return to the list as you left it (filters, sort, month), within the same browser tab.
 - **Trades:** a sortable table with filters for date, contract, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them.
-- **Days:** each day's P&L as a list, or as a **month calendar** with a total per week and for the month. Each day has a page with its **day journal entry**, one card with:
+- **Days:** each day's P&L as a **month calendar** (the default) with a total per week and for the month, or as a list. Each day has a page with its **day journal entry**, one card with:
   - **Day P&L against your limits:** type a **loss limit** and a **profit target** for the day, in dollars net of fees (each day has its own; leave them empty if you don't use them). The day's net $ P&L is shown against both, with a bar for each, and a warning when you are close to the loss limit (80% used), past it, or at the target.
   - **Day tags** and **notes**, with *Insert template* for Plan / Execution / Lessons headings, and the *Reviewed* box.
   - **Screenshots.**
 
   Below the entry are the day's **trades**: the trades list filtered to that date, sortable by any column (in time order to start), with *Open in Trades list* for the same list on the Trades page. Each trade keeps its own journal on its page.
-- **Stats:** everything is for the current filter. On a wide screen the filters sit in a sidebar on the left; on a narrow one they are above the stats. A label next to the title says whether amounts are points (per contract, before fees) or dollars (net of fees). Every stat has an **ⓘ** button: hover or tap it for a short explanation and the formula. The page reads top to bottom:
+
+  Above the calendar, one line sums up all your trading days: green and red days, the average day, the longest green and red streaks and the current one.
+
+  **Day stats** (Days › Day stats, or *Day stats →* in the summary): statistics per trading day (a day with at least one closed trade; green when its trades add up to a profit, red for a loss, flat at 0), for the same filters as Stats, minus winners/losers and reviewed.
+  - Trading days, share of green days, the average day (and average green and red day), best and worst day, the **longest green streak** and **longest red streak** (with their dates), and the current streak. Streaks count trading days only: a weekend or a day off doesn't break one, a flat day does.
+  - **Over time:** net P&L per **week**, **month** (the default) or **year**, as a column chart and a table with days, green and red days, average, best and worst day. Click a column or row to see its trades.
+  - **Tags on green and red days**, for all tags or one tag group: for each tag, on how many green and red days it appears, the share of all green days and of all red days that have it, and the net P&L of those days, plus the tags most tilted toward green days and toward red days (with 3+ days). A day has a tag when its day journal or any of its trades has it.
+  - To keep the page short, the two tables start folded: open them with *Show as a table* (Over time) and *All tags as a table* (Tags).
+- **Stats:** statistics per trade. Everything is for the current filter. On a wide screen the filters sit in a sidebar on the left; on a narrow one they are above the stats. A label next to the title says whether amounts are points (per contract, before fees) or dollars (net of fees). Every stat has an **ⓘ** button: hover or tap it for a short explanation and the formula. The page reads top to bottom:
   - **How am I doing?** Net P&L, win rate, **payoff** (average win next to average loss, and the win rate you need to break even with it), expectancy with profit factor, and max drawdown. Then **Highlights**: your best and worst setup, tag, hour and weekday, and the tag found far more on losing trades than on winners. Only groups with at least 10 closed trades count. Then the **equity curve** (running P&L, one step per trade, max drawdown shaded; click a point to open that trade).
   - **Where your P&L comes from:** pie cards, then breakdown tabs.
     - The pie cards: hover a slice (or its legend row) for the stats of those trades, click to keep them shown, and use *View these trades* to open them.
@@ -103,7 +112,6 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
     - **Breakdown tabs:** setup, grade, time of day (with a chart), day of week, trade duration, contract and position size. Each table shows trades, win rate, net P&L (with a bar) and expectancy; hover a row for average win and loss, profit factor and average R. Click a setup, grade or contract row to see those trades.
   - **Consistency and risk:** streaks (best, worst and current), max run-up, average R, Sharpe, Sortino and Calmar ratios, and **Trades by P&L**, a histogram of how many trades fell in each $10 range (1 point in Points mode), with an adjustable range size. When a few huge wins or losses would stretch the chart to hundreds of ranges, the most extreme 2% at each end are grouped into one bar at each end.
   - **Choose stats** (in the sidebar, or Settings → Stats page): tick what to show. New users see the summary, highlights, equity curve, tag pies and the setup and time-of-day tabs; *Reset to defaults* goes back to that. The choice syncs with your other devices.
-
   The ratios use daily P&L rather than percentage returns, because the app doesn't know your account size. They are annualized with 252 trading days and a risk-free rate of 0. Use them to compare your own periods and setups, not to compare with a fund.
 
 **Deleting:**

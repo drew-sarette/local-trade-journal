@@ -307,7 +307,7 @@ function RecentDays({ days, reviewed, unit, today }: { days: DaySummary[]; revie
     <Card
       title="Recent trading days"
       action={
-        <Link to="/days?view=month" className="small">
+        <Link to="/days" className="small">
           Month view →
         </Link>
       }
