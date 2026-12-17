@@ -51,6 +51,28 @@ export function useDayIndex(): DayIndex | undefined {
   return useContext(DayIndexContext);
 }
 
+/**
+ * The page's URL query string, plus a setter that changes only the given keys (null removes
+ * one) and keeps the rest. Used for view state kept in the address (?view=list, ?sort=pnl),
+ * so Back and bookmarks return to it. Replaces the history entry instead of adding one.
+ */
+export function useUrlParams(): [URLSearchParams, (patch: Record<string, string | null>) => void] {
+  const [params, setParams] = useSearchParams();
+  const update = (patch: Record<string, string | null>) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === null) next.delete(key);
+          else next.set(key, value);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  return [params, update];
+}
+
 /** The trade filter stored in the URL query string, plus a setter that updates the URL. */
 export function useTradeFilter(): [TradeFilter, (f: TradeFilter) => void] {
   const [params, setParams] = useSearchParams();

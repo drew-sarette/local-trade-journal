@@ -18,6 +18,8 @@ import { useJournalData, useSettings, useTradeFilter, useUnit, type JournalData 
 import { helpFor, STATS } from '../statsCatalog';
 import { amount, hourLabel, pct, pf, ratio } from '../statFormat';
 import Highlights from '../components/Highlights';
+import StatsLayout from '../components/StatsLayout';
+import StatTile from '../components/StatTile';
 import ScoreCard from '../components/ScoreCard';
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -72,81 +74,74 @@ export default function StatsPage() {
   const tabs = STATS.some((st) => st.group === 'breakdowns' && shown(st.id));
 
   return (
-    <div className="stack">
-      <div className="row spread">
-        <div className="row title-row">
-          <h1>Trade stats</h1>
-          <span className="unit-badge" title="Change with the Points | $ switch at the top">
-            {unit === 'points' ? 'Points per contract, before fees' : 'Dollars, net of fees'}
-          </span>
-        </div>
-        <div className="row">
+    <StatsLayout
+      title="Trade stats"
+      unit={unit}
+      links={
+        <>
           {/* Tags mean trade tags here and day tags on Day stats, so they don't carry over. */}
           <Link to={`/days/stats?${filterToParams({ ...filter, tagIds: [], tagMode: 'any' }).toString()}`}>Day stats →</Link>
           <Link to={`/trades${search}`}>View these trades →</Link>
-        </div>
-      </div>
-      <div className="stats-layout">
-        <aside className="stats-sidebar">
-          <h2>Filters</h2>
+        </>
+      }
+      sidebar={
+        <>
           <FilterBar data={data} filter={filter} onChange={setFilter} />
           <details className="stats-choose">
             <summary>Choose stats</summary>
             <StatsDisplaySettings />
           </details>
-        </aside>
-
-        <div className="stack stats-main">
-          {s.trades === 0 ? (
-            <p className="muted">No closed trades match these filters.</p>
-          ) : nothingShown ? (
-            <p className="muted">All stats are hidden. Use “Choose stats” to pick some.</p>
-          ) : (
-            <>
-              {/* How am I doing? */}
-              {headline.length > 0 && <TileGrid tiles={headline} />}
-              {shown('score') && <ScoreCard rows={rows} unit={unit} />}
-              {shown('highlights') && <Highlights data={data} rows={rows} unit={unit} tz={tz} />}
-              {shown('equity') && (
-                <section className="stack-tight">
-                  <h2 className="with-tip">
-                    Equity curve <InfoTip help="equity" />
-                  </h2>
-                  <div className="card">
-                    <EquityChart curve={curve} drawdown={drawdown} unit={unit} timeZone={tz} />
-                  </div>
-                </section>
-              )}
-
-              {/* Where does it come from? */}
-              {(pies || tabs) && (
-                <section className="stack">
-                  <h2 className="section-title">Where your P&L comes from</h2>
-                  {pies && (
-                    <div className="pie-grid">
-                      {shown('byTag') && <TagBreakdowns data={data} rows={rows} unit={unit} configs={settings.tagBreakdowns} openTrades={drill} />}
-                      {shown('directionPie') && <DirectionBreakdown data={data} rows={rows} unit={unit} openTrades={drill} />}
-                      {shown('outcomePie') && <OutcomeBreakdown data={data} rows={rows} unit={unit} openTrades={drill} />}
-                    </div>
-                  )}
-                  <Breakdowns data={data} rows={rows} unit={unit} tz={tz} shown={shown} drill={drill} />
-                </section>
-              )}
-
-              {/* How bumpy is it? */}
-              {(shown('histogram') || riskTiles.length > 0) && (
-                <section className="stack">
-                  <h2 className="section-title">Consistency and risk</h2>
-                  {riskTiles.length > 0 && <TileGrid tiles={riskTiles} />}
-                  {shown('histogram') && <PnlDistribution rows={rows} unit={unit} />}
-                </section>
-              )}
-            </>
+        </>
+      }
+      footnote="Only closed trades are counted. Hover or tap ⓘ for what a stat means and how it is calculated."
+    >
+      {s.trades === 0 ? (
+        <p className="muted">No closed trades match these filters.</p>
+      ) : nothingShown ? (
+        <p className="muted">All stats are hidden. Use “Choose stats” to pick some.</p>
+      ) : (
+        <>
+          {/* How am I doing? */}
+          {headline.length > 0 && <TileGrid tiles={headline} />}
+          {shown('score') && <ScoreCard rows={rows} unit={unit} />}
+          {shown('highlights') && <Highlights data={data} rows={rows} unit={unit} tz={tz} />}
+          {shown('equity') && (
+            <section className="stack-tight">
+              <h2 className="with-tip">
+                Equity curve <InfoTip help="equity" />
+              </h2>
+              <div className="card">
+                <EquityChart curve={curve} drawdown={drawdown} unit={unit} timeZone={tz} />
+              </div>
+            </section>
           )}
-          <p className="muted small">Only closed trades are counted. Hover or tap ⓘ for what a stat means and how it is calculated.</p>
-        </div>
-      </div>
-    </div>
+
+          {/* Where does it come from? */}
+          {(pies || tabs) && (
+            <section className="stack">
+              <h2 className="section-title">Where your P&L comes from</h2>
+              {pies && (
+                <div className="pie-grid">
+                  {shown('byTag') && <TagBreakdowns data={data} rows={rows} unit={unit} configs={settings.tagBreakdowns} openTrades={drill} />}
+                  {shown('directionPie') && <DirectionBreakdown data={data} rows={rows} unit={unit} openTrades={drill} />}
+                  {shown('outcomePie') && <OutcomeBreakdown data={data} rows={rows} unit={unit} openTrades={drill} />}
+                </div>
+              )}
+              <Breakdowns data={data} rows={rows} unit={unit} tz={tz} shown={shown} drill={drill} />
+            </section>
+          )}
+
+          {/* How bumpy is it? */}
+          {(shown('histogram') || riskTiles.length > 0) && (
+            <section className="stack">
+              <h2 className="section-title">Consistency and risk</h2>
+              {riskTiles.length > 0 && <TileGrid tiles={riskTiles} />}
+              {shown('histogram') && <PnlDistribution rows={rows} unit={unit} />}
+            </section>
+          )}
+        </>
+      )}
+    </StatsLayout>
   );
 }
 
@@ -353,13 +348,7 @@ function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
     <div className="tiles">
       {tiles.map((t) => (
-        <div key={t.id} className="card tile">
-          <div className="stat-label with-tip">
-            {t.label} <InfoTip help={t.id} />
-          </div>
-          <div className={`stat-value ${t.className ?? ''}`}>{t.value}</div>
-          {t.sub && <div className="stat-label">{t.sub}</div>}
-        </div>
+        <StatTile key={t.id} help={t.id} label={t.label} value={t.value} valueClass={t.className} sub={t.sub} />
       ))}
     </div>
   );

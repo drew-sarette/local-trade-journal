@@ -20,6 +20,7 @@ import { useSyncStatus } from '../../sync/useSyncStatus';
 import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 import { findHighlights, type HighlightLine } from '../components/Highlights';
 import ScoreCard from '../components/ScoreCard';
+import StatTile from '../components/StatTile';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, pnlClass } from '../format';
 import { useDayIndex, useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
@@ -70,20 +71,13 @@ export default function DashboardPage() {
           <PeriodTile label="Today" total={periodTotal(rows, unit, today)} unit={unit} link={tradesLink({ from: today })} />
           <PeriodTile label="This week" total={periodTotal(rows, unit, weekStart(today))} unit={unit} link={tradesLink({ from: weekStart(today) })} />
           <PeriodTile label="This month" total={periodTotal(rows, unit, monthStart(today))} unit={unit} link={tradesLink({ from: monthStart(today) })} />
-          <Link to={tradesLink({ review: 'unreviewed' })} className="card tile tile-link">
-            <span className="stat-label">To review</span>
-            <span className="stat-value">{toReviewTrades.length}</span>
-            <span className="stat-label">
-              trade{toReviewTrades.length === 1 ? '' : 's'} · {toReviewDays.length} day{toReviewDays.length === 1 ? '' : 's'}
-            </span>
-          </Link>
-          {openTrades.length > 0 && (
-            <div className="card tile">
-              <span className="stat-label">Open trades</span>
-              <span className="stat-value">{openTrades.length}</span>
-              <span className="stat-label">not closed in the imported fills</span>
-            </div>
-          )}
+          <StatTile
+            to={tradesLink({ review: 'unreviewed' })}
+            label="To review"
+            value={toReviewTrades.length}
+            sub={`trade${toReviewTrades.length === 1 ? '' : 's'} · ${toReviewDays.length} day${toReviewDays.length === 1 ? '' : 's'}`}
+          />
+          {openTrades.length > 0 && <StatTile label="Open trades" value={openTrades.length} sub="not closed in the imported fills" />}
         </div>
       )}
 
@@ -168,14 +162,13 @@ function Card({ title, action, children, className = '' }: { title: string; acti
 
 function PeriodTile({ label, total, unit, link }: { label: string; total: PeriodTotal; unit: Unit; link: string }) {
   return (
-    <Link to={link} className="card tile tile-link">
-      <span className="stat-label">{label}</span>
-      <span className={`stat-value ${pnlClass(total.net)}`}>{total.trades ? formatAmount(total.net, unit) : '—'}</span>
-      <span className="stat-label">
-        {total.trades} trade{total.trades === 1 ? '' : 's'}
-        {total.trades > 0 && ` · ${Math.round((total.wins / total.trades) * 100)}% won`}
-      </span>
-    </Link>
+    <StatTile
+      to={link}
+      label={label}
+      value={total.trades ? formatAmount(total.net, unit) : '—'}
+      valueClass={pnlClass(total.net)}
+      sub={`${total.trades} trade${total.trades === 1 ? '' : 's'}${total.trades > 0 ? ` · ${Math.round((total.wins / total.trades) * 100)}% won` : ''}`}
+    />
   );
 }
 

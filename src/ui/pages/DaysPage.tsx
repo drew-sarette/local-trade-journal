@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { dailyResults, daySummary, dayStreaks } from '../../domain/dayStats';
 import { summarizeDays } from '../../domain/days';
 import type { TradeRow, Unit } from '../../domain/tradeRows';
@@ -9,7 +9,7 @@ import TagChip from '../components/TagChip';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
 import { amount, pct } from '../statFormat';
-import { useDayIndex, useJournalData, useSettings, useUnit } from '../hooks';
+import { useDayIndex, useJournalData, useSettings, useUnit, useUrlParams } from '../hooks';
 
 /** All trading days with their P&L: as a month calendar (the default) or a list (newest first). */
 export default function DaysPage() {
@@ -19,19 +19,9 @@ export default function DaysPage() {
   const tz = useSettings().displayTimeZone;
   // The view and month live in the URL (?view=list, ?month=2026-12), so Back and bookmarks keep them.
   // The month calendar is the default.
-  const [params, setParams] = useSearchParams();
+  const [params, setUrl] = useUrlParams();
   useRememberListUrl(); // so the "Days" breadcrumb returns to this month / view
   const view = params.get('view') === 'list' ? 'list' : 'month';
-  const setParam = (key: string, value: string | null) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value === null) next.delete(key);
-        else next.set(key, value);
-        return next;
-      },
-      { replace: true },
-    );
   const index = useDayIndex();
 
   if (!data || !index) return <p className="muted">Loading…</p>;
@@ -46,16 +36,16 @@ export default function DaysPage() {
       <div className="row spread">
         <h1>Days</h1>
         <div className="segmented">
-          <button type="button" className={view === 'month' ? 'selected' : ''} onClick={() => setParam('view', null)}>
+          <button type="button" className={view === 'month' ? 'selected' : ''} onClick={() => setUrl({ view: null })}>
             Month
           </button>
-          <button type="button" className={view === 'list' ? 'selected' : ''} onClick={() => setParam('view', 'list')}>
+          <button type="button" className={view === 'list' ? 'selected' : ''} onClick={() => setUrl({ view: 'list' })}>
             List
           </button>
         </div>
       </div>
       <DaysSummary rows={data.rows} unit={unit} />
-      {view === 'month' && <MonthCalendar month={month} onMonthChange={(m) => setParam('month', m)} days={days} reviewed={index.reviewed} unit={unit} today={today} />}
+      {view === 'month' && <MonthCalendar month={month} onMonthChange={(m) => setUrl({ month: m })} days={days} reviewed={index.reviewed} unit={unit} today={today} />}
       {view === 'list' && days.length === 0 && <p className="muted">No trading days yet.</p>}
       {view === 'list' && days.length > 0 && (
         <div className="table-scroll">

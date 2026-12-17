@@ -1,17 +1,17 @@
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { applyFilter, filterToParams } from '../../domain/filters';
 import { useRememberListUrl } from '../components/Breadcrumbs';
 import FilterBar from '../components/FilterBar';
 import TradesTable, { type SortState } from '../components/TradesTable';
 import { pnlIn } from '../../domain/tradeRows';
 import { formatAmount, pnlClass } from '../format';
-import { useJournalData, useSettings, useTradeFilter, useUnit } from '../hooks';
+import { useJournalData, useSettings, useTradeFilter, useUnit, useUrlParams } from '../hooks';
 
 export default function TradesPage() {
   const data = useJournalData();
   const settings = useSettings();
   const [filter, setFilter] = useTradeFilter();
-  const [params, setParams] = useSearchParams();
+  const [params, setUrl] = useUrlParams();
   const [unit] = useUnit();
   useRememberListUrl(); // so the "Trades" breadcrumb returns to this filtered list
 
@@ -31,16 +31,7 @@ export default function TradesPage() {
   // Sort state lives in the URL too (?sort=pnl&order=asc), like the filter, so the browser's
   // Back button returns to the same list. Default: newest first.
   const sort: SortState = { id: params.get('sort') ?? 'date', order: params.get('order') === 'asc' ? 'asc' : 'desc' };
-  const setSort = (next: SortState) =>
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev);
-        p.set('sort', next.id);
-        p.set('order', next.order);
-        return p;
-      },
-      { replace: true },
-    );
+  const setSort = (next: SortState) => setUrl({ sort: next.id, order: next.order });
 
   const filtered = applyFilter(data.rows, filter, unit);
   const total = Math.round(filtered.reduce((sum, r) => sum + (pnlIn(r, unit) ?? 0), 0) * 100) / 100;
