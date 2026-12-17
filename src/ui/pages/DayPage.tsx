@@ -2,20 +2,15 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deleteDay } from '../../db/deletion';
-import { setDayReviewed } from '../../db/review';
-import { ReviewedBox } from './TradeDetailPage';
 import { datesWithDayContent } from '../../db/days';
 import { db } from '../../db/schema';
 import { adjacentDates, summarizeDays } from '../../domain/days';
 import { dayIdFor } from '../../domain/ids';
-import DayLevelsEditor from '../components/DayLevelsEditor';
-import DayJournalFields from '../components/DayJournalFields';
-import ScreenshotsEditor from '../components/ScreenshotsEditor';
-import TradesTable from '../components/TradesTable';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
 import { useJournalData, useSettings, useUnit } from '../hooks';
+import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 
-/** One trading day: its trades, P&L, levels, tags and notes. */
+/** One trading day: its journal entry (limits, tags, notes, screenshots), then its trades. */
 export default function DayPage() {
   const { date = '' } = useParams();
   const data = useJournalData();
@@ -30,9 +25,7 @@ export default function DayPage() {
   if (!data || !extra) return <p className="muted">Loading…</p>;
 
   // Trades of this day, in the order they happened.
-  const rows = data.rows
-    .filter((r) => r.trade.tradingDate === date)
-    .sort((a, b) => (a.trade.entryTime < b.trade.entryTime ? -1 : 1));
+  const rows = tradesOn(data.rows, date, unit);
   const [summary] = summarizeDays(rows, [date], unit);
   const decided = summary.wins + summary.losses;
 
@@ -58,31 +51,8 @@ export default function DayPage() {
         </div>
       </div>
 
-      {rows.length > 0 ? (
-        <TradesTable rows={rows} data={data} timeZone={settings.displayTimeZone} unit={unit} hide={['date']} />
-      ) : (
-        <p className="muted">No trades on this day.</p>
-      )}
-
-      <div className="detail-grid">
-        <section className="card stack-tight">
-          <h2>Key levels</h2>
-          <DayLevelsEditor date={date} />
-        </section>
-
-        <section className="card stack">
-          <div className="row spread">
-            <h2>Day journal</h2>
-            <ReviewedBox reviewed={!!extra.day?.reviewedAt} onChange={(v) => void setDayReviewed(db, date, v)} />
-          </div>
-          <DayJournalFields date={date} day={extra.day} />
-        </section>
-      </div>
-
-      <section className="card">
-        <h2>Screenshots</h2>
-        <ScreenshotsEditor owner={{ date }} fileNameHint={date} />
-      </section>
+      <DayEntry date={date} day={extra.day} rows={rows} title="Day journal" reviewable />
+      <DayTrades date={date} rows={rows} data={data} unit={unit} timeZone={settings.displayTimeZone} />
 
       {/* key={date}: close the confirmation when moving to another day. */}
       <DeleteDay key={date} date={date} tradeCount={rows.length} />

@@ -46,7 +46,7 @@ On a trade's page:
 
 - **Setup:** pick from your list, or create one with "+ New setup…".
 - **Grade:** one click, A+ to F. The scale is editable in Settings.
-- **Levels:** levels are names (PDH, VWAP, POC…) attached to a **day** and shared by that day's trades. Tick the ones the trade was taken at.
+- **Levels:** levels are names (PDH, VWAP, POC…) attached to a **day** and shared by that day's trades. Add them and tick the ones the trade was taken at on the trade's page.
 - **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`).
 - **Notes**, **initial stop** (gives R), and **MAE / MFE** in points.
 - **Screenshots:** see below.
@@ -79,7 +79,7 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 
 - **Dashboard** (the start page) shows:
   - P&L for today, this week (weeks start on Sunday) and this month, and how many trades and days still need reviewing.
-  - **Today's journal:** key levels, day tags and notes for today, the same entry as on today's Day page. *Insert template* adds Plan / Execution / Lessons headings to the notes (also on the Day page). Above it, **Watch out today** reminds you of your biggest leaks from the Stats highlights, such as your worst hour or the tag most linked to losses (and your worst weekday, on that weekday).
+  - **Today's journal:** today's day journal entry, the same as on today's Day page (see Days below), and today's trades under it once you have some. *Insert template* adds Plan / Execution / Lessons headings to the notes (also on the Day page). Above it, **Watch out today** reminds you of your biggest leaks from the Stats highlights, such as your worst hour or the tag most linked to losses (and your worst weekday, on that weekday).
   - **To review:** the days and trades you haven't reviewed yet, grouped by day, newest first.
   - **Recent trading days:** the last 10 days you traded, colored by P&L like the month calendar, with ✓ on reviewed days.
   - **Accounts:** each account's P&L, only when you have more than one. Click an account to see its trades.
@@ -87,7 +87,12 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 - **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed* and by account.
 
 - **Trades:** a sortable table with filters for date, contract, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them.
-- **Days:** each day's P&L as a list, or as a **month calendar** with a total per week and for the month. Each day has a page with its trades, levels, day tags, notes and screenshots.
+- **Days:** each day's P&L as a list, or as a **month calendar** with a total per week and for the month. Each day has a page with its **day journal entry**, one card with:
+  - **Day P&L against your limits:** type a **loss limit** and a **profit target** for the day, in dollars net of fees (each day has its own; leave them empty if you don't use them). The day's net $ P&L is shown against both, with a bar for each, and a warning when you are close to the loss limit (80% used), past it, or at the target.
+  - **Day tags** and **notes**, with *Insert template* for Plan / Execution / Lessons headings, and the *Reviewed* box.
+  - **Screenshots.**
+
+  Below the entry are the day's **trades**: the trades list filtered to that date, sortable by any column (in time order to start), with *Open in Trades list* for the same list on the Trades page. Each trade keeps its own journal on its page.
 - **Stats:** everything is for the current filter. On a wide screen the filters sit in a sidebar on the left; on a narrow one they are above the stats. A label next to the title says whether amounts are points (per contract, before fees) or dollars (net of fees). Every stat has an **ⓘ** button: hover or tap it for a short explanation and the formula. The page reads top to bottom:
   - **How am I doing?** Net P&L, win rate, **payoff** (average win next to average loss, and the win rate you need to break even with it), expectancy with profit factor, and max drawdown. Then **Highlights**: your best and worst setup, tag, hour and weekday, and the tag found far more on losing trades than on winners. Only groups with at least 10 closed trades count. Then the **equity curve** (running P&L, one step per trade, max drawdown shaded; click a point to open that trade).
   - **Where your P&L comes from:** pie cards, then breakdown tabs.

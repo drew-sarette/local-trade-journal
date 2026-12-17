@@ -1283,12 +1283,9 @@ p.with-tip {
 /* ---------- Dashboard layout ---------- */
 .dashboard-main {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-}
-.dashboard-main.single {
-  grid-template-columns: minmax(0, 1fr);
 }
 @media (max-width: 1000px) {
   .dashboard-main {
@@ -1388,4 +1385,112 @@ p.with-tip {
 .data-warning ul {
   margin: 4px 0 0;
   padding-left: 18px;
+}
+
+/* ---------- Day entry: P&L against the day's loss limit and profit target ---------- */
+.day-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.day-section h2 {
+  margin: 0;
+}
+.section-heading {
+  margin: 0;
+}
+/* The entry card: header, limits strip, then tags + notes beside screenshots. */
+.day-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.day-entry-head h2 {
+  margin: 0;
+}
+.day-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--bg);
+  border-left: 3px solid transparent;
+}
+.day-limits.limit-lossHit,
+.day-limits.limit-nearLoss {
+  border-left-color: var(--loss);
+}
+.day-limits.limit-targetHit {
+  border-left-color: var(--win);
+}
+.day-entry-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px 24px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .day-entry-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.day-entry-shots {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.limit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.limit-pnl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+}
+.limit-message {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.limit-message.muted {
+  font-weight: normal;
+}
+.limit-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+.limit-fields label {
+  min-width: 200px;
+}
+input.narrow-num {
+  width: 120px;
+}
+.limit-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.limit-track {
+  display: block;
+  width: 200px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+.limit-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+.limit-fill.win {
+  background: var(--win);
+}
+.limit-fill.loss {
+  background: var(--loss);
 }

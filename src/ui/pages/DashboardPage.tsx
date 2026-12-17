@@ -1,7 +1,8 @@
 /**
- * The start page: today / this week / this month, today's journal (with a reminder of
- * your biggest leaks), what still needs reviewing, the last trading days, accounts (with
- * more than one), and the state of your data.
+ * The start page: today / this week / this month, today's journal entry (P&L against
+ * the day's limits, trades, tags, notes, screenshots, and a reminder of your biggest
+ * leaks), what still needs reviewing, the last trading days, accounts (with more than
+ * one), and the state of your data.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
@@ -19,8 +20,7 @@ import type { TradeRow, Unit } from '../../domain/tradeRows';
 import { pnlIn } from '../../domain/tradeRows';
 import type { Day } from '../../domain/types';
 import { useSyncStatus } from '../../sync/useSyncStatus';
-import DayJournalFields from '../components/DayJournalFields';
-import DayLevelsEditor from '../components/DayLevelsEditor';
+import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 import { findHighlights, type HighlightLine } from '../components/Highlights';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, pnlClass } from '../format';
@@ -95,12 +95,14 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className={`dashboard-main ${rows.length === 0 ? 'single' : ''}`}>
-        <TodayJournal today={today} day={extra.today} data={data} unit={unit} tz={tz} />
-        {rows.length > 0 && <ReviewCard rows={rows} reviewed={extra.reviewed} days={days} unit={unit} tz={tz} />}
-      </div>
+      <TodayJournal today={today} day={extra.today} data={data} unit={unit} tz={tz} />
 
-      {rows.length > 0 && <RecentDays days={days} reviewed={extra.reviewed} unit={unit} today={today} />}
+      {rows.length > 0 && (
+        <div className="dashboard-main">
+          <ReviewCard rows={rows} reviewed={extra.reviewed} days={days} unit={unit} tz={tz} />
+          <RecentDays days={days} reviewed={extra.reviewed} unit={unit} today={today} />
+        </div>
+      )}
 
       {accounts.length > 1 && (
         <Card title="Accounts">
@@ -190,20 +192,13 @@ interface TodayProps {
   tz: string;
 }
 
-/** Today's day journal (the same entry as on the Day page), with a reminder of the biggest leaks. */
+/** Today's journal entry (the same as on today's Day page), a reminder of the biggest leaks, and today's trades. */
 function TodayJournal({ today, day, data, unit, tz }: TodayProps) {
   const closed = data.rows.filter((r) => r.trade.status === 'closed');
   const reminders = closed.length ? watchOut(findHighlights({ data, rows: closed, unit, tz }).leaks, today) : [];
+  const todays = tradesOn(data.rows, today, unit);
   return (
-    <Card
-      title="Today's journal"
-      className="today-journal"
-      action={
-        <Link to={`/days/${today}`} className="small">
-          Open day →
-        </Link>
-      }
-    >
+    <>
       {reminders.length > 0 && (
         <div className="watch-out">
           <span className="watch-out-title">Watch out today</span>
@@ -219,14 +214,19 @@ function TodayJournal({ today, day, data, unit, tz }: TodayProps) {
           </Link>
         </div>
       )}
-      <div className="today-fields">
-        <div className="stack-tight">
-          <span>Key levels</span>
-          <DayLevelsEditor date={today} />
-        </div>
-      </div>
-      <DayJournalFields date={today} day={day} rows={7} />
-    </Card>
+      <DayEntry
+        date={today}
+        day={day}
+        rows={todays}
+        title="Today's journal"
+        action={
+          <Link to={`/days/${today}`} className="small">
+            Open day →
+          </Link>
+        }
+      />
+      {todays.length > 0 && <DayTrades date={today} rows={todays} data={data} unit={unit} timeZone={tz} title="Today's trades" />}
+    </>
   );
 }
 

@@ -114,6 +114,10 @@ export interface Day extends BaseRecord {
   notes: string;
   /** When the day was marked reviewed (UTC ISO); null/missing = not reviewed. */
   reviewedAt?: string | null;
+  /** Daily loss limit in dollars, as a positive amount (net of fees); null/missing = none. */
+  lossLimit?: number | null;
+  /** Daily profit target in dollars (net of fees); null/missing = none. */
+  profitTarget?: number | null;
 }
 
 /** A key level on a given day, e.g. "PDH" or "VWAP" (name only, no price). */

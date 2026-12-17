@@ -21,6 +21,17 @@ describe('updateDay', () => {
   });
 });
 
+describe('day limits', () => {
+  it('saves a loss limit and profit target, and clears them when a deleted day starts over', async () => {
+    await updateDay(db, '2026-12-08', { lossLimit: 500, profitTarget: 300 });
+    expect(await db.days.get(dayIdFor('2026-12-08'))).toMatchObject({ lossLimit: 500, profitTarget: 300 });
+    expect(await datesWithDayContent(db)).toEqual(new Set(['2026-12-08']));
+    await db.days.update(dayIdFor('2026-12-08'), { deleted: true });
+    await updateDay(db, '2026-12-08', { notes: 'again' });
+    expect(await db.days.get(dayIdFor('2026-12-08'))).toMatchObject({ lossLimit: null, profitTarget: null, notes: 'again' });
+  });
+});
+
 describe('datesWithDayContent', () => {
   it('includes days with notes, tags or levels, not empty ones', async () => {
     await updateDay(db, '2026-12-01', { notes: 'x' });
