@@ -80,6 +80,7 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 - **Dashboard** (the start page) shows:
   - P&L for today, this week (weeks start on Sunday) and this month, and how many trades and days still need reviewing.
   - **Today's journal:** today's day journal entry, the same as on today's Day page (see Days below), and today's trades under it once you have some. *Insert template* adds Plan / Execution / Lessons headings to the notes (also on the Day page). Above it, **Watch out today** reminds you of your biggest leaks from the Trade stats highlights, such as your worst hour or the tag most linked to losses (and your worst weekday, on that weekday).
+  - **Trader score** for the last 30 days (see Trade stats), with a link to Trade stats for those days.
   - **To review:** the days and trades you haven't reviewed yet, grouped by day, newest first.
   - **Recent trading days:** the last 10 days you traded, colored by P&L like the month calendar, with ✓ on reviewed days.
   - **Accounts:** each account's P&L, only when you have more than one. Click an account to see its trades.
@@ -103,7 +104,7 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
   - **Tags on green and red days**, for all tags or one tag group: for each tag, on how many green and red days it appears, the share of all green days and of all red days that have it, and the net P&L of those days, plus the tags most tilted toward green days and toward red days (with 3+ days). A day has a tag when its day journal or any of its trades has it.
   - To keep the page short, the two tables start folded: open them with *Show as a table* (Over time) and *All tags as a table* (Tags).
 - **Trade stats:** statistics per trade. Everything is for the current filter. On a wide screen the filters sit in a sidebar on the left; on a narrow one they are above the stats. A label next to the title says whether amounts are points (per contract, before fees) or dollars (net of fees). Every stat has an **ⓘ** button: hover or tap it for a short explanation and the formula. The page reads top to bottom:
-  - **How am I doing?** Net P&L, win rate, **payoff** (average win next to average loss, and the win rate you need to break even with it), expectancy with profit factor, and max drawdown. Then **Highlights**: your best and worst setup, tag, hour and weekday, and the tag found far more on losing trades than on winners. Only groups with at least 10 closed trades count. Then the **equity curve** (running P&L, one step per trade, max drawdown shaded; click a point to open that trade).
+  - **How am I doing?** Net P&L, win rate, **payoff** (average win next to average loss, and the win rate you need to break even with it), expectancy with profit factor, and max drawdown. Then the **Trader score** (see below). Then **Highlights**: your best and worst setup, tag, hour and weekday, and the tag found far more on losing trades than on winners. Only groups with at least 10 closed trades count. Then the **equity curve** (running P&L, one step per trade, max drawdown shaded; click a point to open that trade).
   - **Where your P&L comes from:** pie cards, then breakdown tabs.
     - The pie cards: hover a slice (or its legend row) for the stats of those trades, click to keep them shown, and use *View these trades* to open them.
     - **Tags:** a pie for **all tags** (groups inside, tags outside) or **one tag group**, with each slice split into long and short. Add as many as you like with *+ Add tag breakdown*, set each to a group, or remove it with ×. A trade with several tags counts once under each. Small tags in a group are combined into "N other tags", and tags that share a color get lighter shades of it.
@@ -112,6 +113,15 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
     - **Breakdown tabs:** setup, grade, time of day (with a chart), day of week, trade duration, instrument and position size. Each table shows trades, win rate, net P&L (with a bar) and expectancy; hover a row for average win and loss, profit factor and average R. Click a setup, grade or instrument row to see those trades.
   - **Consistency and risk:** streaks (best, worst and current), max run-up, average R, Sharpe, Sortino and Calmar ratios, and **Trades by P&L**, a histogram of how many trades fell in each $10 range (1 point in Points mode), with an adjustable range size. When a few huge wins or losses would stretch the chart to hundreds of ranges, the most extreme 2% at each end are grouped into one bar at each end.
   - **Choose stats** (in the sidebar, or Settings → Trade stats page): tick what to show. New users see the summary, highlights, equity curve, tag pies and the setup and time-of-day tabs; *Reset to defaults* goes back to that. The choice syncs with your other devices.
+  - **Trader score** (a "snowflake"): six parts of your trading, each scored 0–100, drawn as a radar and listed with what each was measured from. The score is their average. Journalling apps don't share one formula; this one is:
+    - **Win rate:** the percentage of trades won (60% → 60).
+    - **Profit factor:** total won ÷ total lost; 2.5 or more = 100 (1.0 = 40).
+    - **Win/loss size:** average win ÷ average loss; 2.5 or more = 100 (1.0 = 40).
+    - **Recovery:** net P&L ÷ max drawdown; 3 or more = 100, a net loss = 0.
+    - **Drawdown:** 100, minus 10 for every average win the max drawdown is deep (10 average wins deep = 0).
+    - **Consistency:** the percentage of trading days that were green.
+
+    It needs at least 10 closed trades, and follows the page's filters and the Points | $ switch. Below 40 reads *Needs work*, 40–59 *Developing*, 60–79 *Solid*, 80+ *Strong*.
   The ratios use daily P&L rather than percentage returns, because the app doesn't know your account size. They are annualized with 252 trading days and a risk-free rate of 0. Use them to compare your own periods and setups, not to compare with a fund.
 
 **Deleting:**

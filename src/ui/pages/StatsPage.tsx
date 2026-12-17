@@ -18,6 +18,7 @@ import { useJournalData, useSettings, useTradeFilter, useUnit, type JournalData 
 import { helpFor, STATS } from '../statsCatalog';
 import { amount, hourLabel, pct, pf, ratio } from '../statFormat';
 import Highlights from '../components/Highlights';
+import ScoreCard from '../components/ScoreCard';
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -104,6 +105,7 @@ export default function StatsPage() {
             <>
               {/* How am I doing? */}
               {headline.length > 0 && <TileGrid tiles={headline} />}
+              {shown('score') && <ScoreCard rows={rows} unit={unit} />}
               {shown('highlights') && <Highlights data={data} rows={rows} unit={unit} tz={tz} />}
               {shown('equity') && (
                 <section className="stack-tight">

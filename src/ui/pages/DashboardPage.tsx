@@ -10,9 +10,9 @@ import { Link } from 'react-router';
 import { datesWithDayContent } from '../../db/days';
 import { reviewedDates } from '../../db/review';
 import { db } from '../../db/schema';
-import { accountSummaries, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart, type PeriodTotal } from '../../domain/dashboard';
+import { accountSummaries, lastDaysStart, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart, type PeriodTotal } from '../../domain/dashboard';
 import { summarizeDays, type DaySummary } from '../../domain/days';
-import { EMPTY_FILTER, filterToParams } from '../../domain/filters';
+import { applyFilter, EMPTY_FILTER, filterToParams } from '../../domain/filters';
 import { dayIdFor } from '../../domain/ids';
 import { WEEKDAYS } from '../../domain/reports';
 import { dateInZone, formatInZone } from '../../domain/time';
@@ -22,6 +22,7 @@ import type { Day } from '../../domain/types';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 import { findHighlights, type HighlightLine } from '../components/Highlights';
+import ScoreCard from '../components/ScoreCard';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, pnlClass } from '../format';
 import { useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
@@ -97,6 +98,8 @@ export default function DashboardPage() {
 
       <TodayJournal today={today} day={extra.today} data={data} unit={unit} tz={tz} />
 
+      {rows.length > 0 && <RecentScore rows={rows} unit={unit} today={today} />}
+
       {rows.length > 0 && (
         <div className="dashboard-main">
           <ReviewCard rows={rows} reviewed={extra.reviewed} days={days} unit={unit} tz={tz} />
@@ -142,6 +145,21 @@ export default function DashboardPage() {
 
       <DataStatus lastImport={extra.lastImport?.importedAt ?? null} lastBackup={settings.lastBackupAt} tz={tz} />
     </div>
+  );
+}
+
+/** The trader score over the last SCORE_DAYS calendar days, linking to Trade stats for the same days. */
+const SCORE_DAYS = 30;
+function RecentScore({ rows, unit, today }: { rows: TradeRow[]; unit: Unit; today: string }) {
+  const from = lastDaysStart(today, SCORE_DAYS);
+  const recent = applyFilter(rows, { ...EMPTY_FILTER, from, to: today }, unit);
+  return (
+    <ScoreCard
+      rows={recent}
+      unit={unit}
+      caption={`Last ${SCORE_DAYS} days`}
+      action={<Link to={`/stats?${filterToParams({ ...EMPTY_FILTER, from, to: today }).toString()}`}>Trade stats →</Link>}
+    />
   );
 }
 

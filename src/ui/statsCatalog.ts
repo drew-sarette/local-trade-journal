@@ -6,6 +6,7 @@
  * "P&L" below means the amount in the chosen unit: dollars net of fees, or points per
  * contract before fees (the Points | $ switch).
  */
+import { SCORE_HELP } from './scoreHelp';
 
 export interface StatHelp {
   title: string;
@@ -65,6 +66,13 @@ export const STATS: StatItem[] = [
     title: 'Max drawdown',
     text: 'The biggest drop of the equity curve from a high point to a later low point: the worst losing stretch.',
     formula: 'max over time of (highest running P&L so far − running P&L)',
+  },
+  {
+    id: 'score',
+    group: 'summary',
+    title: 'Trader score',
+    text: SCORE_HELP.text,
+    formula: SCORE_HELP.formula,
   },
   {
     id: 'highlights',

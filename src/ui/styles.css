@@ -1567,3 +1567,104 @@ a.quiet-link {
 a.quiet-link:hover {
   text-decoration: underline;
 }
+
+/* ---------- Trader score: radar ("snowflake") beside its parts ---------- */
+.score-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.score-card h2 {
+  margin: 0;
+}
+.score-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: center;
+}
+.score-chart {
+  flex: 0 1 380px;
+  min-width: 260px;
+}
+.radar-ring {
+  fill: none;
+}
+.radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.radar-shape {
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.radar-hit {
+  fill: transparent;
+  cursor: default;
+}
+.radar-label-active {
+  fill: var(--text);
+  font-weight: 600;
+}
+.score-side {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.score-overall strong {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+.score-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(60px, 140px) 2.5em 1fr;
+  gap: 6px 12px;
+  align-items: center;
+}
+.score-parts li {
+  display: contents;
+}
+.score-parts li > * {
+  padding: 2px 0;
+}
+.score-parts li.hover > * {
+  color: var(--text);
+}
+.score-parts li.hover .score-part-name {
+  font-weight: 600;
+}
+.score-part-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.score-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.score-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+@media (max-width: 560px) {
+  .score-parts {
+    grid-template-columns: max-content 1fr 2.5em;
+  }
+  .score-part-raw {
+    grid-column: 1 / -1;
+    margin-top: -4px;
+  }
+}

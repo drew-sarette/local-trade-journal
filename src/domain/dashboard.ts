@@ -20,6 +20,12 @@ export function weekStart(date: string): string {
 
 export const monthStart = (date: string) => `${date.slice(0, 7)}-01`;
 
+/** The first date of the last `n` calendar days ending on `date` (so n = 1 gives `date`). */
+export function lastDaysStart(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - (n - 1))).toISOString().slice(0, 10);
+}
+
 export interface PeriodTotal {
   net: number;
   /** Closed trades. */

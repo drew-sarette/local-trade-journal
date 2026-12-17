@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountSummaries, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart } from './dashboard';
+import { accountSummaries, lastDaysStart, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart } from './dashboard';
 import type { DaySummary } from './days';
 import type { TradeRow } from './tradeRows';
 
@@ -62,5 +62,13 @@ describe('reviewQueue', () => {
       ['2026-12-14', false, 1],
       ['2026-12-13', true, 0],
     ]);
+  });
+});
+
+describe('lastDaysStart', () => {
+  it('counts back across month and year ends', () => {
+    expect(lastDaysStart('2026-12-17', 30)).toBe('2026-11-18');
+    expect(lastDaysStart('2026-01-05', 10)).toBe('2025-12-27');
+    expect(lastDaysStart('2026-12-17', 1)).toBe('2026-12-17');
   });
 });
