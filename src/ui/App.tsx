@@ -1,15 +1,20 @@
+import { lazy, Suspense } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { SyncIndicator } from './components/DriveSync';
 import { useUnit } from './hooks';
+import JournalDataProvider from './JournalDataProvider';
 import DashboardPage from './pages/DashboardPage';
-import DayPage from './pages/DayPage';
-import DaysPage from './pages/DaysPage';
-import ImportPage from './pages/ImportPage';
-import SettingsPage from './pages/SettingsPage';
-import StatsPage from './pages/StatsPage';
-import DayStatsPage from './pages/DayStatsPage';
-import TradeDetailPage from './pages/TradeDetailPage';
-import TradesPage from './pages/TradesPage';
+
+// Each page's code downloads the first time it is opened, so the app starts with only the
+// Dashboard (the start page). The CSV importer, charts and settings come later, when needed.
+const TradesPage = lazy(() => import('./pages/TradesPage'));
+const TradeDetailPage = lazy(() => import('./pages/TradeDetailPage'));
+const DaysPage = lazy(() => import('./pages/DaysPage'));
+const DayPage = lazy(() => import('./pages/DayPage'));
+const DayStatsPage = lazy(() => import('./pages/DayStatsPage'));
+const StatsPage = lazy(() => import('./pages/StatsPage'));
+const ImportPage = lazy(() => import('./pages/ImportPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 /** App shell: top navigation + the page for the current URL. */
 export default function App() {
@@ -38,20 +43,24 @@ export default function App() {
         <SyncIndicator />
       </header>
       <main className="page">
-        <Routes>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/trades" element={<TradesPage />} />
-          <Route path="/trades/:id" element={<TradeDetailPage />} />
-          <Route path="/days" element={<DaysPage />} />
-          {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}
-          <Route path="/days/stats" element={<DayStatsPage />} />
-          <Route path="/days/:date" element={<DayPage />} />
-          <Route path="/stats" element={<StatsPage />} />
-          <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
-          <Route path="/import" element={<ImportPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
+        <JournalDataProvider>
+          <Suspense fallback={<p className="muted">Loading…</p>}>
+            <Routes>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/trades" element={<TradesPage />} />
+              <Route path="/trades/:id" element={<TradeDetailPage />} />
+              <Route path="/days" element={<DaysPage />} />
+              {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}
+              <Route path="/days/stats" element={<DayStatsPage />} />
+              <Route path="/days/:date" element={<DayPage />} />
+              <Route path="/stats" element={<StatsPage />} />
+              <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
+              <Route path="/import" element={<ImportPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </Suspense>
+        </JournalDataProvider>
       </main>
     </div>
   );

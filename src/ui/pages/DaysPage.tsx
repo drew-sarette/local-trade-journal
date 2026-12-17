@@ -1,8 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { datesWithDayContent } from '../../db/days';
-import { reviewedDates } from '../../db/review';
-import { db } from '../../db/schema';
 import { dailyResults, daySummary, dayStreaks } from '../../domain/dayStats';
 import { summarizeDays } from '../../domain/days';
 import type { TradeRow, Unit } from '../../domain/tradeRows';
@@ -13,7 +9,7 @@ import TagChip from '../components/TagChip';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
 import { amount, pct } from '../statFormat';
-import { useJournalData, useSettings, useUnit } from '../hooks';
+import { useDayIndex, useJournalData, useSettings, useUnit } from '../hooks';
 
 /** All trading days with their P&L: as a month calendar (the default) or a list (newest first). */
 export default function DaysPage() {
@@ -36,13 +32,10 @@ export default function DaysPage() {
       },
       { replace: true },
     );
-  const extra = useLiveQuery(async () => {
-    const [dates, days, reviewed] = await Promise.all([datesWithDayContent(db), db.days.toArray(), reviewedDates(db)]);
-    return { dates, reviewed, tagsByDate: new Map(days.filter((d) => !d.deleted).map((d) => [d.date, d.tagIds])) };
-  }, []);
+  const index = useDayIndex();
 
-  if (!data || !extra) return <p className="muted">Loading…</p>;
-  const days = summarizeDays(data.rows, extra.dates, unit);
+  if (!data || !index) return <p className="muted">Loading…</p>;
+  const days = summarizeDays(data.rows, index.datesWithContent, unit);
   const today = dateInZone(new Date().toISOString(), tz);
   const paramMonth = params.get('month');
   // Default month: the latest one with a trading day (days are newest first).
@@ -62,7 +55,7 @@ export default function DaysPage() {
         </div>
       </div>
       <DaysSummary rows={data.rows} unit={unit} />
-      {view === 'month' && <MonthCalendar month={month} onMonthChange={(m) => setParam('month', m)} days={days} reviewed={extra.reviewed} unit={unit} today={today} />}
+      {view === 'month' && <MonthCalendar month={month} onMonthChange={(m) => setParam('month', m)} days={days} reviewed={index.reviewed} unit={unit} today={today} />}
       {view === 'list' && days.length === 0 && <p className="muted">No trading days yet.</p>}
       {view === 'list' && days.length > 0 && (
         <div className="table-scroll">
@@ -84,7 +77,7 @@ export default function DaysPage() {
                 const decided = d.wins + d.losses;
                 return (
                   <tr key={d.date} className="clickable" onClick={() => navigate(`/days/${d.date}`)}>
-                    <td>{extra.reviewed.has(d.date) && <ReviewedMark />}</td>
+                    <td>{index.reviewed.has(d.date) && <ReviewedMark />}</td>
                     <td>{formatDate(d.date)}</td>
                     <td className="num">
                       {d.trades}
@@ -97,7 +90,7 @@ export default function DaysPage() {
                       <strong className={pnlClass(d.net)}>{d.trades ? formatAmount(d.net, unit) : ''}</strong>
                     </td>
                     <td>
-                      {(extra.tagsByDate.get(d.date) ?? []).map((id) => {
+                      {(index.tagsByDate.get(d.date) ?? []).map((id) => {
                         const tag = data.tagById.get(id);
                         return tag ? <TagChip key={id} tag={tag} categoryById={data.categoryById} /> : null;
                       })}

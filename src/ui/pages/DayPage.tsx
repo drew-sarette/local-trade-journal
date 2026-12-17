@@ -1,13 +1,10 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deleteDay } from '../../db/deletion';
-import { datesWithDayContent } from '../../db/days';
 import { db } from '../../db/schema';
 import { adjacentDates, summarizeDays } from '../../domain/days';
-import { dayIdFor } from '../../domain/ids';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
-import { useJournalData, useSettings, useUnit } from '../hooks';
+import { useDayIndex, useJournalData, useSettings, useUnit } from '../hooks';
 import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
 import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 
@@ -17,13 +14,10 @@ export default function DayPage() {
   const data = useJournalData();
   const settings = useSettings();
   const [unit] = useUnit();
-  const extra = useLiveQuery(async () => {
-    const [day, dates] = await Promise.all([db.days.get(dayIdFor(date)), datesWithDayContent(db)]);
-    return { day: day && !day.deleted ? day : null, dates };
-  }, [date]);
+  const index = useDayIndex();
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return <p>Invalid date.</p>;
-  if (!data || !extra) return <p className="muted">Loading…</p>;
+  if (!data || !index) return <p className="muted">Loading…</p>;
 
   // Trades of this day, in the order they happened.
   const rows = tradesOn(data.rows, date, unit);
@@ -31,7 +25,7 @@ export default function DayPage() {
   const decided = summary.wins + summary.losses;
 
   // Previous/next day = nearest day with trades or day content.
-  const allDates = [...new Set([...data.rows.map((r) => r.trade.tradingDate), ...extra.dates])];
+  const allDates = [...new Set([...data.rows.map((r) => r.trade.tradingDate), ...index.datesWithContent])];
   const { prev, next } = adjacentDates(allDates, date);
 
   const month = date.slice(0, 7);
@@ -62,7 +56,7 @@ export default function DayPage() {
         </div>
       </div>
 
-      <DayEntry date={date} day={extra.day} rows={rows} title="Day journal" reviewable />
+      <DayEntry date={date} day={index.dayByDate.get(date) ?? null} rows={rows} title="Day journal" reviewable />
       <DayTrades date={date} rows={rows} data={data} unit={unit} timeZone={settings.displayTimeZone} />
 
       {/* key={date}: close the confirmation when moving to another day. */}

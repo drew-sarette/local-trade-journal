@@ -7,13 +7,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { datesWithDayContent } from '../../db/days';
-import { reviewedDates } from '../../db/review';
 import { db } from '../../db/schema';
 import { accountSummaries, lastDaysStart, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart, type PeriodTotal } from '../../domain/dashboard';
 import { summarizeDays, type DaySummary } from '../../domain/days';
 import { applyFilter, EMPTY_FILTER, filterToParams } from '../../domain/filters';
-import { dayIdFor } from '../../domain/ids';
 import { WEEKDAYS } from '../../domain/reports';
 import { dateInZone, formatInZone } from '../../domain/time';
 import type { TradeRow, Unit } from '../../domain/tradeRows';
@@ -25,7 +22,7 @@ import { findHighlights, type HighlightLine } from '../components/Highlights';
 import ScoreCard from '../components/ScoreCard';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, pnlClass } from '../format';
-import { useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
+import { useDayIndex, useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
 
 /** Days shown in the review list and in the strip of recent days. */
 const REVIEW_DAYS_SHOWN = 6;
@@ -42,22 +39,16 @@ export default function DashboardPage() {
   const [unit] = useUnit();
   const tz = settings.displayTimeZone;
   const today = dateInZone(new Date().toISOString(), tz);
-  const extra = useLiveQuery(async () => {
-    const [reviewed, dates, lastImport, day] = await Promise.all([
-      reviewedDates(db),
-      datesWithDayContent(db),
-      db.importBatches.orderBy('importedAt').last(),
-      db.days.get(dayIdFor(today)),
-    ]);
-    return { reviewed, dates, lastImport, today: day && !day.deleted ? day : null };
-  }, [today]);
+  const index = useDayIndex();
+  // Wrapped in an object: a bare `undefined` would mean "still loading" as well as "never imported".
+  const lastImport = useLiveQuery(async () => ({ batch: await db.importBatches.orderBy('importedAt').last() }), []);
 
-  if (!data || !extra) return <p className="muted">Loading…</p>;
+  if (!data || !index || !lastImport) return <p className="muted">Loading…</p>;
 
   const rows = data.rows;
-  const days = summarizeDays(rows, extra.dates, unit);
+  const days = summarizeDays(rows, index.datesWithContent, unit);
   const toReviewTrades = unreviewedTrades(rows);
-  const toReviewDays = unreviewedDays(days, extra.reviewed);
+  const toReviewDays = unreviewedDays(days, index.reviewed);
   const openTrades = rows.filter((r) => r.trade.status === 'open');
   const accounts = accountSummaries(rows, unit, today);
 
@@ -96,14 +87,14 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <TodayJournal today={today} day={extra.today} data={data} unit={unit} tz={tz} />
+      <TodayJournal today={today} day={index.dayByDate.get(today) ?? null} data={data} unit={unit} tz={tz} />
 
       {rows.length > 0 && <RecentScore rows={rows} unit={unit} today={today} />}
 
       {rows.length > 0 && (
         <div className="dashboard-main">
-          <ReviewCard rows={rows} reviewed={extra.reviewed} days={days} unit={unit} tz={tz} />
-          <RecentDays days={days} reviewed={extra.reviewed} unit={unit} today={today} />
+          <ReviewCard rows={rows} reviewed={index.reviewed} days={days} unit={unit} tz={tz} />
+          <RecentDays days={days} reviewed={index.reviewed} unit={unit} today={today} />
         </div>
       )}
 
@@ -143,7 +134,7 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      <DataStatus lastImport={extra.lastImport?.importedAt ?? null} lastBackup={settings.lastBackupAt} tz={tz} />
+      <DataStatus lastImport={lastImport.batch?.importedAt ?? null} lastBackup={settings.lastBackupAt} tz={tz} />
     </div>
   );
 }

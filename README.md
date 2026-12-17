@@ -214,7 +214,9 @@ src/
   db/       Dexie (IndexedDB) schema and everything that reads or writes the database,
             including sync.ts (one sync round with Drive; merge rules in domain/syncMerge.ts)
   sync/     Google sign-in, Drive API calls, and the background sync scheduler
-  ui/       React pages and components
+  ui/       React pages and components. JournalDataProvider.tsx loads the trades and the day
+            records once for the whole app; pages read them with useJournalData / useDayIndex.
+            Each page's code is downloaded the first time it is opened (App.tsx).
 samples/    Example Tradovate and TradingView exports, used by the tests
 ```
 

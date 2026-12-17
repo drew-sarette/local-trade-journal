@@ -3,10 +3,8 @@
  * and which tags show up on green and on red days. Uses the same URL filter as the
  * trades list and the trade stats.
  */
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { db } from '../../db/schema';
 import { dailyResults, daySummary, filterByDayTags, dayStreaks, periodEnd, periodTotals, tagDayStats, type DayResult, type Period } from '../../domain/dayStats';
 import { applyFilter, EMPTY_FILTER, filterToParams, type TradeFilter } from '../../domain/filters';
 import { ALL_GROUPS, UNCATEGORIZED_ID } from '../../domain/tagShares';
@@ -17,7 +15,7 @@ import InfoTip from '../components/InfoTip';
 import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
 import { tagLabel } from '../components/TagChip';
 import { formatAmount, formatDate, pnlClass } from '../format';
-import { useJournalData, useTradeFilter, useUnit, type JournalData } from '../hooks';
+import { useDayIndex, useJournalData, useTradeFilter, useUnit, type JournalData } from '../hooks';
 import { amount, pct } from '../statFormat';
 import type { StatHelp } from '../statsCatalog';
 
@@ -73,10 +71,7 @@ export default function DayStatsPage() {
   const data = useJournalData();
   const [filter, setFilter] = useTradeFilter();
   const [unit] = useUnit();
-  const dayTags = useLiveQuery(async () => {
-    const days = await db.days.toArray();
-    return new Map(days.filter((d) => !d.deleted).map((d) => [d.date, d.tagIds]));
-  }, []);
+  const dayTags = useDayIndex()?.tagsByDate;
 
   if (!data || !dayTags) return <p className="muted">Loading…</p>;
 
