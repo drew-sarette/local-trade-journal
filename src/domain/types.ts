@@ -103,6 +103,8 @@ export interface TradeJournal extends BaseRecord {
   maePoints: number | null;
   mfePoints: number | null;
   excursionSource: 'manual' | 'bars' | null;
+  /** When the trade was marked reviewed (UTC ISO); null/missing = not reviewed. */
+  reviewedAt?: string | null;
 }
 
 /** A trading day (calendar date in the display timezone). */
@@ -110,6 +112,8 @@ export interface Day extends BaseRecord {
   date: string; // "YYYY-MM-DD"
   tagIds: string[];
   notes: string;
+  /** When the day was marked reviewed (UTC ISO); null/missing = not reviewed. */
+  reviewedAt?: string | null;
 }
 
 /** A key level on a given day, e.g. "PDH" or "VWAP" (name only, no price). */

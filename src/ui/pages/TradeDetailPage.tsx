@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deleteTrades, linkedTrades } from '../../db/deletion';
 import { EMPTY_JOURNAL, setManualExcursion, updateJournal } from '../../db/journal';
+import { setTradeReviewed } from '../../db/review';
 import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
 import { excursionDollars, rMultiple } from '../../domain/tradeRows';
@@ -124,7 +125,10 @@ export default function TradeDetailPage() {
         </section>
 
         <section className="card stack">
-          <h2>Journal</h2>
+          <div className="row spread">
+            <h2>Journal</h2>
+            <ReviewedBox reviewed={!!journal.reviewedAt} onChange={(v) => void setTradeReviewed(db, trade.id, v)} />
+          </div>
 
           <div className="field-grid">
             <label>
@@ -330,6 +334,16 @@ function DeleteTrade({ trade, onDeleted }: { trade: Trade; onDeleted: () => void
       </div>
       {error && <p className="small loss">{error}</p>}
     </div>
+  );
+}
+
+/** The "Reviewed" checkbox (also used on the day page). */
+export function ReviewedBox({ reviewed, onChange }: { reviewed: boolean; onChange: (reviewed: boolean) => void }) {
+  return (
+    <label className={`row reviewed-box ${reviewed ? 'is-reviewed' : ''}`}>
+      <input type="checkbox" checked={reviewed} onChange={(e) => onChange(e.target.checked)} />
+      Reviewed
+    </label>
   );
 }
 

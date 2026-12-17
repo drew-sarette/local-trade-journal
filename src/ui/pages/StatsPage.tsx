@@ -1,15 +1,19 @@
 import { Link, useLocation, useNavigate } from 'react-router';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
+import { dailyPnl, entryHour, equityCurve, maxDrawdown, maxRunup, riskRatios, streaks, TRADING_DAYS_PER_YEAR } from '../../domain/performance';
 import { breakdown, computeStats, NONE_KEY, type Breakdown, type Stats } from '../../domain/stats';
+import { EquityChart, HourChart } from '../components/charts';
 import FilterBar from '../components/FilterBar';
 import { tagLabel } from '../components/TagChip';
 import type { Unit } from '../../domain/tradeRows';
 import { formatAmount, formatMoney, pnlClass } from '../format';
-import { useJournalData, useTradeFilter, useUnit } from '../hooks';
+import { useJournalData, useSettings, useTradeFilter, useUnit } from '../hooks';
 
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 const pf = (x: number | null) => (x === null ? '—' : x === Infinity ? '∞' : x.toFixed(2));
 const amount = (x: number | null, unit: Unit) => (x === null ? '—' : formatAmount(x, unit));
+const ratio = (x: number | null) => (x === null ? '—' : x.toFixed(2));
+const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`;
 
 /** Stats for the trades matching the current filter (same URL filter as the trades list). */
 export default function StatsPage() {
@@ -18,11 +22,27 @@ export default function StatsPage() {
   const { search } = useLocation();
   const navigate = useNavigate();
   const [unit] = useUnit();
+  const tz = useSettings().displayTimeZone;
 
   if (!data) return <p className="muted">Loading…</p>;
 
   const rows = applyFilter(data.rows, filter, unit);
   const s = computeStats(rows, unit);
+
+  // Over time: equity curve, drawdown/run-up, streaks, risk ratios.
+  const curve = equityCurve(rows, unit);
+  const drawdown = maxDrawdown(curve);
+  const runup = maxRunup(curve);
+  const daily = dailyPnl(rows, unit);
+  const risk = riskRatios(
+    daily.map((d) => d.pnl),
+    drawdown?.amount ?? null,
+  );
+  const streak = streaks(curve);
+  const closed = rows.filter((r) => r.trade.status === 'closed');
+  const byHour = breakdown(closed, (r) => [String(entryHour(r, tz))], unit)
+    .map((g) => ({ hour: Number(g.key), stats: g.stats }))
+    .sort((a, b) => a.hour - b.hour);
 
   // Clicking a breakdown row opens the trades list with that group added to the filter.
   const drill = (extra: Partial<TradeFilter>) => navigate(`/trades?${filterToParams({ ...filter, ...extra }).toString()}`);
@@ -46,6 +66,56 @@ export default function StatsPage() {
       ) : (
         <>
           <Tiles s={s} unit={unit} />
+
+          <section className="stack-tight">
+            <h2>Risk and consistency</h2>
+            <TileGrid
+              tiles={[
+                {
+                  label: 'Max drawdown',
+                  value: drawdown?.amount ? formatAmount(-drawdown.amount, unit) : amount(0, unit),
+                  className: drawdown?.amount ? 'loss' : '',
+                  sub: 'largest drop from a high',
+                },
+                { label: 'Max run-up', value: amount(runup?.amount ?? 0, unit), className: runup?.amount ? 'win' : '', sub: 'largest rise from a low' },
+                { label: 'Sharpe ratio', value: ratio(risk.sharpe), sub: `annualized, ${risk.days} trading day${risk.days === 1 ? '' : 's'}` },
+                { label: 'Sortino ratio', value: ratio(risk.sortino), sub: risk.days >= 2 && risk.sortino === null ? 'no losing days' : 'annualized, losing days only' },
+                { label: 'Calmar ratio', value: ratio(risk.calmar), sub: 'yearly P&L ÷ max drawdown' },
+                { label: 'Longest winning streak', value: String(streak.longestWin), sub: 'trades in a row' },
+                { label: 'Longest losing streak', value: String(streak.longestLoss), sub: 'trades in a row' },
+                {
+                  label: 'Current streak',
+                  value: streak.current === 0 ? '—' : `${Math.abs(streak.current)} ${streak.current > 0 ? 'won' : 'lost'}`,
+                  sub: streak.current === 0 ? 'last trade was breakeven' : 'in a row',
+                },
+              ]}
+            />
+          </section>
+
+          <section className="stack-tight">
+            <h2>Equity curve</h2>
+            <p className="muted small">
+              Running total of {unit === 'points' ? 'P&L in points' : 'net P&L'}, one step per closed trade. The shaded area is the max drawdown.
+              Click a point to open that trade.
+            </p>
+            <div className="card">
+              <EquityChart curve={curve} drawdown={drawdown} unit={unit} timeZone={tz} />
+            </div>
+          </section>
+
+          <section className="stack-tight">
+            <h2>By time of day</h2>
+            <p className="muted small">Grouped by the hour the trade was entered ({tz}).</p>
+            <div className="card">
+              <HourChart buckets={byHour} unit={unit} />
+            </div>
+            <BreakdownTable
+              title=""
+              unit={unit}
+              groups={byHour.map((b) => ({ key: String(b.hour), stats: b.stats }))}
+              label={(key) => hourLabel(Number(key))}
+            />
+          </section>
           <BreakdownTable
             title="By setup"
             unit={unit}
@@ -78,14 +148,29 @@ export default function StatsPage() {
           ? 'Amounts are points per contract, before fees; wins and losses are judged in points. '
           : 'Amounts are dollars, net of fees. '}
         Only closed trades are counted. Win rate = wins ÷ closed trades (breakeven trades count as not winning). Profit
-        factor = total won ÷ total lost. Expectancy = average P&L per trade.
+        factor = total won ÷ total lost. Expectancy = average P&L per trade. Streaks follow the order trades were closed; a breakeven
+        trade ends a streak.
+      </p>
+      <p className="muted small">
+        Sharpe, Sortino and Calmar use daily P&L (days with closed trades only) and a risk-free rate of 0, annualized with {TRADING_DAYS_PER_YEAR}{' '}
+        trading days. Sharpe = average day ÷ standard deviation of days × √{TRADING_DAYS_PER_YEAR}. Sortino is the same but only counts
+        losing days as risk. Calmar = average day × {TRADING_DAYS_PER_YEAR} ÷ max drawdown. The app doesn't know your account size, so these
+        use P&L amounts rather than percentage returns: compare them between your own periods and setups, not with a fund's figures. They
+        need at least 2 trading days.
       </p>
     </div>
   );
 }
 
+interface Tile {
+  label: string;
+  value: string;
+  className?: string;
+  sub?: string;
+}
+
 function Tiles({ s, unit }: { s: Stats; unit: Unit }) {
-  const tiles: { label: string; value: string; className?: string; sub?: string }[] = [
+  const tiles: Tile[] = [
     {
       label: unit === 'points' ? 'P&L (pts)' : 'Net P&L',
       value: amount(s.net, unit),
@@ -104,6 +189,10 @@ function Tiles({ s, unit }: { s: Stats; unit: Unit }) {
     { label: 'Average loss', value: amount(s.avgLoss, unit), sub: s.largestLoss !== null ? `largest ${formatAmount(s.largestLoss, unit)}` : undefined },
     { label: 'Average R', value: s.avgR === null ? '—' : `${s.avgR.toFixed(2)}R`, sub: `${s.rCount} trade${s.rCount === 1 ? '' : 's'} with a stop` },
   ];
+  return <TileGrid tiles={tiles} />;
+}
+
+function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
     <div className="tiles">
       {tiles.map((t) => (
@@ -123,7 +212,8 @@ interface BreakdownProps {
   groups: Breakdown[];
   unit: Unit;
   label: (key: string) => string;
-  onOpen: (key: string) => void;
+  /** Clicking a row (optional). */
+  onOpen?: (key: string) => void;
 }
 
 function BreakdownTable({ title, note, groups, unit, label, onOpen }: BreakdownProps) {
@@ -131,7 +221,7 @@ function BreakdownTable({ title, note, groups, unit, label, onOpen }: BreakdownP
   const shown = groups.filter((g) => g.stats.trades > 0);
   return (
     <section className="stack-tight">
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       {note && <p className="muted small">{note}</p>}
       <div className="table-scroll">
         <table className="table">
@@ -150,7 +240,7 @@ function BreakdownTable({ title, note, groups, unit, label, onOpen }: BreakdownP
           </thead>
           <tbody>
             {shown.map(({ key, stats: s }) => {
-              const clickable = key !== NONE_KEY;
+              const clickable = key !== NONE_KEY && !!onOpen;
               return (
                 <tr key={key} className={clickable ? 'clickable' : ''} onClick={clickable ? () => onOpen(key) : undefined}>
                   <td className={clickable ? '' : 'muted'}>{label(key)}</td>

@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { SyncIndicator } from './components/DriveSync';
 import { useUnit } from './hooks';
+import DashboardPage from './pages/DashboardPage';
 import DayPage from './pages/DayPage';
 import DaysPage from './pages/DaysPage';
 import ImportPage from './pages/ImportPage';
@@ -17,6 +18,7 @@ export default function App() {
       <header className="topbar">
         <span className="brand">Trade Journal</span>
         <nav>
+          <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/trades">Trades</NavLink>
           <NavLink to="/days">Days</NavLink>
           <NavLink to="/stats">Stats</NavLink>
@@ -36,6 +38,7 @@ export default function App() {
       </header>
       <main className="page">
         <Routes>
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/trades" element={<TradesPage />} />
           <Route path="/trades/:id" element={<TradeDetailPage />} />
           <Route path="/days" element={<DaysPage />} />
@@ -43,7 +46,7 @@ export default function App() {
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/trades" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </main>
     </div>

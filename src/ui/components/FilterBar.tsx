@@ -13,8 +13,9 @@ interface Props {
 export default function FilterBar({ data, filter, onChange }: Props) {
   const set = <K extends keyof TradeFilter>(key: K, value: TradeFilter[K]) => onChange({ ...filter, [key]: value });
 
-  // Only offer contracts that actually have trades.
+  // Only offer contracts and accounts that actually have trades.
   const roots = [...new Set(data.rows.map((r) => r.trade.root))].sort();
+  const accounts = [...new Set(data.rows.map((r) => r.trade.account))].sort();
 
   return (
     <div className="filterbar">
@@ -26,6 +27,15 @@ export default function FilterBar({ data, filter, onChange }: Props) {
         To
         <input type="date" value={filter.to ?? ''} onChange={(e) => set('to', e.target.value || null)} />
       </label>
+
+      {(accounts.length > 1 || filter.accounts.length > 0) && (
+        <MultiSelect
+          label="Account"
+          options={accounts.map((a) => ({ value: a, label: a || '(no account)' }))}
+          selected={filter.accounts}
+          onChange={(v) => set('accounts', v)}
+        />
+      )}
 
       <MultiSelect
         label="Contract"
@@ -50,6 +60,12 @@ export default function FilterBar({ data, filter, onChange }: Props) {
         <option value="">Winners & losers</option>
         <option value="win">Winners</option>
         <option value="loss">Losers</option>
+      </select>
+
+      <select value={filter.review ?? ''} onChange={(e) => set('review', (e.target.value || null) as TradeFilter['review'])}>
+        <option value="">Reviewed or not</option>
+        <option value="unreviewed">Not reviewed</option>
+        <option value="reviewed">Reviewed</option>
       </select>
 
       <MultiSelect

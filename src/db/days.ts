@@ -6,12 +6,12 @@ import { dayIdFor, newBase, nowIso } from '../domain/ids';
 import type { Day } from '../domain/types';
 import type { JournalDB } from './schema';
 
-export async function updateDay(db: JournalDB, date: string, patch: Partial<Pick<Day, 'tagIds' | 'notes'>>): Promise<void> {
+export async function updateDay(db: JournalDB, date: string, patch: Partial<Pick<Day, 'tagIds' | 'notes' | 'reviewedAt'>>): Promise<void> {
   const id = dayIdFor(date);
   await db.transaction('rw', db.days, async () => {
     const existing = await db.days.get(id);
     // A deleted day starts over empty.
-    const base = existing?.deleted ? { ...existing, tagIds: [], notes: '' } : existing;
+    const base = existing?.deleted ? { ...existing, tagIds: [], notes: '', reviewedAt: null } : existing;
     if (base) await db.days.put({ ...base, ...patch, deleted: false, updatedAt: nowIso() });
     else await db.days.add({ ...newBase(id), date, tagIds: [], notes: '', ...patch });
   });

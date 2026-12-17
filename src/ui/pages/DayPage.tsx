@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deleteDay } from '../../db/deletion';
+import { setDayReviewed } from '../../db/review';
+import { ReviewedBox } from './TradeDetailPage';
 import { datesWithDayContent, updateDay } from '../../db/days';
 import { db } from '../../db/schema';
 import { adjacentDates, summarizeDays } from '../../domain/days';
@@ -70,7 +72,10 @@ export default function DayPage() {
         </section>
 
         <section className="card stack">
-          <h2>Day journal</h2>
+          <div className="row spread">
+            <h2>Day journal</h2>
+            <ReviewedBox reviewed={!!extra.day?.reviewedAt} onChange={(v) => void setDayReviewed(db, date, v)} />
+          </div>
           <label className="stack-tight">
             Day tags
             <TagInput value={extra.day?.tagIds ?? []} onChange={(tagIds) => updateDay(db, date, { tagIds })} />

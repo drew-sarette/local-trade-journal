@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { sortRows, type SortValue } from '../../domain/filters';
+import { isReviewed, sortRows, type SortValue } from '../../domain/filters';
 import { excursionIn, pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
 import { formatInZone } from '../../domain/time';
 import { formatAmount, formatDate, formatPrice, formatR, pnlClass } from '../format';
@@ -11,6 +11,8 @@ import TagChip from './TagChip';
 export interface Column {
   id: string;
   label: string;
+  /** Header tooltip, when the label is just a symbol. */
+  title?: string;
   numeric?: boolean;
   sortValue?: (row: TradeRow) => SortValue;
   render: (row: TradeRow) => ReactNode;
@@ -20,6 +22,13 @@ export function buildColumns(data: JournalData, timeZone: string, unit: Unit): C
   const pts = unit === 'points';
   const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone, 'HH:mm:ss') : '');
   return [
+    {
+      id: 'reviewed',
+      label: '✓',
+      title: 'Reviewed',
+      sortValue: (r) => (isReviewed(r) ? 1 : 0),
+      render: (r) => (isReviewed(r) ? <ReviewedMark /> : null),
+    },
     { id: 'date', label: 'Date', sortValue: (r) => r.trade.entryTime, render: (r) => formatDate(r.trade.tradingDate) },
     { id: 'contract', label: 'Contract', sortValue: (r) => r.trade.symbol, render: (r) => r.trade.symbol },
     {
@@ -102,6 +111,15 @@ interface Props {
   emptyText?: string;
 }
 
+/** The check mark shown for a reviewed trade or day. */
+export function ReviewedMark() {
+  return (
+    <span className="reviewed-mark" title="Reviewed" aria-label="Reviewed">
+      ✓
+    </span>
+  );
+}
+
 /** The trades table, shared by the trades list and the day view. Click a row to open the trade. */
 export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, hide = [], emptyText }: Props) {
   const navigate = useNavigate();
@@ -121,7 +139,7 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
         <thead>
           <tr>
             {columns.map((col) => (
-              <th key={col.id} className={col.numeric ? 'num' : ''}>
+              <th key={col.id} className={col.numeric ? 'num' : ''} title={col.title}>
                 {sort && onSort && col.sortValue ? (
                   <button type="button" className="sort" onClick={() => clickHeader(col)}>
                     {col.label}

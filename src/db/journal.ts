@@ -19,6 +19,7 @@ export const EMPTY_JOURNAL: JournalFields = {
   maePoints: null,
   mfePoints: null,
   excursionSource: null,
+  reviewedAt: null,
 };
 
 /** Save some journal fields for a trade, creating the entry if needed. */

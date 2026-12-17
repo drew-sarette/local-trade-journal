@@ -8,6 +8,7 @@ import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 export interface TradeFilter {
   from: string | null; // "YYYY-MM-DD", inclusive
   to: string | null; // "YYYY-MM-DD", inclusive
+  accounts: string[]; // broker accounts ("" = trades without an account); empty = all
   roots: string[]; // product roots, e.g. ["NQ", "MNQ"]; empty = all
   direction: Direction | null;
   setupIds: string[];
@@ -16,11 +17,19 @@ export interface TradeFilter {
   tagIds: string[];
   tagMode: 'any' | 'all';
   outcome: 'win' | 'loss' | null; // win: P&L > 0, loss: < 0 in the chosen unit (open trades excluded)
+  review: 'reviewed' | 'unreviewed' | null; // the trade's "Reviewed" checkbox
 }
+
+/** Whether a trade's "Reviewed" checkbox is ticked. */
+export const isReviewed = (row: TradeRow) => !!row.journal?.reviewedAt;
+
+/** In the URL, a blank account is written as this (a list can't hold an empty item). */
+export const NO_ACCOUNT_PARAM = '(none)';
 
 export const EMPTY_FILTER: TradeFilter = {
   from: null,
   to: null,
+  accounts: [],
   roots: [],
   direction: null,
   setupIds: [],
@@ -29,6 +38,7 @@ export const EMPTY_FILTER: TradeFilter = {
   tagIds: [],
   tagMode: 'any',
   outcome: null,
+  review: null,
 };
 
 /** Filter rows. Winners/losers are judged in `unit` (points before fees, or net dollars). */
@@ -38,6 +48,7 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
     const t = row.trade;
     if (f.from && t.tradingDate < f.from) return false;
     if (f.to && t.tradingDate > f.to) return false;
+    if (f.accounts.length && !f.accounts.includes(t.account)) return false;
     if (f.roots.length && !f.roots.includes(t.root)) return false;
     if (f.direction && t.direction !== f.direction) return false;
     if (f.setupIds.length && !(row.setupId && f.setupIds.includes(row.setupId))) return false;
@@ -49,6 +60,7 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
     }
     if (f.outcome === 'win' && !(pnl !== null && pnl > 0)) return false;
     if (f.outcome === 'loss' && !(pnl !== null && pnl < 0)) return false;
+    if (f.review && isReviewed(row) !== (f.review === 'reviewed')) return false;
     return true;
   });
 }
@@ -70,6 +82,8 @@ export function filterToParams(f: TradeFilter, params = new URLSearchParams()): 
   set('to', f.to);
   set('dir', f.direction);
   set('outcome', f.outcome);
+  set('review', f.review);
+  set('account', f.accounts.map((a) => a || NO_ACCOUNT_PARAM).join(','));
   set('tagMode', f.tagMode === 'all' ? 'all' : null);
   for (const [field, key] of Object.entries(LIST_PARAMS)) {
     set(key, f[field as keyof typeof LIST_PARAMS].join(','));
@@ -87,6 +101,7 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
   return {
     from: date('from'),
     to: date('to'),
+    accounts: list('account').map((a) => (a === NO_ACCOUNT_PARAM ? '' : a)),
     roots: list(LIST_PARAMS.roots),
     direction: oneOf('dir', ['long', 'short'] as const),
     setupIds: list(LIST_PARAMS.setupIds),
@@ -95,6 +110,7 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
     tagIds: list(LIST_PARAMS.tagIds),
     tagMode: params.get('tagMode') === 'all' ? 'all' : 'any',
     outcome: oneOf('outcome', ['win', 'loss'] as const),
+    review: oneOf('review', ['reviewed', 'unreviewed'] as const),
   };
 }
 

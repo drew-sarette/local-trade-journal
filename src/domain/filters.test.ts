@@ -119,6 +119,7 @@ describe('filter ⇄ URL', () => {
     const f: TradeFilter = {
       from: '2026-12-01',
       to: '2026-12-31',
+      accounts: ['DEMO1', ''],
       roots: ['NQ', 'MNQ'],
       direction: 'long',
       setupIds: ['s'],
@@ -127,6 +128,7 @@ describe('filter ⇄ URL', () => {
       tagIds: ['a', 'b'],
       tagMode: 'all',
       outcome: 'loss',
+      review: 'unreviewed',
     };
     expect(paramsToFilter(filterToParams(f))).toEqual(f);
   });

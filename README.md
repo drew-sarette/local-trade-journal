@@ -77,9 +77,25 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 
 ### 5. Review
 
+- **Dashboard** (the start page) shows:
+  - P&L for today, this week (weeks start on Sunday) and this month.
+  - Each account's P&L. Click an account to see its trades.
+  - The trades and days you haven't reviewed yet.
+  - Your recent days.
+  - When you last imported, synced and backed up.
+  - A **Market** section with FinancialJuice's free widgets: TickStrike, the economic calendar and headlines. These are delayed 15+ seconds and need an internet connection. You can hide the section, and that choice is remembered in each browser. The app shows FinancialJuice's widget pages in frames directly instead of running their embed script, so their code can't reach your journal data.
+- **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed* and by account.
+
 - **Trades:** a sortable table with filters for date, contract, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them.
-- **Days:** each day's P&L, plus a day page with its trades, levels, day tags, notes and screenshots.
-- **Stats:** for the current filter you get win rate, P&L, average win and loss, profit factor, expectancy and average R, plus breakdowns by setup, grade and tag.
+- **Days:** each day's P&L as a list, or as a **month calendar** with a total per week and for the month. Each day has a page with its trades, levels, day tags, notes and screenshots.
+- **Stats:** everything is for the current filter.
+  - Win rate, P&L, average win and loss, profit factor, expectancy and average R.
+  - **Risk and consistency:** max drawdown and max run-up, Sharpe, Sortino and Calmar ratios, and the longest and current winning and losing streaks.
+  - An **equity curve** (running P&L, one step per trade) with the max drawdown shaded. Click a point to open that trade.
+  - **P&L by time of day**, by the hour each trade was entered.
+  - Breakdowns by setup, grade and tag.
+
+  The ratios use daily P&L rather than percentage returns, because the app doesn't know your account size. They are annualized with 252 trading days and a risk-free rate of 0. Use them to compare your own periods and setups, not to compare with a fund. The page explains each formula.
 
 **Deleting:**
 - **A trade:** use *Delete trade…* at the bottom of its page. This deletes its fills, journal entry and screenshot links. If a fill reversed the position, it belongs to two trades, so both are deleted together. Importing a file that contains those fills again brings the trade back, without its old journal entry.
