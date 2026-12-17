@@ -126,3 +126,22 @@ export function breakdown(rows: TradeRow[], keysOf: (row: TradeRow) => string[],
     .map(([key, list]) => ({ key, stats: computeStats(list, unit) }))
     .sort((a, b) => b.stats.net - a.stats.net);
 }
+
+/**
+ * Payoff: how big the average win is compared with the average loss (avg win ÷ |avg loss|).
+ * Infinity with wins but no losses; null without wins.
+ */
+export function payoffRatio(s: Stats): number | null {
+  if (s.avgWin === null) return null;
+  if (s.avgLoss === null || s.avgLoss === 0) return Infinity;
+  return s.avgWin / -s.avgLoss;
+}
+
+/**
+ * The win rate at which a trader with this payoff breaks even: wins × avg win = losses ×
+ * |avg loss| ⇔ win rate = 1 ÷ (1 + payoff). (Breakeven trades are ignored.)
+ */
+export function breakevenWinRate(payoff: number | null): number | null {
+  if (payoff === null) return null;
+  return payoff === Infinity ? 0 : 1 / (1 + payoff);
+}

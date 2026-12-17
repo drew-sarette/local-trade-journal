@@ -6,6 +6,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { EquityPoint, Excursion } from '../../domain/performance';
+import type { HistogramBucket } from '../../domain/reports';
 import type { Stats } from '../../domain/stats';
 import { formatInZone } from '../../domain/time';
 import type { Unit } from '../../domain/tradeRows';
@@ -43,8 +44,8 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   return ticks;
 }
 
-/** Axis label: compact for big numbers ("12K"), no decimals. */
-function tickLabel(v: number, unit: Unit): string {
+/** Axis label: compact for big numbers ("12K"), no decimals. `null` unit = a plain count. */
+function tickLabel(v: number, unit: Unit | null): string {
   const abs = Math.abs(v);
   const text = abs >= 10_000 ? `${Math.round(v / 1000)}K` : abs >= 1000 ? `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K` : String(Math.round(v * 100) / 100);
   return unit === 'dollars' ? (v < 0 ? `-$${text.slice(1)}` : `$${text}`) : text;
@@ -64,7 +65,7 @@ function Tooltip({ x, y, width, children }: { x: number; y: number; width: numbe
 const PAD = { top: 12, right: 16, bottom: 28, left: 64 };
 
 /** Y gridlines with labels, plus a stronger line at zero. */
-function YAxis({ ticks, y, width, unit }: { ticks: number[]; y: (v: number) => number; width: number; unit: Unit }) {
+function YAxis({ ticks, y, width, unit }: { ticks: number[]; y: (v: number) => number; width: number; unit: Unit | null }) {
   return (
     <g className="chart-axis">
       {ticks.map((t) => (
@@ -278,6 +279,116 @@ export function HourChart({ buckets, unit, height = 240 }: { buckets: HourBucket
           <div>
             {hovered.stats.trades} trade{hovered.stats.trades === 1 ? '' : 's'} · {Math.round((hovered.stats.winRate ?? 0) * 100)}% won
           </div>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
+
+// ---------- P&L histogram ----------
+
+/** Number of trades per P&L range. Ranges at or above zero are green, below zero red. */
+export function HistogramChart({ buckets, unit, height = 240 }: { buckets: HistogramBucket[]; unit: Unit; height?: number }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  if (!buckets.length) return null;
+
+  // The regular (equal-width) ranges; catch-all "below"/"above" buckets sit one band outside them.
+  const regular = buckets.filter((b) => !b.overflow);
+  const lo = regular[0].from;
+  const hi = regular[regular.length - 1].to;
+  const size = regular[0].to - regular[0].from;
+  const offset = buckets[0].overflow === 'below' ? 1 : 0;
+  const maxCount = Math.max(...buckets.map((b) => b.count));
+  const yTicks = niceTicks(0, maxCount, 4).filter((t) => Number.isInteger(t));
+  const yMax = yTicks[yTicks.length - 1];
+  const plotW = Math.max(0, width - PAD.left - PAD.right);
+  const plotH = height - PAD.top - PAD.bottom;
+  const band = plotW / buckets.length;
+  const x = (v: number) => PAD.left + (offset + (v - lo) / size) * band;
+  const y = (v: number) => PAD.top + ((yMax - v) / yMax) * plotH;
+  const gap = band > 4 ? 2 : 0; // 2px surface gap between touching bars, when there's room
+  // Leave room around the "under …" / "…+" labels of the catch-all bars.
+  const endLabelRoom = 45;
+  const firstX = PAD.left + 0.5 * band;
+  const lastX = PAD.left + (buckets.length - 0.5) * band;
+  const xTicks = niceTicks(lo, hi, Math.max(2, Math.floor((regular.length * band) / 90))).filter(
+    (t) =>
+      t >= lo &&
+      t <= hi &&
+      !(offset && x(t) - firstX < endLabelRoom + 10) &&
+      !(buckets[buckets.length - 1].overflow && lastX - x(t) < endLabelRoom),
+  );
+
+  /** A bar from the baseline up to `count`, rounded (4px) at the top only. */
+  const bar = (x0: number, w: number, count: number) => {
+    const y0 = y(0);
+    const y1 = y(count);
+    const r = Math.min(4, w / 2, y0 - y1);
+    return `M${x0},${y0} V${y1 + r} Q${x0},${y1} ${x0 + r},${y1} H${x0 + w - r} Q${x0 + w},${y1} ${x0 + w},${y1 + r} V${y0} Z`;
+  };
+
+  const h = hover !== null ? buckets[hover] : null;
+
+  return (
+    <div ref={ref} className="chart">
+      {width > 0 && (
+        <svg width={width} height={height} role="img" aria-label={`Number of trades per P&L range, from ${formatAmount(lo, unit)} to ${formatAmount(hi, unit)}`}>
+          <YAxis ticks={yTicks} y={y} width={width} unit={null} />
+          {lo < 0 && hi > 0 && <line x1={x(0)} x2={x(0)} y1={PAD.top} y2={PAD.top + plotH} className="chart-zero" />}
+          <g className="chart-axis">
+            {xTicks.map((t) => (
+              <text key={t} x={x(t)} y={height - 8} textAnchor="middle">
+                {tickLabel(t, unit)}
+              </text>
+            ))}
+            {buckets.map((b, i) =>
+              b.overflow ? (
+                <text key={b.overflow} x={PAD.left + (i + 0.5) * band} y={height - 8} textAnchor="middle" className="chart-note">
+                  {b.overflow === 'below' ? `under ${tickLabel(b.to, unit)}` : `${tickLabel(b.from, unit)}+`}
+                </text>
+              ) : null,
+            )}
+          </g>
+          {buckets.map((b, i) => {
+            const x0 = PAD.left + i * band + gap / 2;
+            const w = Math.max(1, band - gap);
+            return (
+              <g key={b.from}>
+                {b.count > 0 && (
+                  <path d={bar(x0, w, b.count)} className={b.from >= 0 ? 'chart-bar-win' : 'chart-bar-loss'} opacity={hover === null || hover === i ? 1 : 0.6} />
+                )}
+                {b.count > 0 && (
+                  <rect
+                    x={PAD.left + i * band}
+                    width={band}
+                    y={PAD.top}
+                    height={plotH}
+                    fill="transparent"
+                    onPointerEnter={() => setHover(i)}
+                    onPointerLeave={() => setHover(null)}
+                  />
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      )}
+      {h && hover !== null && (
+        <Tooltip x={PAD.left + (hover + 0.5) * band} y={y(h.count)} width={width}>
+          <div className="muted">
+            {h.overflow === 'below'
+              ? `Under ${formatAmount(h.to, unit)} (lowest ${formatAmount(h.from, unit)})`
+              : h.overflow === 'above'
+                ? `${formatAmount(h.from, unit)} and up (highest ${formatAmount(h.to, unit)})`
+                : `${formatAmount(h.from, unit)} to ${formatAmount(h.to, unit)}`}
+          </div>
+          <div>
+            <strong>
+              {h.count} trade{h.count === 1 ? '' : 's'}
+            </strong>
+          </div>
+          <div>Total {formatAmount(h.net, unit)}</div>
         </Tooltip>
       )}
     </div>

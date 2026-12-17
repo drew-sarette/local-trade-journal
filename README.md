@@ -88,14 +88,18 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 
 - **Trades:** a sortable table with filters for date, contract, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them.
 - **Days:** each day's P&L as a list, or as a **month calendar** with a total per week and for the month. Each day has a page with its trades, levels, day tags, notes and screenshots.
-- **Stats:** everything is for the current filter.
-  - Win rate, P&L, average win and loss, profit factor, expectancy and average R.
-  - **Risk and consistency:** max drawdown and max run-up, Sharpe, Sortino and Calmar ratios, and the longest and current winning and losing streaks.
-  - An **equity curve** (running P&L, one step per trade) with the max drawdown shaded. Click a point to open that trade.
-  - **P&L by time of day**, by the hour each trade was entered.
-  - Breakdowns by setup, grade and tag.
+- **Stats:** everything is for the current filter. On a wide screen the filters sit in a sidebar on the left; on a narrow one they are above the stats. A label next to the title says whether amounts are points (per contract, before fees) or dollars (net of fees). Every stat has an **ⓘ** button: hover or tap it for a short explanation and the formula. The page reads top to bottom:
+  - **How am I doing?** Net P&L, win rate, **payoff** (average win next to average loss, and the win rate you need to break even with it), expectancy with profit factor, and max drawdown. Then **Highlights**: your best and worst setup, tag, hour and weekday, and the tag found far more on losing trades than on winners. Only groups with at least 10 closed trades count. Then the **equity curve** (running P&L, one step per trade, max drawdown shaded; click a point to open that trade).
+  - **Where your P&L comes from:** pie cards, then breakdown tabs.
+    - The pie cards: hover a slice (or its legend row) for the stats of those trades, click to keep them shown, and use *View these trades* to open them.
+    - **Tags:** a pie for **all tags** (groups inside, tags outside) or **one tag group**, with each slice split into long and short. Add as many as you like with *+ Add tag breakdown*, set each to a group, or remove it with ×. A trade with several tags counts once under each. Small tags in a group are combined into "N other tags", and tags that share a color get lighter shades of it.
+    - **Long vs short:** stats of each side and the tags used most on it.
+    - **Winners vs losers** (and breakeven): what each group has in common (its most used tags and its long/short split), with its count, total and average.
+    - **Breakdown tabs:** setup, grade, time of day (with a chart), day of week, trade duration, contract and position size. Each table shows trades, win rate, net P&L (with a bar) and expectancy; hover a row for average win and loss, profit factor and average R. Click a setup, grade or contract row to see those trades.
+  - **Consistency and risk:** streaks (best, worst and current), max run-up, average R, Sharpe, Sortino and Calmar ratios, and **Trades by P&L**, a histogram of how many trades fell in each $10 range (1 point in Points mode), with an adjustable range size. When a few huge wins or losses would stretch the chart to hundreds of ranges, the most extreme 2% at each end are grouped into one bar at each end.
+  - **Choose stats** (in the sidebar, or Settings → Stats page): tick what to show. New users see the summary, highlights, equity curve, tag pies and the setup and time-of-day tabs; *Reset to defaults* goes back to that. The choice syncs with your other devices.
 
-  The ratios use daily P&L rather than percentage returns, because the app doesn't know your account size. They are annualized with 252 trading days and a risk-free rate of 0. Use them to compare your own periods and setups, not to compare with a fund. The page explains each formula.
+  The ratios use daily P&L rather than percentage returns, because the app doesn't know your account size. They are annualized with 252 trading days and a risk-free rate of 0. Use them to compare your own periods and setups, not to compare with a fund.
 
 **Deleting:**
 - **A trade:** use *Delete trade…* at the bottom of its page. This deletes its fills, journal entry and screenshot links. If a fill reversed the position, it belongs to two trades, so both are deleted together. Importing a file that contains those fills again brings the trade back, without its old journal entry.

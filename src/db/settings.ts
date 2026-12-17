@@ -6,6 +6,12 @@ import { newBase, nowIso, seedIdFor } from '../domain/ids';
 import { browserTimeZone } from '../domain/time';
 import { SCHEMA_VERSION, type JournalDB } from './schema';
 
+export interface TagBreakdownConfig {
+  id: string;
+  /** 'all', a tag category id, or '__uncategorized__' for tags without a group. */
+  group: string;
+}
+
 export interface Settings {
   /** IANA timezone for displaying times and assigning trades to calendar days. */
   displayTimeZone: string;
@@ -19,6 +25,10 @@ export interface Settings {
   lastBackupAt: string | null;
   /** Last account typed on the import page. */
   lastImportAccount: string;
+  /** Ids of the stats, charts and breakdowns the user turned off on the Stats page (see ui/statsCatalog.ts). */
+  statsHidden: string[];
+  /** The tag breakdown cards on the Stats page, in order: each shows all tags or one tag group. */
+  tagBreakdowns: TagBreakdownConfig[];
   schemaVersion: number;
 }
 
@@ -29,6 +39,25 @@ export const SETTING_DEFAULTS: Settings = {
   amountUnit: 'points',
   lastBackupAt: null,
   lastImportAccount: '',
+  // A new user sees the summary, highlights, equity curve, tag pies and the setup and
+  // time-of-day breakdowns; the rest is one tick away in "Choose stats".
+  statsHidden: [
+    'directionPie',
+    'outcomePie',
+    'byGrade',
+    'byWeekday',
+    'byDuration',
+    'byContract',
+    'bySize',
+    'histogram',
+    'streaks',
+    'maxRunup',
+    'avgR',
+    'sharpe',
+    'sortino',
+    'calmar',
+  ],
+  tagBreakdowns: [{ id: 'tags-1', group: 'all' }],
   schemaVersion: SCHEMA_VERSION,
 };
 

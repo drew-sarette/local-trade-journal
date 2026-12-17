@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakdown, computeStats, NONE_KEY } from './stats';
+import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio } from './stats';
 import type { TradeRow } from './tradeRows';
 
 const row = (pnlNet: number | null, extra: Partial<TradeRow> = {}, fees = 1, pnlPoints: number | null = pnlNet): TradeRow =>
@@ -60,5 +60,18 @@ describe('points', () => {
     const scalp = row(-0.28, {}, 0.78, 0.25);
     expect(computeStats([scalp], 'points')).toMatchObject({ wins: 1, losses: 0, net: 0.25 });
     expect(computeStats([scalp], 'dollars')).toMatchObject({ wins: 0, losses: 1, net: -0.28 });
+  });
+});
+
+describe('payoff', () => {
+  it('compares the average win with the average loss', () => {
+    const s = computeStats([row(30), row(10), row(-10), row(-30)]); // avg win 20, avg loss -20
+    expect(payoffRatio(s)).toBe(1);
+    expect(breakevenWinRate(payoffRatio(s))).toBe(0.5);
+  });
+  it('handles no losses and no wins', () => {
+    expect(payoffRatio(computeStats([row(5)]))).toBe(Infinity);
+    expect(breakevenWinRate(Infinity)).toBe(0);
+    expect(payoffRatio(computeStats([row(-5)]))).toBeNull();
   });
 });

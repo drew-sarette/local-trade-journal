@@ -9,6 +9,9 @@
   --win: #16803c;
   --loss: #c4322b;
   --warn-bg: #fff7e0;
+  /* Long/short series colors: slots 1 and 2 of the dataviz categorical palette (CVD-safe pair). */
+  --long: #257de0;
+  --short: #f47230;
   --radius: 8px;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 14px;
@@ -28,6 +31,8 @@
     --win: #4cc274;
     --loss: #f2716a;
     --warn-bg: #3a3120;
+    --long: #338ced;
+    --short: #e76624;
   }
 }
 
@@ -920,4 +925,406 @@ a.tile-link:hover {
 /* On a tinted (green/red) calendar cell a green mark would disappear. */
 .calendar .reviewed-mark {
   color: var(--text);
+}
+
+input.narrow {
+  width: 80px;
+}
+
+/* ---------- Stats page layout ---------- */
+.stats-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.stats-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.stats-sidebar h2 {
+  margin: 0;
+}
+.stats-choose summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.stats-choose[open] summary {
+  margin-bottom: 8px;
+}
+/* Wide screens: filters in a sticky column on the left, stacked one per line. */
+@media (min-width: 1100px) {
+  .stats-layout {
+    grid-template-columns: 250px minmax(0, 1fr);
+    align-items: start;
+  }
+  .stats-sidebar {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .stats-sidebar .filterbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .stats-sidebar .filterbar > label.row {
+    justify-content: space-between;
+  }
+  .stats-sidebar .filterbar input[type='date'] {
+    width: 150px;
+  }
+  .stats-sidebar .filterbar button.link {
+    align-self: flex-start;
+  }
+  .stats-sidebar .multiselect summary {
+    display: block;
+  }
+}
+.stats-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stats-choices fieldset {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 0;
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stats-choices legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.stats-choices label.check {
+  gap: 6px;
+  cursor: pointer;
+}
+
+/* Breakdown tabs */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.tabs button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 6px 10px;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+}
+.tabs button:hover {
+  color: var(--text);
+}
+.tabs button.selected {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---------- ⓘ help tooltips ---------- */
+.with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* In a block of text (a tile label, a description) the ⓘ simply follows the last word. */
+.stat-label.with-tip,
+p.with-tip {
+  display: block;
+}
+.infotip {
+  position: relative;
+  vertical-align: baseline;
+  display: inline-flex;
+}
+.infotip-button {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  font: inherit;
+  font-size: 0.95em;
+  line-height: 1;
+  color: var(--muted);
+  cursor: help;
+}
+.infotip-button:hover,
+.infotip-button:focus-visible {
+  color: var(--accent);
+}
+.infotip-box {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  font-size: 0.85rem;
+  font-weight: normal;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.4;
+}
+.infotip-box code {
+  font-size: 0.8rem;
+  background: var(--bg);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+/* ---------- Pie cards (tags, direction, outcome) ---------- */
+.pie-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.pie-card h2 {
+  margin: 0;
+}
+.pie-card-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.pie-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 200px;
+}
+.donut text {
+  pointer-events: none;
+}
+.pie-slice {
+  stroke: var(--surface);
+  stroke-width: 2px;
+  cursor: pointer;
+}
+.pie-slice.selected {
+  stroke: var(--text);
+}
+.pie-total {
+  fill: var(--text);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pie-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+.pie-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.pie-legend li.active {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.pie-legend li.selected {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.pie-legend .legend-group {
+  font-weight: 600;
+}
+.pie-legend .legend-indent {
+  padding-left: 16px;
+}
+.pie-legend .legend-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pie-legend .num,
+.top-tags .num {
+  font-variant-numeric: tabular-nums;
+}
+.slice-panel {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 4px 0;
+}
+/* Trades (with its won/lost note) takes the whole first line; the rest pair up. */
+.mini-stats:not(.brief) > div:first-child {
+  grid-column: 1 / -1;
+}
+.mini-stats.brief {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mini-stats dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.mini-stats dd {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.panel-table {
+  font-size: 0.85rem;
+}
+.mini-heading {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.top-tags ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+.top-tags li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+}
+.top-tags li > span:nth-child(2) {
+  flex: 1;
+}
+.icon-button {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.icon-button:hover {
+  color: var(--text);
+}
+.add-breakdown {
+  align-self: start;
+  justify-self: start;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--accent);
+  font: inherit;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.add-breakdown:hover {
+  border-color: var(--accent);
+}
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+  align-self: center;
+}
+.row.tight {
+  gap: 6px;
+}
+
+/* ---------- Stats page: sections, highlights, unit badge ---------- */
+.title-row {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.title-row h1 {
+  margin: 0;
+}
+.unit-badge {
+  font-size: 0.8rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.section-title {
+  margin: 8px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.highlights h2 {
+  margin: 0;
+}
+.highlight-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 12px 32px;
+}
+.highlight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mini-heading.win {
+  color: var(--win);
+  font-weight: 600;
+}
+.mini-heading.loss {
+  color: var(--loss);
+  font-weight: 600;
+}
+.reset-stats {
+  align-self: flex-start;
+}
+/* Breakdown tables: a small bar for net P&L next to the number. */
+.net-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.net-bar-track {
+  width: 80px;
+  height: 8px;
+  display: inline-flex;
+}
+.net-bar {
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+}
+.net-bar.pos {
+  background: var(--win);
+}
+.net-bar.neg {
+  background: var(--loss);
 }

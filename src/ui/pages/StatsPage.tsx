@@ -1,19 +1,24 @@
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
-import { dailyPnl, entryHour, equityCurve, maxDrawdown, maxRunup, riskRatios, streaks, TRADING_DAYS_PER_YEAR } from '../../domain/performance';
-import { breakdown, computeStats, NONE_KEY, type Breakdown, type Stats } from '../../domain/stats';
-import { EquityChart, HourChart } from '../components/charts';
+import { dailyPnl, entryHour, equityCurve, maxDrawdown, maxRunup, riskRatios, streaks } from '../../domain/performance';
+import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio, type Breakdown, type Stats } from '../../domain/stats';
+import { DURATION_BUCKETS, durationBucket, pnlHistogram, WEEKDAYS, weekdayOf } from '../../domain/reports';
+import type { TradeRow } from '../../domain/tradeRows';
+import { EquityChart, HistogramChart, HourChart } from '../components/charts';
 import FilterBar from '../components/FilterBar';
-import { tagLabel } from '../components/TagChip';
+import InfoTip from '../components/InfoTip';
+import StatsDisplaySettings from '../components/StatsDisplaySettings';
+import { DirectionBreakdown, OutcomeBreakdown } from '../components/FixedPies';
+import TagBreakdowns from '../components/TagBreakdown';
 import type { Unit } from '../../domain/tradeRows';
 import { formatAmount, formatMoney, pnlClass } from '../format';
-import { useJournalData, useSettings, useTradeFilter, useUnit } from '../hooks';
+import { useJournalData, useSettings, useTradeFilter, useUnit, type JournalData } from '../hooks';
+import { helpFor, STATS } from '../statsCatalog';
+import { amount, hourLabel, pct, pf, ratio } from '../statFormat';
+import Highlights from '../components/Highlights';
 
-const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
-const pf = (x: number | null) => (x === null ? '—' : x === Infinity ? '∞' : x.toFixed(2));
-const amount = (x: number | null, unit: Unit) => (x === null ? '—' : formatAmount(x, unit));
-const ratio = (x: number | null) => (x === null ? '—' : x.toFixed(2));
-const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`;
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Stats for the trades matching the current filter (same URL filter as the trades list). */
 export default function StatsPage() {
@@ -22,7 +27,10 @@ export default function StatsPage() {
   const { search } = useLocation();
   const navigate = useNavigate();
   const [unit] = useUnit();
-  const tz = useSettings().displayTimeZone;
+  const settings = useSettings();
+  const tz = settings.displayTimeZone;
+  const hidden = new Set(settings.statsHidden);
+  const shown = (id: string) => !hidden.has(id);
 
   if (!data) return <p className="muted">Loading…</p>;
 
@@ -39,165 +47,309 @@ export default function StatsPage() {
     drawdown?.amount ?? null,
   );
   const streak = streaks(curve);
-  const closed = rows.filter((r) => r.trade.status === 'closed');
-  const byHour = breakdown(closed, (r) => [String(entryHour(r, tz))], unit)
-    .map((g) => ({ hour: Number(g.key), stats: g.stats }))
-    .sort((a, b) => a.hour - b.hour);
 
-  // Clicking a breakdown row opens the trades list with that group added to the filter.
+  const headline = headlineTiles(s, unit, drawdown?.amount ?? 0).filter((t) => shown(t.id));
+  const riskTiles: Tile[] = [
+    {
+      id: 'streaks',
+      label: 'Streaks',
+      value: `Best ${streak.longestWin} · Worst ${streak.longestLoss}`,
+      sub: streak.current === 0 ? 'last trade was breakeven' : `now ${Math.abs(streak.current)} ${streak.current > 0 ? 'won' : 'lost'} in a row`,
+    },
+    { id: 'maxRunup', label: 'Max run-up', value: amount(runup?.amount ?? 0, unit), className: runup?.amount ? 'win' : '', sub: 'largest rise from a low' },
+    { id: 'avgR', label: 'Average R', value: s.avgR === null ? '—' : `${s.avgR.toFixed(2)}R`, sub: `${s.rCount} trade${s.rCount === 1 ? '' : 's'} with a stop` },
+    { id: 'sharpe', label: 'Sharpe ratio', value: ratio(risk.sharpe), sub: `annualized, ${risk.days} trading day${risk.days === 1 ? '' : 's'}` },
+    { id: 'sortino', label: 'Sortino ratio', value: ratio(risk.sortino), sub: risk.days >= 2 && risk.sortino === null ? 'no losing days' : 'annualized, losing days only' },
+    { id: 'calmar', label: 'Calmar ratio', value: ratio(risk.calmar), sub: 'yearly P&L ÷ max drawdown' },
+  ].filter((t) => shown(t.id));
+  const nothingShown = STATS.every((st) => hidden.has(st.id));
+  // Open the trades list with this added to the filter.
   const drill = (extra: Partial<TradeFilter>) => navigate(`/trades?${filterToParams({ ...filter, ...extra }).toString()}`);
 
-  const bySetup = breakdown(rows, (r) => (r.setupId ? [r.setupId] : []), unit);
-  // Grades are shown in scale order (A+ first), not by P&L.
-  const gradeOrder = (key: string) => data.gradeById.get(key)?.sortOrder ?? Number.MAX_SAFE_INTEGER;
-  const byGrade = breakdown(rows, (r) => (r.gradeId ? [r.gradeId] : []), unit).sort((a, b) => gradeOrder(a.key) - gradeOrder(b.key));
-  const byTag = breakdown(rows, (r) => r.tagIds, unit);
+  const pies = ['byTag', 'directionPie', 'outcomePie'].some(shown);
+  const tabs = STATS.some((st) => st.group === 'breakdowns' && shown(st.id));
 
   return (
     <div className="stack">
       <div className="row spread">
-        <h1>Stats</h1>
+        <div className="row title-row">
+          <h1>Stats</h1>
+          <span className="unit-badge" title="Change with the Points | $ switch at the top">
+            {unit === 'points' ? 'Points per contract, before fees' : 'Dollars, net of fees'}
+          </span>
+        </div>
         <Link to={`/trades${search}`}>View these trades →</Link>
       </div>
-      <FilterBar data={data} filter={filter} onChange={setFilter} />
+      <div className="stats-layout">
+        <aside className="stats-sidebar">
+          <h2>Filters</h2>
+          <FilterBar data={data} filter={filter} onChange={setFilter} />
+          <details className="stats-choose">
+            <summary>Choose stats</summary>
+            <StatsDisplaySettings />
+          </details>
+        </aside>
 
-      {s.trades === 0 ? (
-        <p className="muted">No closed trades match these filters.</p>
-      ) : (
-        <>
-          <Tiles s={s} unit={unit} />
+        <div className="stack stats-main">
+          {s.trades === 0 ? (
+            <p className="muted">No closed trades match these filters.</p>
+          ) : nothingShown ? (
+            <p className="muted">All stats are hidden. Use “Choose stats” to pick some.</p>
+          ) : (
+            <>
+              {/* How am I doing? */}
+              {headline.length > 0 && <TileGrid tiles={headline} />}
+              {shown('highlights') && <Highlights data={data} rows={rows} unit={unit} tz={tz} />}
+              {shown('equity') && (
+                <section className="stack-tight">
+                  <h2 className="with-tip">
+                    Equity curve <InfoTip help="equity" />
+                  </h2>
+                  <div className="card">
+                    <EquityChart curve={curve} drawdown={drawdown} unit={unit} timeZone={tz} />
+                  </div>
+                </section>
+              )}
 
-          <section className="stack-tight">
-            <h2>Risk and consistency</h2>
-            <TileGrid
-              tiles={[
-                {
-                  label: 'Max drawdown',
-                  value: drawdown?.amount ? formatAmount(-drawdown.amount, unit) : amount(0, unit),
-                  className: drawdown?.amount ? 'loss' : '',
-                  sub: 'largest drop from a high',
-                },
-                { label: 'Max run-up', value: amount(runup?.amount ?? 0, unit), className: runup?.amount ? 'win' : '', sub: 'largest rise from a low' },
-                { label: 'Sharpe ratio', value: ratio(risk.sharpe), sub: `annualized, ${risk.days} trading day${risk.days === 1 ? '' : 's'}` },
-                { label: 'Sortino ratio', value: ratio(risk.sortino), sub: risk.days >= 2 && risk.sortino === null ? 'no losing days' : 'annualized, losing days only' },
-                { label: 'Calmar ratio', value: ratio(risk.calmar), sub: 'yearly P&L ÷ max drawdown' },
-                { label: 'Longest winning streak', value: String(streak.longestWin), sub: 'trades in a row' },
-                { label: 'Longest losing streak', value: String(streak.longestLoss), sub: 'trades in a row' },
-                {
-                  label: 'Current streak',
-                  value: streak.current === 0 ? '—' : `${Math.abs(streak.current)} ${streak.current > 0 ? 'won' : 'lost'}`,
-                  sub: streak.current === 0 ? 'last trade was breakeven' : 'in a row',
-                },
-              ]}
-            />
-          </section>
+              {/* Where does it come from? */}
+              {(pies || tabs) && (
+                <section className="stack">
+                  <h2 className="section-title">Where your P&L comes from</h2>
+                  {pies && (
+                    <div className="pie-grid">
+                      {shown('byTag') && <TagBreakdowns data={data} rows={rows} unit={unit} configs={settings.tagBreakdowns} openTrades={drill} />}
+                      {shown('directionPie') && <DirectionBreakdown data={data} rows={rows} unit={unit} openTrades={drill} />}
+                      {shown('outcomePie') && <OutcomeBreakdown data={data} rows={rows} unit={unit} openTrades={drill} />}
+                    </div>
+                  )}
+                  <Breakdowns data={data} rows={rows} unit={unit} tz={tz} shown={shown} drill={drill} />
+                </section>
+              )}
 
-          <section className="stack-tight">
-            <h2>Equity curve</h2>
-            <p className="muted small">
-              Running total of {unit === 'points' ? 'P&L in points' : 'net P&L'}, one step per closed trade. The shaded area is the max drawdown.
-              Click a point to open that trade.
-            </p>
-            <div className="card">
-              <EquityChart curve={curve} drawdown={drawdown} unit={unit} timeZone={tz} />
-            </div>
-          </section>
-
-          <section className="stack-tight">
-            <h2>By time of day</h2>
-            <p className="muted small">Grouped by the hour the trade was entered ({tz}).</p>
-            <div className="card">
-              <HourChart buckets={byHour} unit={unit} />
-            </div>
-            <BreakdownTable
-              title=""
-              unit={unit}
-              groups={byHour.map((b) => ({ key: String(b.hour), stats: b.stats }))}
-              label={(key) => hourLabel(Number(key))}
-            />
-          </section>
-          <BreakdownTable
-            title="By setup"
-            unit={unit}
-            groups={bySetup}
-            label={(key) => (key === NONE_KEY ? 'No setup' : (data.setupById.get(key)?.name ?? '?'))}
-            onOpen={(key) => drill({ setupIds: [key] })}
-          />
-          <BreakdownTable
-            title="By grade"
-            unit={unit}
-            groups={byGrade}
-            label={(key) => (key === NONE_KEY ? 'No grade' : (data.gradeById.get(key)?.label ?? '?'))}
-            onOpen={(key) => drill({ gradeIds: [key] })}
-          />
-          <BreakdownTable
-            title="By tag"
-            note="A trade with several tags counts once under each of them, so these rows can add up to more than the total."
-            unit={unit}
-            groups={byTag}
-            label={(key) => {
-              const tag = data.tagById.get(key);
-              return key === NONE_KEY ? 'No tags' : tag ? tagLabel(tag, data.categoryById) : '?';
-            }}
-            onOpen={(key) => drill({ tagIds: [key], tagMode: 'any' })}
-          />
-        </>
-      )}
-      <p className="muted small">
-        {unit === 'points'
-          ? 'Amounts are points per contract, before fees; wins and losses are judged in points. '
-          : 'Amounts are dollars, net of fees. '}
-        Only closed trades are counted. Win rate = wins ÷ closed trades (breakeven trades count as not winning). Profit
-        factor = total won ÷ total lost. Expectancy = average P&L per trade. Streaks follow the order trades were closed; a breakeven
-        trade ends a streak.
-      </p>
-      <p className="muted small">
-        Sharpe, Sortino and Calmar use daily P&L (days with closed trades only) and a risk-free rate of 0, annualized with {TRADING_DAYS_PER_YEAR}{' '}
-        trading days. Sharpe = average day ÷ standard deviation of days × √{TRADING_DAYS_PER_YEAR}. Sortino is the same but only counts
-        losing days as risk. Calmar = average day × {TRADING_DAYS_PER_YEAR} ÷ max drawdown. The app doesn't know your account size, so these
-        use P&L amounts rather than percentage returns: compare them between your own periods and setups, not with a fund's figures. They
-        need at least 2 trading days.
-      </p>
+              {/* How bumpy is it? */}
+              {(shown('histogram') || riskTiles.length > 0) && (
+                <section className="stack">
+                  <h2 className="section-title">Consistency and risk</h2>
+                  {riskTiles.length > 0 && <TileGrid tiles={riskTiles} />}
+                  {shown('histogram') && <PnlDistribution rows={rows} unit={unit} />}
+                </section>
+              )}
+            </>
+          )}
+          <p className="muted small">Only closed trades are counted. Hover or tap ⓘ for what a stat means and how it is calculated.</p>
+        </div>
+      </div>
     </div>
   );
 }
 
+const BREAKDOWN_TAB_KEY = 'tj.stats.breakdown';
+
+interface BreakdownsProps {
+  data: JournalData;
+  rows: TradeRow[];
+  unit: Unit;
+  tz: string;
+  shown: (id: string) => boolean;
+  /** Open the trades list with this added to the filter. */
+  drill: (extra: Partial<TradeFilter>) => void;
+}
+
+interface BreakdownTab {
+  id: string;
+  groups: Breakdown[];
+  label: (key: string) => ReactNode;
+  onOpen?: (key: string) => void;
+  /** Shown above the table. */
+  extra?: ReactNode;
+}
+
+/** One card with a tab per breakdown (by setup, by tag, by hour…). */
+function Breakdowns({ data, rows, unit, tz, shown, drill }: BreakdownsProps) {
+  const [stored, setStored] = useState(() => localStorage.getItem(BREAKDOWN_TAB_KEY));
+  const closed = rows.filter((r) => r.trade.status === 'closed');
+  // These are shown in their natural order (Sunday first, shortest first…), not by P&L.
+  const byKeyNumber = (a: Breakdown, b: Breakdown) => Number(a.key) - Number(b.key);
+  // Grades are shown in scale order (A+ first), not by P&L.
+  const gradeOrder = (key: string) => data.gradeById.get(key)?.sortOrder ?? Number.MAX_SAFE_INTEGER;
+
+  // Each tab is only computed when it is the one being shown.
+  const tabs: Record<string, () => BreakdownTab> = {
+    bySetup: () => ({
+      id: 'bySetup',
+      groups: breakdown(rows, (r) => (r.setupId ? [r.setupId] : []), unit),
+      label: (key) => (key === NONE_KEY ? 'No setup' : (data.setupById.get(key)?.name ?? '?')),
+      onOpen: (key) => drill({ setupIds: [key] }),
+    }),
+    byGrade: () => ({
+      id: 'byGrade',
+      groups: breakdown(rows, (r) => (r.gradeId ? [r.gradeId] : []), unit).sort((a, b) => gradeOrder(a.key) - gradeOrder(b.key)),
+      label: (key) => (key === NONE_KEY ? 'No grade' : (data.gradeById.get(key)?.label ?? '?')),
+      onOpen: (key) => drill({ gradeIds: [key] }),
+    }),
+    byHour: () => {
+      const groups = breakdown(closed, (r) => [String(entryHour(r, tz))], unit).sort(byKeyNumber);
+      return {
+        id: 'byHour',
+        groups,
+        label: (key) => hourLabel(Number(key)),
+        extra: (
+          <>
+            <p className="muted small">By the hour the trade was entered ({tz}).</p>
+            <HourChart buckets={groups.map((g) => ({ hour: Number(g.key), stats: g.stats }))} unit={unit} />
+          </>
+        ),
+      };
+    },
+    byWeekday: () => ({
+      id: 'byWeekday',
+      groups: breakdown(closed, (r) => [String(weekdayOf(r))], unit).sort(byKeyNumber),
+      label: (key) => WEEKDAYS[Number(key)],
+    }),
+    byDuration: () => ({
+      id: 'byDuration',
+      groups: breakdown(closed, (r) => [durationBucket(r)!], unit).sort(byKeyNumber),
+      label: (key) => DURATION_BUCKETS[Number(key)].label,
+    }),
+    byContract: () => ({
+      id: 'byContract',
+      groups: breakdown(rows, (r) => [r.trade.root], unit),
+      label: (key) => key,
+      onOpen: (key) => drill({ roots: [key] }),
+    }),
+    bySize: () => ({
+      id: 'bySize',
+      groups: breakdown(closed, (r) => [String(r.trade.maxPosition)], unit).sort(byKeyNumber),
+      label: (key) => `${key} contract${key === '1' ? '' : 's'}`,
+    }),
+  };
+
+  const ids = STATS.filter((st) => st.group === 'breakdowns' && shown(st.id)).map((st) => st.id);
+  if (!ids.length) return null;
+  const current = stored && ids.includes(stored) ? stored : ids[0];
+  const tab = tabs[current]();
+  const pick = (id: string) => {
+    setStored(id);
+    localStorage.setItem(BREAKDOWN_TAB_KEY, id);
+  };
+
+  return (
+    <section className="stack-tight">
+      <div className="tabs" role="tablist">
+        {ids.map((id) => (
+          <button key={id} type="button" role="tab" aria-selected={id === current} className={id === current ? 'selected' : ''} onClick={() => pick(id)}>
+            {capitalize(helpFor(id).title.replace(/^By /, ''))}
+          </button>
+        ))}
+      </div>
+      <div className="card stack-tight" role="tabpanel">
+        <p className="muted small with-tip">
+          {helpFor(current).text} <InfoTip help={current} />
+        </p>
+        {tab.extra}
+        <BreakdownTable groups={tab.groups} unit={unit} label={tab.label} onOpen={tab.onOpen} />
+      </div>
+    </section>
+  );
+}
+
+/** Past this many ranges, the most extreme trades are grouped at the ends (see pnlHistogram). */
+const MAX_BUCKETS = 150;
+/** Even after grouping the extremes, more ranges than this would make bars too thin to read. */
+const MAX_DRAWN = 400;
+
+/** Histogram of trades by P&L, with an adjustable range size. */
+function PnlDistribution({ rows, unit }: { rows: TradeRow[]; unit: Unit }) {
+  // One size per unit: $10 for dollars, 1 point for points.
+  const [sizes, setSizes] = useState<Record<Unit, number>>({ dollars: 10, points: 1 });
+  const size = sizes[unit];
+  const buckets = pnlHistogram(rows, unit, size, MAX_BUCKETS);
+  const tooMany = buckets.length > MAX_DRAWN;
+  const grouped = buckets.some((b) => b.overflow);
+  const sizeText = unit === 'dollars' ? `$${size}` : `${size}-point`;
+
+  return (
+    <section className="stack-tight">
+      <div className="row spread">
+        <h2 className="with-tip">
+          Trades by P&L <InfoTip help="histogram" />
+        </h2>
+        <label className="row small">
+          Range size {unit === 'dollars' ? '($)' : '(points)'}
+          <input
+            type="number"
+            className="narrow"
+            min={unit === 'dollars' ? 1 : 0.25}
+            step={unit === 'dollars' ? 5 : 0.25}
+            value={size}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (v > 0) setSizes({ ...sizes, [unit]: v });
+            }}
+          />
+        </label>
+      </div>
+      <p className="muted small">
+        Closed trades per {sizeText} range.
+        {grouped && ' A few unusually large wins or losses are grouped into one bar at each end, so they don’t squeeze the rest of the chart.'}
+      </p>
+      <div className="card">
+        {tooMany ? (
+          <p className="muted small">That makes {buckets.length} ranges, too many to draw. Use a larger range size.</p>
+        ) : (
+          <HistogramChart buckets={buckets} unit={unit} />
+        )}
+      </div>
+    </section>
+  );
+}
+
 interface Tile {
+  /** Stat id in statsCatalog.ts (for the ⓘ help and the show/hide setting). */
+  id: string;
   label: string;
   value: string;
   className?: string;
   sub?: string;
 }
 
-function Tiles({ s, unit }: { s: Stats; unit: Unit }) {
-  const tiles: Tile[] = [
+/** The tiles at the top: how am I doing? */
+function headlineTiles(s: Stats, unit: Unit, drawdown: number): Tile[] {
+  const payoff = payoffRatio(s);
+  const need = breakevenWinRate(payoff);
+  const counts = `${s.wins} won · ${s.losses} lost${s.breakeven ? ` · ${s.breakeven} even` : ''}${s.openTrades ? ` · ${s.openTrades} open` : ''}`;
+  return [
+    { id: 'net', label: 'Net P&L', value: amount(s.net, unit), className: pnlClass(s.net), sub: `${s.trades} trade${s.trades === 1 ? '' : 's'}${unit === 'dollars' ? ` · fees ${formatMoney(s.fees)}` : ''}` },
+    { id: 'winRate', label: 'Win rate', value: pct(s.winRate), sub: counts },
     {
-      label: unit === 'points' ? 'P&L (pts)' : 'Net P&L',
-      value: amount(s.net, unit),
-      className: pnlClass(s.net),
-      sub: unit === 'points' ? 'per contract, before fees' : `fees ${formatMoney(s.fees)}`,
+      id: 'payoff',
+      label: 'Payoff',
+      value: payoff === null ? '—' : payoff === Infinity ? 'no losses' : `${payoff.toFixed(2)}×`,
+      sub:
+        `${amount(s.avgWin, unit)} / ${amount(s.avgLoss, unit)}` +
+        (need !== null && payoff !== Infinity ? ` · need ${pct(need)} to break even` : ''),
+      // Red when the win rate is below what this payoff needs.
+      className: need !== null && s.winRate !== null && payoff !== Infinity ? (s.winRate >= need ? 'win' : 'loss') : '',
     },
+    { id: 'expectancy', label: 'Expectancy', value: amount(s.expectancy, unit), className: pnlClass(s.expectancy), sub: `per trade · profit factor ${pf(s.profitFactor)}` },
     {
-      label: 'Trades',
-      value: String(s.trades),
-      sub: `${s.wins} won · ${s.losses} lost${s.breakeven ? ` · ${s.breakeven} even` : ''}${s.openTrades ? ` · ${s.openTrades} open` : ''}`,
+      id: 'maxDrawdown',
+      label: 'Max drawdown',
+      value: drawdown ? formatAmount(-drawdown, unit) : amount(0, unit),
+      className: drawdown ? 'loss' : '',
+      sub: 'largest drop from a high',
     },
-    { label: 'Win rate', value: pct(s.winRate) },
-    { label: 'Profit factor', value: pf(s.profitFactor) },
-    { label: 'Expectancy', value: amount(s.expectancy, unit), className: pnlClass(s.expectancy), sub: 'per trade' },
-    { label: 'Average win', value: amount(s.avgWin, unit), sub: s.largestWin !== null ? `largest ${formatAmount(s.largestWin, unit)}` : undefined },
-    { label: 'Average loss', value: amount(s.avgLoss, unit), sub: s.largestLoss !== null ? `largest ${formatAmount(s.largestLoss, unit)}` : undefined },
-    { label: 'Average R', value: s.avgR === null ? '—' : `${s.avgR.toFixed(2)}R`, sub: `${s.rCount} trade${s.rCount === 1 ? '' : 's'} with a stop` },
   ];
-  return <TileGrid tiles={tiles} />;
 }
 
 function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
     <div className="tiles">
       {tiles.map((t) => (
-        <div key={t.label} className="card tile">
-          <div className="stat-label">{t.label}</div>
+        <div key={t.id} className="card tile">
+          <div className="stat-label with-tip">
+            {t.label} <InfoTip help={t.id} />
+          </div>
           <div className={`stat-value ${t.className ?? ''}`}>{t.value}</div>
           {t.sub && <div className="stat-label">{t.sub}</div>}
         </div>
@@ -207,61 +359,75 @@ function TileGrid({ tiles }: { tiles: Tile[] }) {
 }
 
 interface BreakdownProps {
-  title: string;
-  note?: string;
   groups: Breakdown[];
   unit: Unit;
-  label: (key: string) => string;
+  label: (key: string) => ReactNode;
   /** Clicking a row (optional). */
   onOpen?: (key: string) => void;
 }
 
-function BreakdownTable({ title, note, groups, unit, label, onOpen }: BreakdownProps) {
+/** Column headers of a breakdown table, with the stat whose help explains them. */
+const COLUMNS: { id: string; title: (unit: Unit) => string }[] = [
+  { id: 'trades', title: () => 'Trades' },
+  { id: 'winRate', title: () => 'Win rate' },
+  { id: 'net', title: (unit) => (unit === 'points' ? 'P&L (pts)' : 'Net P&L') },
+  { id: 'expectancy', title: () => 'Expectancy' },
+];
+
+function BreakdownTable({ groups, unit, label, onOpen }: BreakdownProps) {
   // Groups with only open trades have nothing to show.
   const shown = groups.filter((g) => g.stats.trades > 0);
+  if (!shown.length) return <p className="muted small">No closed trades to group.</p>;
+  // Net P&L bars are scaled to the biggest win or loss of a group.
+  const biggest = Math.max(...shown.map((g) => Math.abs(g.stats.net)), 1e-9);
   return (
-    <section className="stack-tight">
-      {title && <h2>{title}</h2>}
-      {note && <p className="muted small">{note}</p>}
-      <div className="table-scroll">
-        <table className="table">
-          <thead>
-            <tr>
-              <th></th>
-              <th className="num">Trades</th>
-              <th className="num">Win rate</th>
-              <th className="num">{unit === 'points' ? 'P&L (pts)' : 'Net P&L'}</th>
-              <th className="num">Avg win</th>
-              <th className="num">Avg loss</th>
-              <th className="num">Profit factor</th>
-              <th className="num">Expectancy</th>
-              <th className="num">Avg R</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map(({ key, stats: s }) => {
-              const clickable = key !== NONE_KEY && !!onOpen;
-              return (
-                <tr key={key} className={clickable ? 'clickable' : ''} onClick={clickable ? () => onOpen(key) : undefined}>
-                  <td className={clickable ? '' : 'muted'}>{label(key)}</td>
-                  <td className="num">{s.trades}</td>
-                  <td className="num">{pct(s.winRate)}</td>
-                  <td className="num">
+    <div className="table-scroll">
+      <table className="table breakdown-table">
+        <thead>
+          <tr>
+            <th></th>
+            {COLUMNS.map((c) => (
+              <th key={c.id} className="num">
+                <span className="with-tip">
+                  {c.title(unit)} <InfoTip help={c.id} />
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map(({ key, stats: s }) => {
+            const clickable = key !== NONE_KEY && !!onOpen;
+            // The rest of the stats, on hover.
+            const more = [
+              `Avg win ${amount(s.avgWin, unit)}`,
+              `Avg loss ${amount(s.avgLoss, unit)}`,
+              `Profit factor ${pf(s.profitFactor)}`,
+              s.avgR !== null ? `Avg R ${s.avgR.toFixed(2)}R` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <tr key={key} className={clickable ? 'clickable' : ''} onClick={clickable ? () => onOpen(key) : undefined} title={more}>
+                <td className={clickable ? '' : 'muted'}>{label(key)}</td>
+                <td className="num">{s.trades}</td>
+                <td className="num">{pct(s.winRate)}</td>
+                <td className="num">
+                  <span className="net-cell">
+                    <span className="net-bar-track" aria-hidden="true">
+                      <span className={`net-bar ${s.net < 0 ? 'neg' : 'pos'}`} style={{ width: `${(Math.abs(s.net) / biggest) * 100}%` }} />
+                    </span>
                     <strong className={pnlClass(s.net)}>{formatAmount(s.net, unit)}</strong>
-                  </td>
-                  <td className="num">{amount(s.avgWin, unit)}</td>
-                  <td className="num">{amount(s.avgLoss, unit)}</td>
-                  <td className="num">{pf(s.profitFactor)}</td>
-                  <td className="num">
-                    <span className={pnlClass(s.expectancy)}>{amount(s.expectancy, unit)}</span>
-                  </td>
-                  <td className="num">{s.avgR === null ? '—' : `${s.avgR.toFixed(2)}R`}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                  </span>
+                </td>
+                <td className="num">
+                  <span className={pnlClass(s.expectancy)}>{amount(s.expectancy, unit)}</span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
