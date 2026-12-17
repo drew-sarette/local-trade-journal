@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { applyFilter, filterToParams } from '../../domain/filters';
 import { useRememberListUrl } from '../components/Breadcrumbs';
@@ -14,6 +15,8 @@ export default function TradesPage() {
   const [params, setUrl] = useUrlParams();
   const [unit] = useUnit();
   useRememberListUrl(); // so the "Trades" breadcrumb returns to this filtered list
+  // Cached: re-sorting doesn't re-filter.
+  const filtered = useMemo(() => (data ? applyFilter(data.rows, filter, unit) : []), [data, filter, unit]);
 
   if (!data) return <p className="muted">Loading…</p>;
 
@@ -33,7 +36,6 @@ export default function TradesPage() {
   const sort: SortState = { id: params.get('sort') ?? 'date', order: params.get('order') === 'asc' ? 'asc' : 'desc' };
   const setSort = (next: SortState) => setUrl({ sort: next.id, order: next.order });
 
-  const filtered = applyFilter(data.rows, filter, unit);
   const total = Math.round(filtered.reduce((sum, r) => sum + (pnlIn(r, unit) ?? 0), 0) * 100) / 100;
 
   return (

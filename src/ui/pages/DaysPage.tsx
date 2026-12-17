@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { dailyResults, daySummary, dayStreaks } from '../../domain/dayStats';
 import { summarizeDays } from '../../domain/days';
@@ -23,9 +24,10 @@ export default function DaysPage() {
   useRememberListUrl(); // so the "Days" breadcrumb returns to this month / view
   const view = params.get('view') === 'list' ? 'list' : 'month';
   const index = useDayIndex();
+  // Cached: paging through months or switching views doesn't recount the days.
+  const days = useMemo(() => (data && index ? summarizeDays(data.rows, index.datesWithContent, unit) : []), [data, index, unit]);
 
   if (!data || !index) return <p className="muted">Loading…</p>;
-  const days = summarizeDays(data.rows, index.datesWithContent, unit);
   const today = dateInZone(new Date().toISOString(), tz);
   const paramMonth = params.get('month');
   // Default month: the latest one with a trading day (days are newest first).
@@ -98,10 +100,11 @@ export default function DaysPage() {
 
 /** One line of day stats over all trading days, linking to the full Day stats. */
 function DaysSummary({ rows, unit }: { rows: TradeRow[]; unit: Unit }) {
-  const days = dailyResults(rows, unit);
+  const { days, s, streak } = useMemo(() => {
+    const days = dailyResults(rows, unit);
+    return { days, s: daySummary(days), streak: dayStreaks(days) };
+  }, [rows, unit]);
   if (days.length === 0) return null;
-  const s = daySummary(days);
-  const streak = dayStreaks(days);
   const n = (k: number) => `${k} day${k === 1 ? '' : 's'}`;
   return (
     <div className="card days-summary">

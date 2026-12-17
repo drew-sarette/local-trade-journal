@@ -3,7 +3,7 @@
  * and the same six parts as a list with what each is measured from. Hover a part, on the
  * chart or in the list, to highlight it in both. See domain/score.ts for the scales.
  */
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { MIN_SCORE_TRADES, traderScore, type ScorePart, type ScorePartId } from '../../domain/score';
 import type { TradeRow, Unit } from '../../domain/tradeRows';
 import { pct } from '../statFormat';
@@ -58,7 +58,8 @@ interface Props {
 }
 
 export default function ScoreCard({ rows, unit, title = 'Trader score', action, caption }: Props) {
-  const s = traderScore(rows, unit);
+  // Cached: hovering a part only re-renders the highlight, it doesn't re-score.
+  const s = useMemo(() => traderScore(rows, unit), [rows, unit]);
   const [hover, setHover] = useState<ScorePartId | null>(null);
 
   return (

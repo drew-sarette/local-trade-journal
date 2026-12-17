@@ -3,6 +3,7 @@
  * and which tags show up on green and on red days. Uses the same URL filter as the
  * trades list and the trade stats.
  */
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { dailyResults, daySummary, dayStreaks, filterByDayTags } from '../../domain/dayStats';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
@@ -26,20 +27,24 @@ export default function DayStatsPage() {
   const [unit] = useUnit();
   const dayTags = useDayIndex()?.tagsByDate;
 
-  if (!data || !dayTags) return <p className="muted">Loading…</p>;
+  // Cached on the data, filter and unit: switching Week / Month / Year doesn't redo them.
+  const calc = useMemo(() => {
+    if (!data || !dayTags) return null;
+    // Per-trade filters would count only part of a day's trades (and winners/losers would make every day green or red).
+    const dayFilter: TradeFilter = { ...filter, direction: null, outcome: null, review: null, setupIds: [], gradeIds: [], levelNameIds: [] };
+    // Tags here pick days by their day-journal tags, so the trades are picked without them...
+    const tradeFilter: TradeFilter = { ...dayFilter, tagIds: [], tagMode: 'any' };
+    const rows = applyFilter(data.rows, tradeFilter, unit);
+    // ...and the days with them.
+    const days = filterByDayTags(dailyResults(rows, unit, dayTags), dayTags, dayFilter.tagIds, dayFilter.tagMode);
+    // Offer only tags used in a day journal (and any already selected).
+    const usedOnDays = new Set([...dayTags.values()].flat().concat(dayFilter.tagIds));
+    const dayTagOptions = data.tags.filter((t) => usedOnDays.has(t.id));
+    return { dayFilter, tradeFilter, days, dayTagOptions, s: daySummary(days), streak: dayStreaks(days) };
+  }, [data, dayTags, filter, unit]);
 
-  // Per-trade filters would count only part of a day's trades (and winners/losers would make every day green or red).
-  const dayFilter: TradeFilter = { ...filter, direction: null, outcome: null, review: null, setupIds: [], gradeIds: [], levelNameIds: [] };
-  // Tags here pick days by their day-journal tags, so the trades are picked without them...
-  const tradeFilter: TradeFilter = { ...dayFilter, tagIds: [], tagMode: 'any' };
-  const rows = applyFilter(data.rows, tradeFilter, unit);
-  // ...and the days with them.
-  const days = filterByDayTags(dailyResults(rows, unit, dayTags), dayTags, dayFilter.tagIds, dayFilter.tagMode);
-  // Offer only tags used in a day journal (and any already selected).
-  const usedOnDays = new Set([...dayTags.values()].flat().concat(dayFilter.tagIds));
-  const dayTagOptions = data.tags.filter((t) => usedOnDays.has(t.id));
-  const s = daySummary(days);
-  const streak = dayStreaks(days);
+  if (!data || !calc) return <p className="muted">Loading…</p>;
+  const { dayFilter, tradeFilter, days, dayTagOptions, s, streak } = calc;
 
   return (
     <StatsLayout

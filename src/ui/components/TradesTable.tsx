@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { isReviewed, sortRows, type SortValue } from '../../domain/filters';
 import { excursionIn, pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
@@ -125,7 +125,12 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
   const navigate = useNavigate();
   const columns = buildColumns(data, timeZone, unit).filter((c) => !hide.includes(c.id));
   const sortColumn = sort ? (columns.find((c) => c.id === sort.id && c.sortValue) ?? columns[0]) : null;
-  const shown = sort && sortColumn?.sortValue ? sortRows(rows, sortColumn.sortValue, sort.order) : rows;
+  // Sorting is cached; it only redoes when the rows, the sort or what the columns show changes.
+  const shown = useMemo(
+    () => (sort && sortColumn?.sortValue ? sortRows(rows, sortColumn.sortValue, sort.order) : rows),
+    // sortColumn is rebuilt each render; its id (with data, unit and timeZone) says what it sorts by.
+    [rows, sortColumn?.id, sort?.order, data, unit, timeZone],
+  );
 
   function clickHeader(col: Column) {
     if (!sort || !onSort) return;

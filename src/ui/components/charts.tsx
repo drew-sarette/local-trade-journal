@@ -3,7 +3,7 @@
  * Colors come from the app's CSS variables, so light and dark mode both work.
  * Green/red is never the only signal: bars go up or down from zero and every number is signed.
  */
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { EquityPoint, Excursion } from '../../domain/performance';
 import type { HistogramBucket } from '../../domain/reports';
@@ -96,25 +96,37 @@ export function EquityChart({ curve, drawdown, unit, timeZone, height = 280 }: E
   const [hover, setHover] = useState<number | null>(null);
   const navigate = useNavigate();
 
-  const values = [0, ...curve.map((p) => p.equity)];
-  const ticks = niceTicks(Math.min(...values), Math.max(...values));
-  const yMin = ticks[0];
-  const yMax = ticks[ticks.length - 1];
   const plotW = Math.max(0, width - PAD.left - PAD.right);
   const plotH = height - PAD.top - PAD.bottom;
+  // The axes, the line and the date labels only change with the data or the size, not on
+  // every mouse move (the hover just moves the crosshair), so they are cached.
+  const { ticks, path, labels } = useMemo(() => {
+    let lo = 0;
+    let hi = 0;
+    for (const p of curve) {
+      lo = Math.min(lo, p.equity);
+      hi = Math.max(hi, p.equity);
+    }
+    const ticks = niceTicks(lo, hi);
+    const x = (i: number) => PAD.left + (curve.length ? ((i + 1) / curve.length) * plotW : 0);
+    const y = (v: number) => PAD.top + ((ticks[ticks.length - 1] - v) / (ticks[ticks.length - 1] - ticks[0])) * plotH;
+    const path = [0, ...curve.map((p) => p.equity)].map((v, k) => `${k ? 'L' : 'M'}${x(k - 1).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    // A few dates along the bottom, each date once.
+    const dateOf = (i: number) => formatInZone(curve[i].row.trade.exitTime!, timeZone, 'MM/dd/yy');
+    const labelCount = Math.max(2, Math.min(6, Math.floor(plotW / 110)));
+    const labels: { i: number; text: string }[] = [];
+    for (let k = 0; k < labelCount && curve.length; k++) {
+      const i = Math.round((k / (labelCount - 1)) * (curve.length - 1));
+      const text = dateOf(i);
+      if (!labels.length || text !== labels[labels.length - 1].text) labels.push({ i, text });
+    }
+    return { ticks, path, labels };
+  }, [curve, plotW, plotH, timeZone]);
+  const yMin = ticks[0];
+  const yMax = ticks[ticks.length - 1];
   // Index -1 is the start (0 before the first trade).
   const x = (i: number) => PAD.left + (curve.length ? ((i + 1) / curve.length) * plotW : 0);
   const y = (v: number) => PAD.top + ((yMax - v) / (yMax - yMin)) * plotH;
-  const path = values.map((v, k) => `${k ? 'L' : 'M'}${x(k - 1).toFixed(1)},${y(v).toFixed(1)}`).join('');
-
-  // A few dates along the bottom, each date once.
-  const dateOf = (i: number) => formatInZone(curve[i].row.trade.exitTime!, timeZone, 'MM/dd/yy');
-  const labelCount = Math.max(2, Math.min(6, Math.floor(plotW / 110)));
-  const labelIdx: number[] = [];
-  for (let k = 0; k < labelCount && curve.length; k++) {
-    const i = Math.round((k / (labelCount - 1)) * (curve.length - 1));
-    if (!labelIdx.length || dateOf(i) !== dateOf(labelIdx[labelIdx.length - 1])) labelIdx.push(i);
-  }
 
   function onMove(e: React.PointerEvent<SVGRectElement>) {
     const box = e.currentTarget.getBoundingClientRect();
@@ -148,9 +160,9 @@ export function EquityChart({ curve, drawdown, unit, timeZone, height = 280 }: E
           )}
           <YAxis ticks={ticks} y={y} width={width} unit={unit} />
           <g className="chart-axis">
-            {labelIdx.map((i) => (
+            {labels.map(({ i, text }) => (
               <text key={i} x={x(i)} y={height - 8} textAnchor={i === 0 ? 'start' : i === curve.length - 1 ? 'end' : 'middle'}>
-                {dateOf(i)}
+                {text}
               </text>
             ))}
           </g>

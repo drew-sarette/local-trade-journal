@@ -2,6 +2,7 @@
  * Plain-language callouts at the top of the Stats page: what is working ("Strengths") and
  * what is costing money ("Leaks"). See domain/highlights.ts for the rules.
  */
+import { useMemo } from 'react';
 import { entryHour } from '../../domain/performance';
 import { weekdayOf, WEEKDAYS } from '../../domain/reports';
 import { bestAndWorst, HIGHLIGHT_MIN_TRADES, loserTag, type GroupHighlight } from '../../domain/highlights';
@@ -71,7 +72,8 @@ export function findHighlights({ data, rows, unit, tz }: Props): { strengths: Li
 }
 
 export default function Highlights(props: Props) {
-  const { strengths, leaks } = findHighlights(props);
+  const { data, rows, unit, tz } = props;
+  const { strengths, leaks } = useMemo(() => findHighlights({ data, rows, unit, tz }), [data, rows, unit, tz]);
   return (
     <section className="card stack-tight highlights">
       <h2 className="with-tip">

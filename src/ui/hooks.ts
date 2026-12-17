@@ -76,7 +76,10 @@ export function useUrlParams(): [URLSearchParams, (patch: Record<string, string 
 /** The trade filter stored in the URL query string, plus a setter that updates the URL. */
 export function useTradeFilter(): [TradeFilter, (f: TradeFilter) => void] {
   const [params, setParams] = useSearchParams();
-  const filter = useMemo(() => paramsToFilter(params), [params]);
+  // Keyed on the filter's own query string, so the filter stays the same object when other
+  // parts of the URL change (sort, view, period). Pages cache their calculations on it.
+  const key = filterToParams(paramsToFilter(params)).toString();
+  const filter = useMemo(() => paramsToFilter(new URLSearchParams(key)), [key]);
   const setFilter = (f: TradeFilter) => setParams((prev) => filterToParams(f, new URLSearchParams(prev)), { replace: true });
   return [filter, setFilter];
 }

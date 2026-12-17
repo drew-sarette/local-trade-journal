@@ -3,6 +3,7 @@
  * all tags or one tag group. The user can add as many as they like; the list is the
  * `tagBreakdowns` setting.
  */
+import { useMemo } from 'react';
 import { setSetting, type TagBreakdownConfig } from '../../db/settings';
 import { db } from '../../db/schema';
 import type { TradeFilter } from '../../domain/filters';
@@ -69,8 +70,16 @@ function TagBreakdown({ data, rows, unit, group: wanted, onGroup, onRemove, open
   const group = known ? wanted : ALL_GROUPS;
   const groupName = group === ALL_GROUPS ? null : group === UNCATEGORIZED_ID ? 'No group' : (data.categoryById.get(group)?.name ?? '?');
 
-  const closed = rows.filter((r) => r.trade.status === 'closed');
-  const shares = tagShares(closed, data.tags, data.tagCategories, { group });
+  const shares = useMemo(
+    () =>
+      tagShares(
+        rows.filter((r) => r.trade.status === 'closed'),
+        data.tags,
+        data.tagCategories,
+        { group },
+      ),
+    [rows, data, group],
+  );
   const withTags = (tagIds: string[]) => {
     const ids = new Set(tagIds);
     return rows.filter((r) => r.tagIds.some((id) => ids.has(id)));

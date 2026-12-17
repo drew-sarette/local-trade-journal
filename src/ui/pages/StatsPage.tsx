@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { instrumentOf } from '../../domain/contracts';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
@@ -36,21 +36,29 @@ export default function StatsPage() {
   const hidden = new Set(settings.statsHidden);
   const shown = (id: string) => !hidden.has(id);
 
-  if (!data) return <p className="muted">Loading…</p>;
+  // Cached on the data, filter and unit: changing which stats are shown, or a tab, doesn't redo them.
+  const calc = useMemo(() => {
+    if (!data) return null;
+    const rows = applyFilter(data.rows, filter, unit);
+    // Over time: equity curve, drawdown/run-up, streaks, risk ratios.
+    const curve = equityCurve(rows, unit);
+    const drawdown = maxDrawdown(curve);
+    return {
+      rows,
+      s: computeStats(rows, unit),
+      curve,
+      drawdown,
+      runup: maxRunup(curve),
+      risk: riskRatios(
+        dailyPnl(rows, unit).map((d) => d.pnl),
+        drawdown?.amount ?? null,
+      ),
+      streak: streaks(curve),
+    };
+  }, [data, filter, unit]);
 
-  const rows = applyFilter(data.rows, filter, unit);
-  const s = computeStats(rows, unit);
-
-  // Over time: equity curve, drawdown/run-up, streaks, risk ratios.
-  const curve = equityCurve(rows, unit);
-  const drawdown = maxDrawdown(curve);
-  const runup = maxRunup(curve);
-  const daily = dailyPnl(rows, unit);
-  const risk = riskRatios(
-    daily.map((d) => d.pnl),
-    drawdown?.amount ?? null,
-  );
-  const streak = streaks(curve);
+  if (!data || !calc) return <p className="muted">Loading…</p>;
+  const { rows, s, curve, drawdown, runup, risk, streak } = calc;
 
   const headline = headlineTiles(s, unit, drawdown?.amount ?? 0).filter((t) => shown(t.id));
   const riskTiles: Tile[] = [

@@ -5,7 +5,7 @@
  * one), and the state of your data.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { db } from '../../db/schema';
 import { accountSummaries, lastDaysStart, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart, type PeriodTotal } from '../../domain/dashboard';
@@ -44,14 +44,27 @@ export default function DashboardPage() {
   // Wrapped in an object: a bare `undefined` would mean "still loading" as well as "never imported".
   const lastImport = useLiveQuery(async () => ({ batch: await db.importBatches.orderBy('importedAt').last() }), []);
 
-  if (!data || !index || !lastImport) return <p className="muted">Loading…</p>;
+  // Per-trade totals, cached on the trades: saving today's journal notes refreshes the day
+  // records (and re-renders this page) but doesn't change any of these.
+  const totals = useMemo(() => {
+    if (!data) return null;
+    const rows = data.rows;
+    return {
+      today: periodTotal(rows, unit, today),
+      week: periodTotal(rows, unit, weekStart(today)),
+      month: periodTotal(rows, unit, monthStart(today)),
+      toReviewTrades: unreviewedTrades(rows),
+      openTrades: rows.filter((r) => r.trade.status === 'open'),
+      accounts: accountSummaries(rows, unit, today),
+    };
+  }, [data, unit, today]);
+
+  if (!data || !index || !lastImport || !totals) return <p className="muted">Loading…</p>;
 
   const rows = data.rows;
   const days = summarizeDays(rows, index.datesWithContent, unit);
-  const toReviewTrades = unreviewedTrades(rows);
   const toReviewDays = unreviewedDays(days, index.reviewed);
-  const openTrades = rows.filter((r) => r.trade.status === 'open');
-  const accounts = accountSummaries(rows, unit, today);
+  const { toReviewTrades, openTrades, accounts } = totals;
 
   return (
     <div className="stack">
@@ -68,9 +81,9 @@ export default function DashboardPage() {
         </section>
       ) : (
         <div className="tiles">
-          <PeriodTile label="Today" total={periodTotal(rows, unit, today)} unit={unit} link={tradesLink({ from: today })} />
-          <PeriodTile label="This week" total={periodTotal(rows, unit, weekStart(today))} unit={unit} link={tradesLink({ from: weekStart(today) })} />
-          <PeriodTile label="This month" total={periodTotal(rows, unit, monthStart(today))} unit={unit} link={tradesLink({ from: monthStart(today) })} />
+          <PeriodTile label="Today" total={totals.today} unit={unit} link={tradesLink({ from: today })} />
+          <PeriodTile label="This week" total={totals.week} unit={unit} link={tradesLink({ from: weekStart(today) })} />
+          <PeriodTile label="This month" total={totals.month} unit={unit} link={tradesLink({ from: monthStart(today) })} />
           <StatTile
             to={tradesLink({ review: 'unreviewed' })}
             label="To review"
@@ -137,7 +150,7 @@ export default function DashboardPage() {
 const SCORE_DAYS = 30;
 function RecentScore({ rows, unit, today }: { rows: TradeRow[]; unit: Unit; today: string }) {
   const from = lastDaysStart(today, SCORE_DAYS);
-  const recent = applyFilter(rows, { ...EMPTY_FILTER, from, to: today }, unit);
+  const recent = useMemo(() => applyFilter(rows, { ...EMPTY_FILTER, from, to: today }, unit), [rows, from, today, unit]);
   return (
     <ScoreCard
       rows={recent}
@@ -196,9 +209,12 @@ interface TodayProps {
 
 /** Today's journal entry (the same as on today's Day page), a reminder of the biggest leaks, and today's trades. */
 function TodayJournal({ today, day, data, unit, tz }: TodayProps) {
-  const closed = data.rows.filter((r) => r.trade.status === 'closed');
-  const reminders = closed.length ? watchOut(findHighlights({ data, rows: closed, unit, tz }).leaks, today) : [];
-  const todays = tradesOn(data.rows, today, unit);
+  // Cached: typing in today's notes re-renders this, but the highlights only change with the trades.
+  const reminders = useMemo(() => {
+    const closed = data.rows.filter((r) => r.trade.status === 'closed');
+    return closed.length ? watchOut(findHighlights({ data, rows: closed, unit, tz }).leaks, today) : [];
+  }, [data, unit, tz, today]);
+  const todays = useMemo(() => tradesOn(data.rows, today, unit), [data, today, unit]);
   return (
     <>
       {reminders.length > 0 && (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deleteDay } from '../../db/deletion';
 import { db } from '../../db/schema';
@@ -15,17 +15,19 @@ export default function DayPage() {
   const settings = useSettings();
   const [unit] = useUnit();
   const index = useDayIndex();
+  // Cached on the trades: typing in the day's notes refreshes the day records and re-renders
+  // this page, but the day's trades and the list of trading dates stay the same.
+  const rows = useMemo(() => (data ? tradesOn(data.rows, date, unit) : []), [data, date, unit]);
+  const tradeDates = useMemo(() => new Set(data?.rows.map((r) => r.trade.tradingDate)), [data]);
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return <p>Invalid date.</p>;
   if (!data || !index) return <p className="muted">Loading…</p>;
 
-  // Trades of this day, in the order they happened.
-  const rows = tradesOn(data.rows, date, unit);
   const [summary] = summarizeDays(rows, [date], unit);
   const decided = summary.wins + summary.losses;
 
   // Previous/next day = nearest day with trades or day content.
-  const allDates = [...new Set([...data.rows.map((r) => r.trade.tradingDate), ...index.datesWithContent])];
+  const allDates = [...new Set([...tradeDates, ...index.datesWithContent])];
   const { prev, next } = adjacentDates(allDates, date);
 
   const month = date.slice(0, 7);
