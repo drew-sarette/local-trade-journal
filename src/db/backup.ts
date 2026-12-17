@@ -17,6 +17,8 @@ export interface BackupFile {
   schemaVersion: number;
   exportedAt: string;
   tables: Record<string, Record<string, unknown>[]>;
+  /** Only in the Drive sync file: set when the data was wiped everywhere (see db/sync.ts). */
+  wipeId?: string;
 }
 
 // ---------- Blob <-> JSON ----------

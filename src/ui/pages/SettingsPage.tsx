@@ -1,3 +1,4 @@
+import { DangerZoneSection } from '../components/DangerZone';
 import { DriveSyncSection } from '../components/DriveSync';
 import { GradeManager, NamedListManager } from '../components/ListManagers';
 import { BackupSection, ContractSpecsManager, GeneralSettings, StorageStatus } from '../components/SettingsSections';
@@ -26,6 +27,7 @@ export default function SettingsPage() {
           help='Reusable names for daily key levels, e.g. "PDH", "VWAP", "ONL".'
         />
         <TagManager />
+        <DangerZoneSection />
       </div>
     </div>
   );

@@ -72,16 +72,23 @@ export async function importTradovateFiles(
 
   // 2–4 run in one transaction: if anything fails, nothing is saved.
   await db.transaction('rw', [db.fills, db.trades, db.tradeJournals, db.contractSpecs, db.importBatches, db.settings], async () => {
-    // 2. Skip fills we already have.
-    const existingIds = new Set((await db.fills.orderBy('externalId').keys()) as string[]);
+    // 2. Skip fills we already have. Fills that were deleted (their trade was deleted)
+    //    count as new: importing them again brings the trade back.
+    const stored = await db.fills.toArray();
+    const deletedByExternalId = new Map(stored.filter((f) => f.deleted).map((f) => [f.externalId, f]));
+    const existingIds = new Set(stored.filter((f) => !f.deleted).map((f) => f.externalId));
     const { newFills, duplicates } = dedupeFills(existingIds, parsedFills);
     summary.newFills = newFills.length;
     summary.duplicatesSkipped = duplicates;
 
     const batchId = randomId();
     const now = nowIso();
-    await db.fills.bulkAdd(
-      newFills.map((f): Fill => ({ ...newBase(fillIdFor(f.source, f.externalId), now), ...f, importBatchId: batchId })),
+    await db.fills.bulkPut(
+      newFills.map((f): Fill => {
+        const old = deletedByExternalId.get(f.externalId);
+        const base = old ? { ...newBase(old.id, now), createdAt: old.createdAt } : newBase(fillIdFor(f.source, f.externalId), now);
+        return { ...base, ...f, importBatchId: batchId };
+      }),
     );
 
     // 3. Make sure every product has a contract spec.

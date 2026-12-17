@@ -89,10 +89,23 @@ export class DriveApi implements SyncDrive {
 
   /** The screenshots folder's id: `knownId` if it still exists, else found by name, else created. */
   async screenshotsFolder(knownId: string | null): Promise<string> {
+    const existing = await this.findScreenshotsFolders(knownId);
+    if (existing[0]) return existing[0];
+    const created = await this.json<{ id: string }>(`${API}/files?fields=id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: SCREENSHOTS_FOLDER_NAME, mimeType: FOLDER_MIME }),
+    });
+    return created.id;
+  }
+
+  /** Ids of the (not trashed) screenshots folders: `knownId` first if it still exists, then any found by name. */
+  async findScreenshotsFolders(knownId: string | null): Promise<string[]> {
+    const ids: string[] = [];
     if (knownId) {
       try {
         const f = await this.json<{ id: string; trashed: boolean }>(`${API}/files/${knownId}?fields=id,trashed`);
-        if (!f.trashed) return f.id;
+        if (!f.trashed) ids.push(f.id);
       } catch (e) {
         if ((e as { status?: number }).status !== 404) throw e;
       }
@@ -100,13 +113,17 @@ export class DriveApi implements SyncDrive {
     // With the drive.file permission, this only finds folders this app created.
     const q = encodeURIComponent(`name = '${SCREENSHOTS_FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`);
     const found = await this.json<{ files: { id: string }[] }>(`${API}/files?q=${q}&fields=files(id)&orderBy=createdTime`);
-    if (found.files[0]) return found.files[0].id;
-    const created = await this.json<{ id: string }>(`${API}/files?fields=id`, {
-      method: 'POST',
+    for (const f of found.files) if (!ids.includes(f.id)) ids.push(f.id);
+    return ids;
+  }
+
+  /** Move a file or folder (with its contents) to the Drive trash; it can be restored from there for 30 days. */
+  async trash(fileId: string): Promise<void> {
+    await this.request(`${API}/files/${fileId}?fields=id`, {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: SCREENSHOTS_FOLDER_NAME, mimeType: FOLDER_MIME }),
+      body: JSON.stringify({ trashed: true }),
     });
-    return created.id;
   }
 
   /** Upload an image into a folder. The file stays private to its owner. */

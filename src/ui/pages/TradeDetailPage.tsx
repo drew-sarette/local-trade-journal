@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { deleteTrades, linkedTrades } from '../../db/deletion';
 import { EMPTY_JOURNAL, setManualExcursion, updateJournal } from '../../db/journal';
 import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
 import { excursionDollars, rMultiple } from '../../domain/tradeRows';
-import type { Fill } from '../../domain/types';
+import type { Fill, Trade } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
 import { createNamed } from '../../db/lists';
 import DayLevelsEditor from '../components/DayLevelsEditor';
@@ -38,7 +39,7 @@ export default function TradeDetailPage() {
     const fillsById = new Map(fills.filter((f): f is Fill => !!f).map((f) => [f.id, f]));
     return {
       trade,
-      journal: journal ?? null,
+      journal: journal && !journal.deleted ? journal : null,
       fillsById,
       pointValue: spec?.pointValue ?? 1,
       setups: setups.filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)),
@@ -86,7 +87,7 @@ export default function TradeDetailPage() {
 
       {trade.deleted && (
         <div className="card error">
-          This trade no longer exists: later imports regrouped its fills. Its journal entry is shown for reference.
+          This trade no longer exists: it was deleted, or a later import regrouped its fills.
         </div>
       )}
 
@@ -270,9 +271,64 @@ export default function TradeDetailPage() {
         )}
       </section>
 
-      <p className="muted small">
-        <Link to={`/days/${trade.tradingDate}`}>Day view: {formatDate(trade.tradingDate)}</Link>
+      <div className="row spread">
+        <p className="muted small">
+          <Link to={`/days/${trade.tradingDate}`}>Day view: {formatDate(trade.tradingDate)}</Link>
+        </p>
+        {!trade.deleted && <DeleteTrade trade={trade} onDeleted={() => navigate(`/days/${trade.tradingDate}`, { replace: true })} />}
+      </div>
+    </div>
+  );
+}
+
+/** "Delete trade…", then a confirmation that lists any trades deleted along with it. */
+function DeleteTrade({ trade, onDeleted }: { trade: Trade; onDeleted: () => void }) {
+  const [linked, setLinked] = useState<Trade[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const tz = useSettings().displayTimeZone;
+
+  async function doDelete() {
+    setBusy(true);
+    try {
+      await deleteTrades(db, [trade.id]);
+      onDeleted();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  if (!linked) {
+    return (
+      <button type="button" className="danger" onClick={() => void linkedTrades(db, [trade.id]).then(setLinked)}>
+        Delete trade…
+      </button>
+    );
+  }
+  const others = linked.filter((t) => t.id !== trade.id);
+  return (
+    <div className="card danger-zone stack-tight">
+      <p className="small">
+        Delete this trade with its fills, journal notes, tags and screenshot links? Importing a file that contains these fills again brings the trade
+        back, without its journal.
       </p>
+      {others.length > 0 && (
+        <p className="small">
+          It shares a fill with {others.length === 1 ? 'another trade' : `${others.length} other trades`} (the position was reversed), so{' '}
+          {others.length === 1 ? 'that one is' : 'those are'} deleted too:{' '}
+          {others.map((t) => `${t.symbol} ${t.direction} ${formatInZone(t.entryTime, tz, 'MM/dd HH:mm:ss')}`).join(', ')}
+        </p>
+      )}
+      <div className="row">
+        <button type="button" className="danger" disabled={busy} onClick={() => void doDelete()}>
+          {busy ? 'Deleting…' : others.length ? `Delete ${linked.length} trades` : 'Delete trade'}
+        </button>
+        <button type="button" className="link" disabled={busy} onClick={() => setLinked(null)}>
+          Cancel
+        </button>
+      </div>
+      {error && <p className="small loss">{error}</p>}
     </div>
   );
 }

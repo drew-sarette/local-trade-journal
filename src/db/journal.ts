@@ -26,7 +26,9 @@ export async function updateJournal(db: JournalDB, tradeId: string, patch: Parti
   await db.transaction('rw', db.tradeJournals, async () => {
     const existing = await db.tradeJournals.get(tradeId);
     if (existing) {
-      await db.tradeJournals.put({ ...existing, ...patch, deleted: false, updatedAt: nowIso() });
+      // A deleted entry (its trade was deleted, then re-imported) starts over empty.
+      const base = existing.deleted ? { ...existing, ...EMPTY_JOURNAL } : existing;
+      await db.tradeJournals.put({ ...base, ...patch, deleted: false, updatedAt: nowIso() });
     } else {
       await db.tradeJournals.add({ ...newBase(tradeId), ...EMPTY_JOURNAL, ...patch });
     }

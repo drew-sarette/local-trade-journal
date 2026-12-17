@@ -89,18 +89,37 @@ export class JournalDB extends Dexie {
     // Seeded records get deterministic IDs and a fixed old timestamp, so every device
     // seeds identical records, and when syncing any real edit (newer) beats a fresh default.
     this.on('populate', (tx) => {
-      tx.table('contractSpecs').bulkAdd(
-        DEFAULT_CONTRACT_SPECS.map((s) => ({ ...newBase(seedIdFor('contractSpecs', s.root), SEED_TIME), ...s })),
-      );
-      tx.table('grades').bulkAdd(
-        DEFAULT_GRADES.map((label, i) => ({ ...newBase(seedIdFor('grades', label), SEED_TIME), label, sortOrder: i })),
-      );
-      tx.table('levelNames').bulkAdd(
-        DEFAULT_LEVEL_NAMES.map((name) => ({ ...newBase(seedIdFor('levelNames', name), SEED_TIME), name, archived: false })),
-      );
-      tx.table('settings').add({ ...newBase(seedIdFor('settings', 'schemaVersion')), key: 'schemaVersion', value: SCHEMA_VERSION });
+      void seedDefaults(tx.table.bind(tx));
     });
   }
+}
+
+/** The default records of a brand-new database. `table` gives a table by name. */
+export function seedDefaults(table: (name: string) => Table): Promise<unknown> {
+  return Promise.all([
+    table('contractSpecs').bulkAdd(
+      DEFAULT_CONTRACT_SPECS.map((s) => ({ ...newBase(seedIdFor('contractSpecs', s.root), SEED_TIME), ...s })),
+    ),
+    table('grades').bulkAdd(
+      DEFAULT_GRADES.map((label, i) => ({ ...newBase(seedIdFor('grades', label), SEED_TIME), label, sortOrder: i })),
+    ),
+    table('levelNames').bulkAdd(
+      DEFAULT_LEVEL_NAMES.map((name) => ({ ...newBase(seedIdFor('levelNames', name), SEED_TIME), name, archived: false })),
+    ),
+    table('settings').add({ ...newBase(seedIdFor('settings', 'schemaVersion')), key: 'schemaVersion', value: SCHEMA_VERSION }),
+  ]);
+}
+
+/**
+ * Empty every table and put the defaults back, in one transaction, while the app keeps
+ * running (unlike deleting the database). `fromSync` marks the writes as made by sync.
+ */
+export async function clearAllData(db: JournalDB, fromSync = false): Promise<void> {
+  await db.transaction('rw', db.tables, async (tx) => {
+    if (fromSync) (tx as unknown as { fromSync?: boolean }).fromSync = true;
+    for (const t of db.tables) await t.clear();
+    await seedDefaults((name) => db.table(name));
+  });
 }
 
 /** The app's single database instance. */

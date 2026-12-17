@@ -606,6 +606,16 @@ button.danger {
   padding: 4px 10px;
   cursor: pointer;
 }
+button.danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.card.danger-zone {
+  border-color: var(--loss);
+}
+.indent {
+  margin-left: 24px;
+}
 
 /* ---------- Screenshots ---------- */
 .shot-grid {

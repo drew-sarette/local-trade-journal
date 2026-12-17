@@ -102,6 +102,7 @@ export function DriveSyncSection() {
           {status.needsSignIn && <p className="small muted">Google sign-ins last about an hour. Click Reconnect to continue syncing.</p>}
         </>
       )}
+      {status.notice && <p className="small">{status.notice}</p>}
       {shownError && <p className="loss small">{shownError}</p>}
     </section>
   );

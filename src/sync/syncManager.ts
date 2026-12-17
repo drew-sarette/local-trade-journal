@@ -7,8 +7,8 @@
  * Also uploads screenshot images and loads previews of private Drive images.
  * UI components read the status with useSyncStatus() (sync/useSyncStatus.ts).
  */
-import type { JournalDB } from '../db/schema';
-import { isSyncedRow, syncWithDrive, type SyncMemory } from '../db/sync';
+import { clearAllData, type JournalDB } from '../db/schema';
+import { isSyncedRow, syncWithDrive, wipedSyncFile, type SyncMemory } from '../db/sync';
 import { DriveApi, DriveAuthError } from './driveApi';
 import { forgetToken, getClientId, getValidToken, loadGoogleIdentity, requestToken, revokeToken } from './googleAuth';
 
@@ -26,7 +26,7 @@ interface StoredState extends SyncMemory {
   screenshotsFolderId: string | null;
 }
 
-const EMPTY: StoredState = { connected: false, email: null, lastSyncAt: null, localChanges: false, fileId: null, version: null, screenshotsFolderId: null };
+const EMPTY: StoredState = { connected: false, email: null, lastSyncAt: null, localChanges: false, fileId: null, version: null, wipeId: null, screenshotsFolderId: null };
 
 export interface SyncStatus {
   clientId: string;
@@ -38,6 +38,8 @@ export interface SyncStatus {
   lastSyncAt: string | null;
   localChanges: boolean;
   error: string | null;
+  /** Something the user should know that isn't an error (e.g. "wiped from another device"). */
+  notice: string | null;
 }
 
 function load(): StoredState {
@@ -57,6 +59,7 @@ function save(patch: Partial<StoredState>): void {
 
 let syncing = false;
 let lastError: string | null = null;
+let notice: string | null = null;
 const listeners = new Set<() => void>();
 let snapshot = buildStatus();
 
@@ -71,6 +74,7 @@ function buildStatus(): SyncStatus {
     lastSyncAt: s.lastSyncAt,
     localChanges: s.localChanges,
     error: lastError,
+    notice,
   };
 }
 
@@ -140,9 +144,13 @@ export function syncNow(): Promise<void> {
 async function runRounds(): Promise<void> {
   do {
     again = false;
-    if (navigator.locks) await navigator.locks.request('trade-journal-sync', syncRound);
-    else await syncRound();
+    await withSyncLock(syncRound);
   } while (again);
+}
+
+/** Run `fn` while no sync round runs, in this tab or any other. */
+async function withSyncLock<T>(fn: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request('trade-journal-sync', fn) : fn();
 }
 
 async function syncRound(): Promise<void> {
@@ -156,7 +164,9 @@ async function syncRound(): Promise<void> {
   const hadChanges = state.localChanges;
   save({ localChanges: false }); // edits made while this round runs set it again
   try {
-    const result = await syncWithDrive(theDb, new DriveApi(token), { fileId: state.fileId, version: state.version }, hadChanges);
+    const memory = { fileId: state.fileId, version: state.version, wipeId: state.wipeId };
+    const result = await syncWithDrive(theDb, new DriveApi(token), memory, hadChanges);
+    if (result.wiped) notice = 'All data was deleted from another device ("Delete all data" in Settings), so it was deleted here too.';
     save({ ...result.memory, lastSyncAt: new Date().toISOString() });
     lastError = null;
   } catch (e) {
@@ -182,7 +192,7 @@ export async function connectDrive(): Promise<void> {
     connected: true,
     email: user.emailAddress,
     localChanges: true, // upload what's here
-    ...(sameAccount ? {} : { fileId: null, version: null, screenshotsFolderId: null }),
+    ...(sameAccount ? {} : { fileId: null, version: null, wipeId: null, screenshotsFolderId: null }),
   });
   lastError = null;
   await syncNow();
@@ -200,6 +210,7 @@ export async function disconnectDrive(): Promise<void> {
   await revokeToken();
   localStorage.removeItem(STATE_KEY);
   lastError = null;
+  notice = null;
   previews.forEach((url) => URL.revokeObjectURL(url));
   previews.clear();
   emit();
@@ -212,6 +223,43 @@ export async function disconnectDrive(): Promise<void> {
 export function localDataReplaced(): void {
   save({ version: null, localChanges: true });
   void syncNow();
+}
+
+/**
+ * Delete all data in this browser AND in Google Drive. Drive's sync file is replaced by an
+ * empty one with a wipe marker, so other synced devices delete their data on their next
+ * sync too (see db/sync.ts). Optionally moves the screenshots folder to the Drive trash.
+ * Stays connected. Throws if Drive can't be reached; then nothing was deleted.
+ */
+export async function wipeEverywhere(options: { trashScreenshots: boolean }): Promise<void> {
+  const db = theDb;
+  if (!db) throw new Error('Sync is not running.');
+  const drive = new DriveApi(tokenOrThrow());
+  clearTimeout(editTimer);
+  try {
+    await withSyncLock(async () => {
+      const state = load();
+      let fileId = state.fileId && (await drive.getVersion(state.fileId)) !== null ? state.fileId : null;
+      fileId ??= (await drive.findSyncFile())?.id ?? null;
+      const { content, wipeId } = wipedSyncFile();
+      const saved = fileId ? await drive.update(fileId, content) : await drive.create(content);
+      save({ fileId: saved.id, version: saved.version, wipeId, localChanges: false, lastSyncAt: new Date().toISOString() });
+      await clearAllData(db, true);
+      previews.forEach((url) => URL.revokeObjectURL(url));
+      previews.clear();
+      if (options.trashScreenshots) {
+        for (const id of await drive.findScreenshotsFolders(state.screenshotsFolderId)) await drive.trash(id);
+        save({ screenshotsFolderId: null });
+      }
+    });
+    lastError = null;
+    notice = null;
+  } catch (e) {
+    if (e instanceof DriveAuthError) forgetToken();
+    throw e;
+  } finally {
+    emit();
+  }
 }
 
 /** The client ID was changed in Settings. */

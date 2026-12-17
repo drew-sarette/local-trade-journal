@@ -10,7 +10,9 @@ export async function updateDay(db: JournalDB, date: string, patch: Partial<Pick
   const id = dayIdFor(date);
   await db.transaction('rw', db.days, async () => {
     const existing = await db.days.get(id);
-    if (existing) await db.days.put({ ...existing, ...patch, deleted: false, updatedAt: nowIso() });
+    // A deleted day starts over empty.
+    const base = existing?.deleted ? { ...existing, tagIds: [], notes: '' } : existing;
+    if (base) await db.days.put({ ...base, ...patch, deleted: false, updatedAt: nowIso() });
     else await db.days.add({ ...newBase(id), date, tagIds: [], notes: '', ...patch });
   });
 }

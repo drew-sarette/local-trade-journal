@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import {
   backupFileName,
   checkBackup,
-  deleteAllData,
   exportDatabase,
   restoreBackup,
   tableCounts,
@@ -297,17 +296,6 @@ export function BackupSection() {
     }
   }
 
-  async function doDeleteAll() {
-    const syncNote = getSyncStatus().connected
-      ? '\n\nGoogle Drive sync is connected, so the data will come back from Drive on the next sync. To start over everywhere, disconnect Drive first.'
-      : '';
-    const typed = prompt(`This deletes ALL trades, notes, tags and settings in this browser. Type DELETE to confirm.${syncNote}`);
-    if (typed !== 'DELETE') return;
-    await deleteAllData(db);
-    localDataReplaced();
-    window.location.reload(); // start the app fresh
-  }
-
   return (
     <section className="card stack-tight">
       <h2>Backup</h2>
@@ -366,13 +354,6 @@ export function BackupSection() {
       )}
 
       {message && <p className={`small ${message.ok ? 'win' : 'loss'}`}>{message.text}</p>}
-
-      <details>
-        <summary className="muted small">Danger zone</summary>
-        <button type="button" className="danger" onClick={() => void doDeleteAll()}>
-          Delete all data…
-        </button>
-      </details>
     </section>
   );
 }

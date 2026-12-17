@@ -11,11 +11,16 @@
  *
  * Trades are not synced: they are rebuilt from the (synced) fills, like after an import.
  * The file has the same format as a backup file, so it can also be restored as a backup.
+ *
+ * Wiping everywhere: "Delete all data" with the Drive option replaces the file with an
+ * empty one carrying a new `wipeId`. A device that had synced with the file before, and
+ * hasn't seen that wipeId yet, erases its own data on its next sync (otherwise it would
+ * upload everything again). A device connecting for the first time just merges.
  */
-import { SCHEMA_VERSION, type JournalDB } from './schema';
+import { clearAllData, SCHEMA_VERSION, type JournalDB } from './schema';
 import { BACKUP_APP, BACKUP_FORMAT, type BackupFile } from './backup';
 import { mergeSnapshots, type Snapshot, type SyncRow } from '../domain/syncMerge';
-import { nowIso } from '../domain/ids';
+import { nowIso, randomId } from '../domain/ids';
 import { regroupAllTrades } from './importService';
 
 export const SYNC_FILE_NAME = 'trade-journal-sync.json';
@@ -58,6 +63,8 @@ export interface SyncMemory {
   fileId: string | null;
   /** Version of the file after the last successful sync. */
   version: string | null;
+  /** The last wipe this device knows about (made here, or already applied here). */
+  wipeId?: string | null;
 }
 
 export interface SyncResult {
@@ -68,6 +75,8 @@ export interface SyncResult {
   pushed: boolean;
   /** False when nothing had changed on either side. */
   checked: boolean;
+  /** This device's data was erased because the data was wiped from another device. */
+  wiped: boolean;
 }
 
 /** Thrown when another device changed the file during this round (the round is retried). */
@@ -99,11 +108,16 @@ async function syncOnce(db: JournalDB, drive: SyncDrive, memory: SyncMemory, loc
   }
   ref ??= await drive.findSyncFile();
   if (ref && ref.id === memory.fileId && ref.version === memory.version && !localChanged) {
-    return { memory, pulled: 0, pushed: false, checked: false };
+    return { memory, pulled: 0, pushed: false, checked: false, wiped: false };
   }
 
-  // 2. Merge.
-  const remote = ref ? parseSyncFile(await drive.download(ref.id)) : {};
+  // 2. Merge (after erasing this device's data if it was wiped elsewhere).
+  const file = ref ? readSyncFile(await drive.download(ref.id)) : { tables: {}, wipeId: null };
+  const remote = file.tables;
+  const wipeId = file.wipeId ?? memory.wipeId ?? null;
+  const syncedBefore = ref !== null && ref.id === memory.fileId && memory.version !== null;
+  const wiped = syncedBefore && file.wipeId !== null && file.wipeId !== memory.wipeId;
+  if (wiped) await clearAllData(db, true);
   const tables = syncedTableNames(db);
   const local = await readLocal(db, tables);
   const result = mergeSnapshots(local, remote, tables);
@@ -120,11 +134,12 @@ async function syncOnce(db: JournalDB, drive: SyncDrive, memory: SyncMemory, loc
     });
     if (touched.some((t) => TABLES_AFFECTING_TRADES.has(t))) await regroupAllTrades(db);
   }
+  if (wiped && !touched.length) await regroupAllTrades(db);
 
   // 3. Upload if Drive is missing something (or there's no file yet).
-  if (!result.remoteNeedsUpdate && ref) return { memory: { fileId: ref.id, version: ref.version }, pulled, pushed: false, checked: true };
+  if (!result.remoteNeedsUpdate && ref) return { memory: { fileId: ref.id, version: ref.version, wipeId }, pulled, pushed: false, checked: true, wiped };
 
-  const content = JSON.stringify(toSyncFile(result.merged));
+  const content = JSON.stringify(toSyncFile(result.merged, wipeId));
   let saved: SyncFileRef;
   if (ref) {
     if ((await drive.getVersion(ref.id)) !== ref.version) throw new RemoteChangedError();
@@ -133,7 +148,13 @@ async function syncOnce(db: JournalDB, drive: SyncDrive, memory: SyncMemory, loc
     if (await drive.findSyncFile()) throw new RemoteChangedError(); // another device created it meanwhile
     saved = await drive.create(content);
   }
-  return { memory: { fileId: saved.id, version: saved.version }, pulled, pushed: true, checked: true };
+  return { memory: { fileId: saved.id, version: saved.version, wipeId }, pulled, pushed: true, checked: true, wiped };
+}
+
+/** Contents for the sync file that wipes the data on every device (a new wipeId). */
+export function wipedSyncFile(): { content: string; wipeId: string } {
+  const wipeId = randomId();
+  return { content: JSON.stringify(toSyncFile({}, wipeId)), wipeId };
 }
 
 async function readLocal(db: JournalDB, tables: string[]): Promise<Snapshot> {
@@ -145,12 +166,18 @@ async function readLocal(db: JournalDB, tables: string[]): Promise<Snapshot> {
   return snapshot;
 }
 
-function toSyncFile(tables: Snapshot): BackupFile {
-  return { app: BACKUP_APP, format: BACKUP_FORMAT, schemaVersion: SCHEMA_VERSION, exportedAt: nowIso(), tables };
+function toSyncFile(tables: Snapshot, wipeId: string | null): BackupFile {
+  const file: BackupFile = { app: BACKUP_APP, format: BACKUP_FORMAT, schemaVersion: SCHEMA_VERSION, exportedAt: nowIso(), tables };
+  // The wipe marker stays in the file (devices that were offline still need to see it).
+  return wipeId ? { ...file, wipeId } : file;
 }
 
 /** Read the sync file's text. Throws a readable Error if it's unusable. */
 export function parseSyncFile(text: string): Snapshot {
+  return readSyncFile(text).tables;
+}
+
+function readSyncFile(text: string): { tables: Snapshot; wipeId: string | null } {
   let data: Partial<BackupFile>;
   try {
     data = JSON.parse(text) as Partial<BackupFile>;
@@ -167,5 +194,5 @@ export function parseSyncFile(text: string): Snapshot {
   for (const [name, rows] of Object.entries(data.tables)) {
     if (Array.isArray(rows)) out[name] = (rows as SyncRow[]).filter((r) => typeof r?.id === 'string' && isSyncedRow(name, r));
   }
-  return out;
+  return { tables: out, wipeId: typeof data.wipeId === 'string' ? data.wipeId : null };
 }

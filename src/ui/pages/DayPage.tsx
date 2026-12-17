@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { deleteDay } from '../../db/deletion';
 import { datesWithDayContent, updateDay } from '../../db/days';
 import { db } from '../../db/schema';
 import { adjacentDates, summarizeDays } from '../../domain/days';
@@ -91,6 +93,62 @@ export default function DayPage() {
         <h2>Screenshots</h2>
         <ScreenshotsEditor owner={{ date }} fileNameHint={date} />
       </section>
+
+      {/* key={date}: close the confirmation when moving to another day. */}
+      <DeleteDay key={date} date={date} tradeCount={rows.length} />
     </div>
+  );
+}
+
+/** "Delete day…", then a confirmation with the option to delete the day's trades too. */
+function DeleteDay({ date, tradeCount }: { date: string; tradeCount: number }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [withTrades, setWithTrades] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function doDelete() {
+    setBusy(true);
+    try {
+      await deleteDay(db, date, withTrades);
+      setOpen(false);
+      setWithTrades(false);
+      if (withTrades || tradeCount === 0) navigate('/days', { replace: true });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div>
+        <button type="button" className="danger" onClick={() => setOpen(true)}>
+          Delete day…
+        </button>
+      </div>
+    );
+  }
+  return (
+    <section className="card danger-zone stack-tight">
+      <p className="small">Delete this day's notes, day tags, key levels and screenshot links?</p>
+      {tradeCount > 0 && (
+        <label className="row small">
+          <input type="checkbox" checked={withTrades} onChange={(e) => setWithTrades(e.target.checked)} />
+          Also delete its {tradeCount} trade{tradeCount === 1 ? '' : 's'} (fills, journal notes, tags and screenshot links). Otherwise the trades are kept.
+        </label>
+      )}
+      <div className="row">
+        <button type="button" className="danger" disabled={busy} onClick={() => void doDelete()}>
+          {busy ? 'Deleting…' : withTrades ? 'Delete day and trades' : 'Delete day journal'}
+        </button>
+        <button type="button" className="link" disabled={busy} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      {error && <p className="small loss">{error}</p>}
+    </section>
   );
 }

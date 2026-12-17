@@ -3,11 +3,12 @@ import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkBackup } from './backup';
+import { deleteTrades } from './deletion';
 import { importTradovateFiles } from './importService';
 import { updateJournal } from './journal';
-import { JournalDB } from './schema';
+import { clearAllData, JournalDB } from './schema';
 import { getSetting, setSetting } from './settings';
-import { parseSyncFile, syncWithDrive, type SyncDrive, type SyncFileRef, type SyncMemory } from './sync';
+import { parseSyncFile, syncWithDrive, wipedSyncFile, type SyncDrive, type SyncFileRef, type SyncMemory } from './sync';
 import { findOrCreateTag } from './tags';
 
 const fillsCsv = readFileSync(new URL('../../samples/Fills.csv', import.meta.url), 'utf8');
@@ -152,6 +153,66 @@ describe('syncWithDrive', () => {
     await findOrCreateTag(a, 'x');
     await syncA();
     expect(checkBackup(a, drive.file!.content).counts.tags).toBe(1);
+  });
+
+  it('a deleted trade is deleted on the other device too', async () => {
+    await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+    await syncA();
+    await syncB(false);
+    const alive = async (db: JournalDB) => (await db.trades.toArray()).filter((t) => !t.deleted).length;
+    const count = await alive(b);
+
+    const trade = (await a.trades.toArray())[0];
+    const deleted = await deleteTrades(a, [trade.id]);
+    await syncA();
+    await syncB(false);
+    expect(await alive(b)).toBe(count - deleted);
+    expect((await b.trades.get(trade.id))?.deleted).toBe(true);
+  });
+
+  describe('wiping everywhere', () => {
+    /** What "Delete all data" with the Drive option does on device A. */
+    async function wipeFromA() {
+      const { content, wipeId } = wipedSyncFile();
+      const saved = await drive.update(memA.fileId!, content);
+      memA = { fileId: saved.id, version: saved.version, wipeId };
+      await clearAllData(a, true);
+    }
+
+    it('a device that synced before deletes its data on its next sync, once', async () => {
+      await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+      await findOrCreateTag(a, 'fomo');
+      await syncA();
+      await syncB(false);
+      expect(await b.fills.count()).toBe(279);
+
+      await wipeFromA();
+      const r = await syncWithDrive(b, drive, memB, false);
+      memB = r.memory;
+      expect(r.wiped).toBe(true);
+      expect(await b.fills.count()).toBe(0);
+      expect(await b.trades.count()).toBe(0);
+      expect(await b.tags.count()).toBe(0);
+      expect(await b.grades.count()).toBeGreaterThan(0); // defaults are back
+
+      // New data after the wipe syncs normally and is not wiped again.
+      await findOrCreateTag(b, 'after');
+      const r1 = await syncWithDrive(b, drive, memB, true);
+      expect(r1.wiped).toBe(false);
+      memB = r1.memory;
+      const r2 = await syncWithDrive(a, drive, memA, false);
+      expect(r2.wiped).toBe(false);
+      expect((await a.tags.toArray()).map((t) => t.name)).toEqual(['after']);
+    });
+
+    it('a device connecting for the first time after a wipe keeps its data', async () => {
+      await syncA();
+      await wipeFromA();
+      await findOrCreateTag(b, 'mine');
+      const r = await syncWithDrive(b, drive, memB, true);
+      expect(r.wiped).toBe(false);
+      expect((await b.tags.toArray()).map((t) => t.name)).toEqual(['mine']);
+    });
   });
 
   it('refuses data from a newer app version', () => {

@@ -81,6 +81,11 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 - **Days:** each day's P&L, plus a day page with its trades, levels, day tags, notes and screenshots.
 - **Stats:** for the current filter you get win rate, P&L, average win and loss, profit factor, expectancy and average R, plus breakdowns by setup, grade and tag.
 
+**Deleting:**
+- **A trade:** use *Delete trade…* at the bottom of its page. This deletes its fills, journal entry and screenshot links. If a fill reversed the position, it belongs to two trades, so both are deleted together. Importing a file that contains those fills again brings the trade back, without its old journal entry.
+- **A day:** use *Delete day…* on the day page. This deletes its notes, day tags, key levels and screenshot links. You can tick an option to delete the day's trades too.
+- **Everything:** see Settings → Danger zone.
+
 The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown and counted:
 
 | | Points (default) | $ |
@@ -98,6 +103,7 @@ The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown a
 - **Setups, grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day.
 - **Storage:** whether the browser granted persistent storage.
 - **Backup:** see below.
+- **Danger zone:** delete all data in this browser, and optionally in Google Drive and on your other synced devices (see *Google Drive sync* below).
 
 ## Google Drive sync and screenshot uploads
 
@@ -118,7 +124,10 @@ This is optional. When it is on, the journal syncs between browsers and computer
 - **How it merges:** record by record. When the same record was changed on two devices, the most recent change wins. Deletions sync too. Trades themselves aren't synced: each device rebuilds them from the synced fills.
 - **Settings that sync:** timezone, default fee and the Points/$ choice. Settings about this browser, such as the last backup date and storage status, are not synced.
 - **Sign-in expiry:** Google sign-ins in the browser last about an hour. When yours runs out, the top bar shows **Drive: reconnect**. Click **Reconnect** in Settings; this usually needs no password.
-- **Restore and delete-all:** with sync connected, a restored backup is merged with the copy in Drive, and *Delete all data* only empties this browser, because the data comes back on the next sync. To start over everywhere, disconnect Drive first.
+- **Restoring a backup:** with sync connected, a restored backup is merged with the copy in Drive.
+- **Delete all data** (Settings → Danger zone), with sync connected, works one of two ways:
+  - *This browser only:* this browser also disconnects from Drive, because otherwise the next sync would bring the data back. The copy in Drive is kept.
+  - *Also in Google Drive:* the data in Drive is replaced by an empty copy with a "wiped" marker. Your other synced browsers and computers see the marker and delete their data on their next sync. A device connecting to Drive for the first time afterwards keeps its data and uploads it. You can also have the *Trade Journal Screenshots* folder moved to the Drive trash, where it can be restored for 30 days.
 
 ### One-time setup: a Google OAuth client ID
 
