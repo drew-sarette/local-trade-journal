@@ -169,8 +169,8 @@ export const STATS: StatItem[] = [
   {
     id: 'streaks',
     group: 'risk',
-    title: 'Streaks',
-    text: 'Most winning and most losing trades in a row, and the streak you are on now, in the order trades were closed. A breakeven trade ends a streak.',
+    title: 'Longest streaks',
+    text: 'Your longest winning streak (most winning trades in a row) and longest losing streak (most losing trades in a row), and the streak you are on now, in the order trades were closed. A breakeven trade ends a streak.',
   },
   {
     id: 'maxRunup',

@@ -105,7 +105,6 @@ function DaysSummary({ rows, unit }: { rows: TradeRow[]; unit: Unit }) {
     return { days, s: daySummary(days), streak: dayStreaks(days) };
   }, [rows, unit]);
   if (days.length === 0) return null;
-  const n = (k: number) => `${k} day${k === 1 ? '' : 's'}`;
   return (
     <div className="card days-summary">
       <span>
@@ -115,7 +114,10 @@ function DaysSummary({ rows, unit }: { rows: TradeRow[]; unit: Unit }) {
         Average day <strong className={pnlClass(s.avgDay)}>{amount(s.avgDay, unit)}</strong>
       </span>
       <span>
-        Longest streaks: <span className="win">{n(streak.longestGreen.length)} green</span> · <span className="loss">{n(streak.longestRed.length)} red</span>
+        Longest streaks: <span className="win">{streak.longestGreen.length} green {streak.longestGreen.length === 1 ? 'day' : 'days'}</span> ·{' '}
+        <span className="loss">
+          {streak.longestRed.length} red {streak.longestRed.length === 1 ? 'day' : 'days'}
+        </span>
       </span>
       {streak.current !== 0 && (
         <span>

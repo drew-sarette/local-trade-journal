@@ -25,6 +25,8 @@ import ScoreCard from '../components/ScoreCard';
 import CoachButton from '../components/CoachButton';
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** "1 win", "7 wins", "1 loss", "4 losses". */
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Stats for the trades matching the current filter (same URL filter as the trades list). */
 export default function StatsPage() {
@@ -66,9 +68,17 @@ export default function StatsPage() {
   const riskTiles: Tile[] = [
     {
       id: 'streaks',
-      label: 'Streaks',
-      value: `Best ${streak.longestWin} · Worst ${streak.longestLoss}`,
-      sub: streak.current === 0 ? 'last trade was breakeven' : `now ${Math.abs(streak.current)} ${streak.current > 0 ? 'won' : 'lost'} in a row`,
+      label: 'Longest streaks',
+      value: (
+        <>
+          <span className="win">{plural(streak.longestWin, 'win')}</span> · <span className="loss">{plural(streak.longestLoss, 'loss', 'losses')}</span>
+        </>
+      ),
+      sub: `in a row · ${
+        streak.current === 0
+          ? 'last trade was breakeven'
+          : `now ${streak.current > 0 ? plural(streak.current, 'win') : plural(-streak.current, 'loss', 'losses')} in a row`
+      }`,
     },
     { id: 'maxRunup', label: 'Max run-up', value: amount(runup?.amount ?? 0, unit), className: runup?.amount ? 'win' : '', sub: 'largest rise from a low' },
     { id: 'avgR', label: 'Average R', value: s.avgR === null ? '—' : `${s.avgR.toFixed(2)}R`, sub: `${s.rCount} trade${s.rCount === 1 ? '' : 's'} with a stop` },
@@ -324,7 +334,7 @@ interface Tile {
   /** Stat id in statsCatalog.ts (for the ⓘ help and the show/hide setting). */
   id: string;
   label: string;
-  value: string;
+  value: ReactNode;
   className?: string;
   sub?: string;
 }
