@@ -168,7 +168,7 @@ This is optional. When it is on, the journal syncs between browsers and computer
   The top bar shows the status.
 - **How it merges:** record by record. When the same record was changed on two devices, the most recent change wins. Deletions sync too. Trades themselves aren't synced: each device rebuilds them from the synced fills.
 - **Settings that sync:** timezone, default fee, the Points/$ choice and the AI coach prompts. Settings about this browser, such as the last backup date and storage status, are not synced.
-- **Sign-in expiry:** Google sign-ins in the browser last about an hour. When yours runs out, the top bar shows **Drive: reconnect**. Click **Reconnect** in Settings; this usually needs no password.
+- **Sign-in expiry:** Google sign-ins in the browser last about an hour. When yours runs out, the top bar shows **Drive: reconnect**. Click it to sign in again right where you are (Google's sign-in window opens; you stay on the page). This usually needs no password. The Dashboard reminder and Settings have the same Reconnect button.
 - **Restoring a backup:** with sync connected, a restored backup is merged with the copy in Drive.
 - **Delete all data** (Settings → Danger zone), with sync connected, works one of two ways:
   - *This browser only:* this browser also disconnects from Drive, because otherwise the next sync would bring the data back. The copy in Drive is kept.

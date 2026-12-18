@@ -1795,3 +1795,23 @@ a.quiet-link:hover {
 main:has(.coach-fab-wrap) {
   padding-bottom: 88px;
 }
+
+/* The top bar's "Drive: reconnect" is a button that looks like the other sync statuses. */
+button.sync-reconnect {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.reconnect-error {
+  margin-left: 6px;
+}
+.sync-reconnect + .reconnect-error {
+  display: inline-block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}

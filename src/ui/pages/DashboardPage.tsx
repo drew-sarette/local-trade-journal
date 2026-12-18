@@ -4,6 +4,7 @@
  * leaks), what still needs reviewing, the last trading days, accounts (with more than
  * one), and the state of your data.
  */
+import { ReconnectButton } from '../components/DriveSync';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -371,7 +372,7 @@ function DataStatus({ lastImport, lastBackup, tz }: { lastImport: string | null;
   else if (sync.connected && sync.needsSignIn)
     problems.push(
       <>
-        Google Drive needs you to sign in again. <Link to="/settings">Reconnect in Settings</Link>
+        Google Drive needs you to sign in again. <ReconnectButton className="link" />
       </>,
     );
   if (backupStale)

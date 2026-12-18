@@ -2,10 +2,10 @@
  * Settings card for Google Drive: client ID, connect/disconnect, sync status.
  * Plus SyncIndicator, the small status shown in the top bar.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { formatInZone } from '../../domain/time';
-import { BUILT_IN_CLIENT_ID, getClientId, setClientId } from '../../sync/googleAuth';
+import { BUILT_IN_CLIENT_ID, getClientId, loadGoogleIdentity, setClientId } from '../../sync/googleAuth';
 import { clientIdChanged, connectDrive, disconnectDrive, reconnectDrive, syncNow } from '../../sync/syncManager';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import { useSettings } from '../hooks';
@@ -108,15 +108,52 @@ export function DriveSyncSection() {
   );
 }
 
-/** Top-bar status: only shown once Drive is connected. Links to Settings. */
+/**
+ * Reconnect Google Drive in place, without leaving the page: the click opens Google's
+ * sign-in popup straight away. The Google script is loaded beforehand, because browsers
+ * only allow a popup that opens right after a click.
+ */
+export function ReconnectButton({ className, label = 'Reconnect' }: { className?: string; label?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    loadGoogleIdentity().catch(() => {}); // a failure shows up on click
+  }, []);
+
+  async function reconnect() {
+    setBusy(true);
+    setError(null);
+    try {
+      await reconnectDrive();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className={className} disabled={busy} onClick={() => void reconnect()} title={error ?? 'Sign in to Google again to keep syncing'}>
+        {busy ? 'Reconnecting…' : label}
+      </button>
+      {error && (
+        <span className="loss small reconnect-error" role="alert" title={error}>
+          {error}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Top-bar status: only shown once Drive is connected. Links to Settings, except Reconnect, which works in place. */
 export function SyncIndicator() {
   const s = useSyncStatus();
   if (!s.connected) return null;
+  if (!s.error && s.needsSignIn) return <ReconnectButton className="sync-indicator sync-reconnect small loss" label="☁ Drive: reconnect" />;
   const [text, cls] = s.error
     ? ['Sync error', 'loss']
-    : s.needsSignIn
-      ? ['Drive: reconnect', 'loss']
-      : s.syncing
+    : s.syncing
         ? ['Syncing…', 'muted']
         : s.localChanges
           ? ['Not synced yet', 'muted']
