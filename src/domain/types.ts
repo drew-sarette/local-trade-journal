@@ -118,6 +118,17 @@ export interface Day extends BaseRecord {
   lossLimit?: number | null;
   /** Daily profit target in dollars (net of fees); null/missing = none. */
   profitTarget?: number | null;
+  /**
+   * The day-checklist items ticked on this day, each with its wording at the time, so a past
+   * day still shows what was ticked after the item is renamed or removed from the checklist.
+   */
+  checklist?: ChecklistItem[];
+}
+
+/** An item of the day checklist (edited in Settings → Day checklist). */
+export interface ChecklistItem {
+  id: string;
+  label: string;
 }
 
 /** A key level on a given day, e.g. "PDH" or "VWAP" (name only, no price). */

@@ -91,6 +91,7 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
 - **Trades:** a sortable table with filters for date, **instrument**, direction, setup, grade, level, tags (any/all) and winners/losers. Filters live in the URL, so the browser's Back button and bookmarks keep them. An **instrument** combines all sizes and expiries of a product: NQ, MNQ and NNQ are all *NQ* (likewise ES/MES, YM/MYM, RTY/M2K, CL/MCL, GC/MGC). The Instrument column still shows the exact contract you traded, such as MNQZ6.
 - **Days:** each day's P&L as a **month calendar** (the default) with a total per week and for the month, or as a list. Each day has a page with its **day journal entry**, one card with:
   - **Day P&L against your limits:** type a **loss limit** and a **profit target** for the day, in dollars net of fees (each day has its own; leave them empty if you don't use them). The day's net $ P&L is shown against both, with a bar for each, and a warning when you are close to the loss limit (80% used), past it, or at the target.
+  - The **day checklist** (edited in Settings), with a count of items ticked.
   - **Day tags** and **notes**, with *Insert template* for Plan / Execution / Lessons headings, and the *Reviewed* box.
   - **Screenshots.**
 
@@ -145,6 +146,7 @@ The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown a
   - **Default fee per contract**, used only when the export has no commission.
 - **Contracts:** point value and tick size per product root. Changing a point value recalculates P&L.
 - **Setups, grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day.
+- **Day checklist:** the items ticked on each day's journal entry, e.g. your pre-market routine. It starts with five common items. Removing an item keeps it on the past days where it was ticked.
 - **Storage:** whether the browser granted persistent storage.
 - **Backup:** see below.
 - **AI coach prompts:** the prompts listed by the ✦ AI coach button on Trade stats. Four come built in (Coach review, Find my leaks, Plan next week, Review my notes). Edit them, add your own (a name and what you want the AI to do with your data), reorder or delete them; *Restore built-in prompts* puts the built-in ones back as they were and keeps yours. Prompts sync like other settings.

@@ -4,6 +4,7 @@
  */
 import { newBase, nowIso, seedIdFor } from '../domain/ids';
 import { browserTimeZone } from '../domain/time';
+import type { ChecklistItem } from '../domain/types';
 import { SCHEMA_VERSION, type JournalDB } from './schema';
 
 export interface TagBreakdownConfig {
@@ -40,8 +41,19 @@ export interface Settings {
   coachPrompts: CoachPrompt[] | null;
   /** What the coach export includes; missing fields use DEFAULT_COACH_OPTIONS. */
   coachOptions: { includeNotes?: boolean; includeTrades?: boolean; maxTrades?: number };
+  /** The day checklist, in order, ticked on each day's journal entry. */
+  dayChecklist: ChecklistItem[];
   schemaVersion: number;
 }
+
+/** The starter day checklist of a new journal. */
+export const DEFAULT_DAY_CHECKLIST: ChecklistItem[] = [
+  { id: 'default-calendar', label: 'Checked the economic calendar' },
+  { id: 'default-levels', label: 'Marked key levels' },
+  { id: 'default-limits', label: 'Set loss limit and profit target' },
+  { id: 'default-plan', label: 'Followed my plan' },
+  { id: 'default-review', label: 'Reviewed my trades' },
+];
 
 export const SETTING_DEFAULTS: Settings = {
   displayTimeZone: browserTimeZone(),
@@ -71,6 +83,7 @@ export const SETTING_DEFAULTS: Settings = {
   tagBreakdowns: [{ id: 'tags-1', group: 'all' }],
   coachPrompts: null,
   coachOptions: {},
+  dayChecklist: DEFAULT_DAY_CHECKLIST,
   schemaVersion: SCHEMA_VERSION,
 };
 

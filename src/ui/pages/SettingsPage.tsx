@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { CoachPromptsSection } from '../components/CoachPromptsSettings';
+import { DayChecklistSection } from '../components/DayChecklistSettings';
 import { DangerZoneSection } from '../components/DangerZone';
 import { DriveSyncSection } from '../components/DriveSync';
 import { GradeManager, NamedListManager } from '../components/ListManagers';
@@ -36,6 +37,7 @@ export default function SettingsPage() {
           help='Reusable names for daily key levels, e.g. "PDH", "VWAP", "ONL".'
         />
         <TagManager />
+        <DayChecklistSection />
         <StatsDisplaySection />
         <CoachPromptsSection />
         <DangerZoneSection />

@@ -1436,6 +1436,24 @@ p.with-tip {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.checklist-item.is-checked > span:first-of-type {
+  color: var(--muted);
+  text-decoration: line-through;
+}
 .day-entry-shots {
   display: flex;
   flex-direction: column;

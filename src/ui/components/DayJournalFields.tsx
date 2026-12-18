@@ -1,7 +1,8 @@
-/** Day tags and notes of one day: used on the Day page and in the Dashboard's "Today's journal". */
+/** Day checklist, tags and notes of one day: used on the Day page and in the Dashboard's "Today's journal". */
 import { updateDay } from '../../db/days';
 import { db } from '../../db/schema';
 import type { Day } from '../../domain/types';
+import DayChecklist from './DayChecklist';
 import { AutoSaveTextarea } from './fields';
 import TagInput from './TagInput';
 
@@ -18,6 +19,7 @@ interface Props {
 export default function DayJournalFields({ date, day, rows = 8 }: Props) {
   return (
     <>
+      <DayChecklist date={date} day={day} />
       <label className="stack-tight">
         Day tags
         <TagInput value={day?.tagIds ?? []} onChange={(tagIds) => updateDay(db, date, { tagIds })} />
