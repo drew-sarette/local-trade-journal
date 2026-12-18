@@ -15,7 +15,7 @@ export default function DayChecklist({ date, day }: { date: string; day: Day | n
       onToggle={(item, checked) => void setChecklistItem(db, date, item, checked)}
       emptyText="No checklist items. Add some in Settings."
       action={
-        <Link to="/settings#day-checklist" className="small">
+        <Link to="/settings/day-checklist" className="small">
           Edit checklist
         </Link>
       }

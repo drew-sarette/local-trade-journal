@@ -152,7 +152,7 @@ export default function CoachButton({ data, rows, filter, unit, tz }: Props) {
             <p className="muted small">Account names are never included.</p>
           </details>
 
-          <Link className="small" to="/settings#coach-prompts" onClick={() => setOpen(false)}>
+          <Link className="small" to="/settings/coach-prompts" onClick={() => setOpen(false)}>
             Edit prompts…
           </Link>
         </div>

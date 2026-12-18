@@ -159,7 +159,7 @@ export function SyncIndicator() {
           ? ['Not synced yet', 'muted']
           : ['Synced', 'muted'];
   return (
-    <Link to="/settings" className={`sync-indicator small ${cls}`} title={s.error ?? (s.email ? `Google Drive: ${s.email}` : undefined)}>
+    <Link to="/settings/backup-sync" className={`sync-indicator small ${cls}`} title={s.error ?? (s.email ? `Google Drive: ${s.email}` : undefined)}>
       ☁ {text}
     </Link>
   );

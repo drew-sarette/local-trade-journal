@@ -141,6 +141,8 @@ The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown a
 
 ### 6. Settings
 
+Settings has a sidebar of topics grouped into Trading, Journal, Stats and Data; pick one to see and edit just that topic. *Find a setting…* narrows the sidebar by name or by what's inside (try "timezone" or "fee"); Enter opens the first match. Each topic has its own address, such as `/settings/playbooks`.
+
 - **General**
   - **Display timezone** for times, and for which calendar day a trade belongs to (by its entry time).
   - **Default fee per contract**, used only when the export has no commission.

@@ -58,6 +58,7 @@ export default function App() {
               <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
               <Route path="/import" element={<ImportPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/:topic" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </Suspense>

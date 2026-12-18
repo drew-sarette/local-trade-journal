@@ -370,7 +370,7 @@ function PlaybookPanel({ playbook, ticked, onToggle }: { playbook: Setup; ticked
         onToggle={onToggle}
         emptyText="This playbook has no checklist yet."
         action={
-          <Link to={`/settings#playbook-${playbook.id}`} className="small">
+          <Link to={`/settings/playbooks#playbook-${playbook.id}`} className="small">
             Edit playbook
           </Link>
         }

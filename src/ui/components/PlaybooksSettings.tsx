@@ -3,7 +3,7 @@
  * ticked on every trade using it. Playbooks are stored in the `setups` table (their earlier
  * name); archived ones stay on old trades but are hidden from the trade's picker.
  *
- * A link to /settings#playbook-<id> opens and scrolls to that playbook.
+ * A link to /settings/playbooks#playbook-<id> opens and scrolls to that playbook.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';

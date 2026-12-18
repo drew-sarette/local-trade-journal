@@ -366,7 +366,7 @@ function DataStatus({ lastImport, lastBackup, tz }: { lastImport: string | null;
   if (sync.connected && sync.error)
     problems.push(
       <>
-        Google Drive sync failed. <Link to="/settings">Check Settings</Link>
+        Google Drive sync failed. <Link to="/settings/backup-sync">Check Settings</Link>
       </>,
     );
   else if (sync.connected && sync.needsSignIn)
@@ -379,7 +379,7 @@ function DataStatus({ lastImport, lastBackup, tz }: { lastImport: string | null;
     problems.push(
       <>
         {lastBackup ? `Last backup ${when(lastBackup)}.` : 'No backup yet.'} Your data only lives in this browser:{' '}
-        <Link to="/settings">export a backup or connect Google Drive</Link>
+        <Link to="/settings/backup-sync">export a backup or connect Google Drive</Link>
       </>,
     );
 
