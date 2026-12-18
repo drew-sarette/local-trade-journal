@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { describeWithSamples, readSample } from '../test/samples';
 import { backupFileName, checkBackup, decodeRow, deleteAllData, encodeRow, exportDatabase, restoreBackup, tableCounts } from './backup';
 import { updateDay } from './days';
 import { importTradovateFiles } from './importService';
@@ -9,7 +9,7 @@ import { JournalDB } from './schema';
 import { setSetting } from './settings';
 import { findOrCreateTag } from './tags';
 
-const fillsCsv = readFileSync(new URL('../../samples/Fills.csv', import.meta.url), 'utf8');
+const fillsCsv = readSample('Fills.csv');
 
 let db: JournalDB;
 const extraDbs: JournalDB[] = [];
@@ -40,7 +40,7 @@ async function snapshot(d: JournalDB) {
   return out;
 }
 
-describe('backup', () => {
+describeWithSamples('backup', () => {
   it('export → JSON text → import into another database gives identical data', async () => {
     const text = JSON.stringify(await exportDatabase(db));
     const target = await freshDb();

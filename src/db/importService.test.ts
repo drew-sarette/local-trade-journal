@@ -1,12 +1,12 @@
 // fake-indexeddb provides an in-memory IndexedDB so the database code can run in tests.
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { itWithSamples, readSample } from '../test/samples';
 import { JournalDB } from './schema';
 import { importTradovateFiles, regroupAllTrades } from './importService';
 import { setSetting } from './settings';
 
-const fillsCsv = readFileSync(new URL('../../samples/Fills.csv', import.meta.url), 'utf8');
+const fillsCsv = readSample('Fills.csv');
 const lines = fillsCsv.trimEnd().split(/\r?\n/);
 const header = lines[0];
 const rows = lines.slice(1);
@@ -25,7 +25,7 @@ afterEach(async () => {
 const useFileAccount = { accountOverride: null };
 
 describe('importTradovateFiles', () => {
-  it('imports the sample and builds trades', async () => {
+  itWithSamples('imports the sample and builds trades', async () => {
     const s = await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     expect(s).toMatchObject({ fillsRead: 279, newFills: 279, duplicatesSkipped: 0, tradesUpdated: 0, tradesRemoved: 0 });
     expect(s.detectedOffset).toBe('UTC-6');
@@ -35,7 +35,7 @@ describe('importTradovateFiles', () => {
     expect(await db.importBatches.count()).toBe(1);
   });
 
-  it('re-importing the same file changes nothing', async () => {
+  itWithSamples('re-importing the same file changes nothing', async () => {
     await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     const before = await db.trades.toArray();
 
@@ -44,7 +44,7 @@ describe('importTradovateFiles', () => {
     expect(await db.trades.toArray()).toEqual(before);
   });
 
-  it('two overlapping halves give the same trades as the whole file', async () => {
+  itWithSamples('two overlapping halves give the same trades as the whole file', async () => {
     const first = csvOf(rows.slice(0, 180));
     const second = csvOf(rows.slice(120));
     await importTradovateFiles(db, [{ name: 'a.csv', text: first }], useFileAccount);
@@ -63,7 +63,7 @@ describe('importTradovateFiles', () => {
     expect(strip(split)).toEqual(strip(expected));
   });
 
-  it('applies an account override (blank allowed)', async () => {
+  itWithSamples('applies an account override (blank allowed)', async () => {
     await importTradovateFiles(db, [{ name: 'Fills.csv', text: csvOf(rows.slice(0, 2)) }], { accountOverride: '' });
     const fills = await db.fills.toArray();
     expect(fills.map((f) => f.account)).toEqual(['', '']);
@@ -71,14 +71,14 @@ describe('importTradovateFiles', () => {
     expect(trade.key).toBe('|MESZ6|713136051368');
   });
 
-  it('reports a wrong report type instead of importing', async () => {
-    const perf = readFileSync(new URL('../../samples/Performance(1).csv', import.meta.url), 'utf8');
+  itWithSamples('reports a wrong report type instead of importing', async () => {
+    const perf = readSample('Performance(1).csv');
     const s = await importTradovateFiles(db, [{ name: 'Performance.csv', text: perf }], useFileAccount);
     expect(s.fillsRead).toBe(0);
     expect(s.warnings[0]).toContain('Performance');
   });
 
-  it('assigns trades to calendar days in the display timezone', async () => {
+  itWithSamples('assigns trades to calendar days in the display timezone', async () => {
     await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     // Fill 713136054680 is 20:57 CT on 12/10 (02:57 UTC on 12/11).
     const evening = await db.trades.where('key').equals('DEMO7345243|NQZ6|713136054680').first();
@@ -92,7 +92,7 @@ describe('importTradovateFiles', () => {
     expect(moved?.tradingDate).toBe('2026-12-11');
   });
 
-  it('uses the default fee when a fill has no commission', async () => {
+  itWithSamples('uses the default fee when a fill has no commission', async () => {
     await setSetting(db, 'defaultFeePerContract', 0.5);
     const noFees = csvOf(rows.slice(0, 2)).replace(/,0\.39(\r?\n|$)/g, ',$1');
     await importTradovateFiles(db, [{ name: 'x.csv', text: noFees }], useFileAccount);

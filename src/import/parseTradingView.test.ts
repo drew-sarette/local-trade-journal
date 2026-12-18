@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { describeWithSamples, readSample } from '../test/samples';
 import { parseTradingViewBars, rootFromTradingViewFileName } from './parseTradingView';
 
 const SAMPLE = 'CME_MINI_NQ1!, 1.csv';
-const sample = readFileSync(new URL(`../../samples/${SAMPLE}`, import.meta.url), 'utf8');
+const sample = readSample(SAMPLE);
 
-describe('parseTradingViewBars on the sample', () => {
+describeWithSamples('parseTradingViewBars on the sample', () => {
   const r = parseTradingViewBars(sample);
 
   it('reads all bars without problems', () => {

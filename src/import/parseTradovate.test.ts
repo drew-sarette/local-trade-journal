@@ -1,13 +1,13 @@
-import { readFileSync } from 'node:fs';
 import Papa from 'papaparse';
 import { describe, expect, it } from 'vitest';
+import { describeWithSamples, itWithSamples, readSample } from '../test/samples';
 import { groupFills } from '../domain/grouping';
 import { DEFAULT_CONTRACT_SPECS } from '../domain/contracts';
 import { parseTradovateFills } from './parseTradovate';
 
-const sample = (name: string) => readFileSync(new URL(`../../samples/${name}`, import.meta.url), 'utf8');
+const sample = readSample;
 
-describe('parseTradovateFills on samples/Fills.csv', () => {
+describeWithSamples('parseTradovateFills on samples/Fills.csv', () => {
   const result = parseTradovateFills(sample('Fills.csv'), 'America/Chicago');
 
   it('reads every fill without warnings', () => {
@@ -63,7 +63,7 @@ describe('parseTradovateFills on samples/Fills.csv', () => {
 });
 
 describe('parseTradovateFills: other files and edge cases', () => {
-  it.each([
+  itWithSamples.each([
     ['Performance(1).csv', 'Performance'],
     ['Orders(1).csv', 'Orders'],
     ['Position History.csv', 'Position History'],

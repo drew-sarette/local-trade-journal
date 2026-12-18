@@ -1,7 +1,7 @@
 // Two "devices" (two in-memory databases) syncing through a fake Google Drive.
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describeWithSamples, itWithSamples, readSample } from '../test/samples';
 import { checkBackup } from './backup';
 import { deleteTrades } from './deletion';
 import { importTradovateFiles } from './importService';
@@ -11,7 +11,7 @@ import { getSetting, setSetting } from './settings';
 import { parseSyncFile, syncWithDrive, wipedSyncFile, type SyncDrive, type SyncFileRef, type SyncMemory } from './sync';
 import { findOrCreateTag } from './tags';
 
-const fillsCsv = readFileSync(new URL('../../samples/Fills.csv', import.meta.url), 'utf8');
+const fillsCsv = readSample('Fills.csv');
 
 /** In-memory stand-in for the sync file in Drive's app folder. */
 class FakeDrive implements SyncDrive {
@@ -70,7 +70,7 @@ const syncA = async (changed = true) => (memA = (await syncWithDrive(a, drive, m
 const syncB = async (changed = true) => (memB = (await syncWithDrive(b, drive, memB, changed)).memory);
 
 describe('syncWithDrive', () => {
-  it('first sync creates the file; another device gets everything and rebuilds trades', async () => {
+  itWithSamples('first sync creates the file; another device gets everything and rebuilds trades', async () => {
     await setSetting(a, 'displayTimeZone', 'America/Chicago');
     await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
     const tradeId = (await a.trades.toArray())[0].id;
@@ -155,7 +155,7 @@ describe('syncWithDrive', () => {
     expect(checkBackup(a, drive.file!.content).counts.tags).toBe(1);
   });
 
-  it('a deleted trade is deleted on the other device too', async () => {
+  itWithSamples('a deleted trade is deleted on the other device too', async () => {
     await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
     await syncA();
     await syncB(false);
@@ -170,7 +170,7 @@ describe('syncWithDrive', () => {
     expect((await b.trades.get(trade.id))?.deleted).toBe(true);
   });
 
-  describe('wiping everywhere', () => {
+  describeWithSamples('wiping everywhere', () => {
     /** What "Delete all data" with the Drive option does on device A. */
     async function wipeFromA() {
       const { content, wipeId } = wipedSyncFile();

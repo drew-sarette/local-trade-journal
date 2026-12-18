@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { describeWithSamples, readSample } from '../test/samples';
 import { updateDay } from './days';
 import { importTradovateFiles } from './importService';
 import { updateJournal } from './journal';
@@ -8,7 +8,7 @@ import { reviewedDates, setDayReviewed, setTradeReviewed } from './review';
 import { JournalDB } from './schema';
 import { setSetting } from './settings';
 
-const fillsCsv = readFileSync(new URL('../../samples/Fills.csv', import.meta.url), 'utf8');
+const fillsCsv = readSample('Fills.csv');
 
 let db: JournalDB;
 beforeEach(async () => {
@@ -21,7 +21,7 @@ afterEach(async () => {
   await db.delete();
 });
 
-describe('review', () => {
+describeWithSamples('review', () => {
   it('ticks and unticks a trade without touching its journal', async () => {
     const id = (await db.trades.toArray())[0].id;
     await updateJournal(db, id, { notes: 'keep me' });

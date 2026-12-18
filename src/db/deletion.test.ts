@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { describeWithSamples, readSample } from '../test/samples';
 import { updateDay } from './days';
 import { deleteDay, deleteTrades, linkedTrades, tradesOnDate } from './deletion';
 import { importTradovateFiles } from './importService';
@@ -9,7 +9,7 @@ import { JournalDB } from './schema';
 import { addScreenshot } from './screenshots';
 import { setSetting } from './settings';
 
-const fillsCsv = readFileSync(new URL('../../samples/Fills.csv', import.meta.url), 'utf8');
+const fillsCsv = readSample('Fills.csv');
 const importSample = () => importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
 const aliveTrades = async () => (await db.trades.toArray()).filter((t) => !t.deleted);
 
@@ -30,7 +30,7 @@ async function standaloneTrade() {
   throw new Error('no standalone trade in the sample');
 }
 
-describe('deleteTrades', () => {
+describeWithSamples('deleteTrades', () => {
   it('deletes the trade, its fills, journal and screenshots; other trades stay', async () => {
     const before = await aliveTrades();
     const trade = await standaloneTrade();
@@ -82,7 +82,7 @@ describe('deleteTrades', () => {
   });
 });
 
-describe('deleteDay', () => {
+describeWithSamples('deleteDay', () => {
   it("deletes the day's journal but keeps its trades", async () => {
     const date = (await aliveTrades())[0].tradingDate;
     const tradeCount = (await tradesOnDate(db, date)).length;
