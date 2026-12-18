@@ -15,7 +15,7 @@ export interface StatHelp {
   formula?: string;
 }
 
-export type StatGroup = 'summary' | 'charts' | 'breakdowns' | 'risk';
+export type StatGroup = 'summary' | 'process' | 'charts' | 'breakdowns' | 'risk';
 
 export interface StatItem extends StatHelp {
   id: string;
@@ -25,6 +25,7 @@ export interface StatItem extends StatHelp {
 /** In the order they appear on the page. */
 export const GROUP_TITLES: Record<StatGroup, string> = {
   summary: 'Summary',
+  process: 'Process',
   charts: 'Charts and pies',
   breakdowns: 'Breakdowns',
   risk: 'Consistency and risk',
@@ -79,6 +80,34 @@ export const STATS: StatItem[] = [
     group: 'summary',
     title: 'Highlights',
     text: 'Your best and worst playbook, tag, hour and weekday by P&L, and the tag that shows up far more on losing trades than on winners. Only groups with at least 10 closed trades count, so one lucky trade can’t make the list.',
+  },
+
+  // ---------- process: did you follow your playbook? ----------
+  {
+    id: 'processGrid',
+    group: 'process',
+    title: 'Good and bad trades',
+    text: 'A reviewed trade followed its playbook when it has one and every item of its checklist is ticked; otherwise it didn’t. Crossed with win or loss, that gives good wins, good losses (the cost of doing business), bad wins (luck rewarding a habit) and bad losses. Trades count once you tick Reviewed; a playbook without a checklist leaves its trades unrated. Click a box to see its trades.',
+    formula: 'process rate = trades that followed ÷ rated trades;  expectancy = net P&L ÷ trades, for each side',
+  },
+  {
+    id: 'processSkipped',
+    group: 'process',
+    title: 'Skipped checklist items',
+    text: 'Which checklist items you skip most, and what the trades where you skipped them made. Fix the costliest one first. “No playbook chosen” counts reviewed trades without a playbook.',
+    formula: 'skip rate = trades where the item was not ticked ÷ rated trades whose checklist had it',
+  },
+  {
+    id: 'processByPlaybook',
+    group: 'process',
+    title: 'Process by playbook',
+    text: 'For each playbook: how often you follow it, and what it makes when you do and when you don’t. Losing even when followed points at the playbook; often not followed points at discipline. A verdict needs at least 5 rated trades. Click a row to see its trades.',
+  },
+  {
+    id: 'processOverTime',
+    group: 'process',
+    title: 'Process rate over time',
+    text: 'The share of rated trades that followed their playbook, per week (by trade date). Click a week to see its trades.',
   },
 
   // ---------- charts and pies ----------

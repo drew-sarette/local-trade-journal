@@ -76,6 +76,13 @@ export function buildColumns(data: JournalData, timeZone: string, unit: Unit): C
       render: (r) => (r.setupId ? data.setupById.get(r.setupId)?.name : ''),
     },
     {
+      id: 'process',
+      label: 'Process',
+      // Followed first, then broken; trades not rated yet go last.
+      sortValue: (r) => (r.process === 'followed' ? 0 : r.process === 'broken' ? 1 : null),
+      render: (r) => <ProcessMark row={r} />,
+    },
+    {
       id: 'grade',
       label: 'Grade',
       sortValue: (r) => (r.gradeId ? (data.gradeById.get(r.gradeId)?.sortOrder ?? null) : null),
@@ -171,5 +178,17 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
       </table>
       {shown.length === 0 && emptyText && <p className="muted">{emptyText}</p>}
     </div>
+  );
+}
+
+/** A trade's process: ✓ followed its playbook, ✗ didn't (with what was skipped on hover), blank when not rated. */
+export function ProcessMark({ row }: { row: TradeRow }) {
+  if (row.process === 'followed') return <span className="process-mark followed" title="Followed its playbook: every checklist item ticked">✓ Followed</span>;
+  if (row.process !== 'broken') return null;
+  const why = row.setupId ? `Skipped: ${row.skippedItems.map((i) => i.label).join(', ')}` : 'No playbook chosen';
+  return (
+    <span className="process-mark broken" title={why}>
+      ✗ {row.setupId ? `${row.skippedItems.length} skipped` : 'No playbook'}
+    </span>
   );
 }

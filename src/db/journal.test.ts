@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setManualExcursion, setTradeChecklistItem, updateJournal } from './journal';
+import { setManualExcursion, setTradeChecklistItem, setTradePlaybook, setTradeReviewed, updateJournal } from './journal';
+import { changePlaybookChecklist, createNamed } from './lists';
 import { JournalDB } from './schema';
 
 let db: JournalDB;
@@ -36,6 +37,27 @@ describe('setTradeChecklistItem', () => {
     expect((await db.tradeJournals.get('t1'))?.checklist).toEqual(expect.arrayContaining([a, b]));
     await setTradeChecklistItem(db, 't1', a, false);
     expect((await db.tradeJournals.get('t1'))?.checklist).toEqual([b]);
+  });
+});
+
+describe('checklist snapshot', () => {
+  it('saves the playbook checklist when ticking or reviewing, and clears it with the playbook', async () => {
+    const id = await createNamed(db, 'setups', 'ORB');
+    const a = { id: 'a', label: 'Retest' };
+    await changePlaybookChecklist(db, id, () => [a]);
+    await setTradePlaybook(db, 't1', id);
+    await setTradeReviewed(db, 't1', true);
+    expect((await db.tradeJournals.get('t1'))?.checklistSnapshot).toEqual([a]);
+
+    // An item added later is not part of the snapshot until the trade is ticked or reviewed again.
+    const b = { id: 'b', label: 'Stop under range' };
+    await changePlaybookChecklist(db, id, (list) => [...list, b]);
+    expect((await db.tradeJournals.get('t1'))?.checklistSnapshot).toEqual([a]);
+    await setTradeChecklistItem(db, 't1', a, true);
+    expect((await db.tradeJournals.get('t1'))?.checklistSnapshot).toEqual([a, b]);
+
+    await setTradePlaybook(db, 't1', null);
+    expect(await db.tradeJournals.get('t1')).toMatchObject({ setupId: null, checklist: [], checklistSnapshot: null });
   });
 });
 

@@ -803,6 +803,13 @@ label.button.disabled {
 .chart-bar-loss {
   fill: var(--loss);
 }
+.chart-bar-rate {
+  fill: var(--accent);
+}
+.chart-target {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
 .chart-tooltip {
   position: absolute;
   pointer-events: none;
@@ -1522,6 +1529,82 @@ p.with-tip {
   margin: 0;
   white-space: pre-wrap;
   color: var(--muted);
+}
+.process-mark {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.process-mark.followed {
+  color: var(--win);
+}
+.process-mark.broken {
+  color: var(--loss);
+}
+/* Trade stats → Process: the 2×2 grid of good/bad wins and losses. */
+.process-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.process-grid-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.process-grid-row > .stat-label {
+  align-self: center;
+}
+.process-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.process-cell:hover:not(:disabled) {
+  background: var(--bg);
+}
+.process-cell.goodWin {
+  border-left-color: var(--win);
+}
+.process-cell.goodLoss {
+  border-left-color: color-mix(in srgb, var(--win) 45%, var(--border));
+}
+.process-cell.badWin {
+  border-left-color: color-mix(in srgb, var(--loss) 45%, var(--border));
+}
+.process-cell.badLoss {
+  border-left-color: var(--loss);
+}
+.process-cell-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.process-cell-count {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .process-grid-row {
+    grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.process-verdict {
+  margin: 0;
+}
+.process-verdict .process-mark {
+  white-space: normal;
 }
 .day-entry-shots {
   display: flex;

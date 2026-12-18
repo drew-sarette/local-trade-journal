@@ -3,12 +3,13 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
 import { deleteTrades, linkedTrades } from '../../db/deletion';
-import { EMPTY_JOURNAL, setManualExcursion, setTradeChecklistItem, updateJournal } from '../../db/journal';
+import { EMPTY_JOURNAL, setManualExcursion, setTradeChecklistItem, setTradePlaybook, updateJournal } from '../../db/journal';
 import { setTradeReviewed } from '../../db/review';
 import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
+import { judgeProcess } from '../../domain/process';
 import { excursionDollars, rMultiple } from '../../domain/tradeRows';
-import type { ChecklistItem, Fill, Setup, Trade } from '../../domain/types';
+import type { ChecklistItem, Fill, Setup, Trade, TradeJournal } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
 import { createNamed } from '../../db/lists';
 import { Checklist } from '../components/Checklist';
@@ -145,7 +146,7 @@ export default function TradeDetailPage() {
                   // The ticks belong to the old playbook's checklist, so they go with it.
                   const ticked = journal.checklist?.length ?? 0;
                   if (ticked > 0 && !confirm(`Change the playbook? The ${ticked} ticked checklist item(s) of the current one will be cleared.`)) return;
-                  save({ setupId, checklist: [] });
+                  void setTradePlaybook(db, trade.id, setupId);
                 }}
                 onCreate={(name) => createNamed(db, 'setups', name)}
                 newLabel="+ New playbook…"
@@ -160,6 +161,7 @@ export default function TradeDetailPage() {
           {playbook && (
             <PlaybookPanel playbook={playbook} ticked={journal.checklist ?? []} onToggle={(item, checked) => void setTradeChecklistItem(db, trade.id, item, checked)} />
           )}
+          <ProcessVerdict journal={data.journal} playbook={playbook} />
 
           <div className="field-grid">
             <label>
@@ -356,6 +358,22 @@ export function ReviewedBox({ reviewed, onChange }: { reviewed: boolean; onChang
       Reviewed
     </label>
   );
+}
+
+/** Whether this trade counts as following its playbook (see domain/process.ts), in one line. */
+function ProcessVerdict({ journal, playbook }: { journal: TradeJournal | null; playbook: Setup | null }) {
+  const { process, skipped } = judgeProcess(journal, playbook ?? undefined);
+  let text: ReactNode;
+  if (!journal?.reviewedAt) text = <span className="muted">Process: rated when you tick Reviewed.</span>;
+  else if (process === 'followed') text = <span className="process-mark followed">✓ Followed the playbook</span>;
+  else if (process === 'broken')
+    text = (
+      <span className="process-mark broken">
+        ✗ Didn't follow the playbook: {journal.setupId ? `${skipped.map((i) => i.label).join(', ')} not ticked` : 'no playbook chosen'}
+      </span>
+    );
+  else text = <span className="muted">Process: not rated, because this playbook has no checklist.</span>;
+  return <p className="small process-verdict">{text}</p>;
 }
 
 /** The trade's playbook: its description and its checklist, ticked for this trade. */

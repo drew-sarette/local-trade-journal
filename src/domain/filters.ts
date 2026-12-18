@@ -19,6 +19,7 @@ export interface TradeFilter {
   tagMode: 'any' | 'all';
   outcome: 'win' | 'loss' | null; // win: P&L > 0, loss: < 0 in the chosen unit (open trades excluded)
   review: 'reviewed' | 'unreviewed' | null; // the trade's "Reviewed" checkbox
+  process: 'followed' | 'broken' | 'unrated' | null; // whether it followed its playbook (domain/process.ts)
 }
 
 /** Whether a trade's "Reviewed" checkbox is ticked. */
@@ -40,6 +41,7 @@ export const EMPTY_FILTER: TradeFilter = {
   tagMode: 'any',
   outcome: null,
   review: null,
+  process: null,
 };
 
 /** Filter rows. Winners/losers are judged in `unit` (points before fees, or net dollars). */
@@ -62,6 +64,7 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
     if (f.outcome === 'win' && !(pnl !== null && pnl > 0)) return false;
     if (f.outcome === 'loss' && !(pnl !== null && pnl < 0)) return false;
     if (f.review && isReviewed(row) !== (f.review === 'reviewed')) return false;
+    if (f.process && (row.process ?? 'unrated') !== f.process) return false;
     return true;
   });
 }
@@ -84,6 +87,7 @@ export function filterToParams(f: TradeFilter, params = new URLSearchParams()): 
   set('dir', f.direction);
   set('outcome', f.outcome);
   set('review', f.review);
+  set('process', f.process);
   set('account', f.accounts.map((a) => a || NO_ACCOUNT_PARAM).join(','));
   set('tagMode', f.tagMode === 'all' ? 'all' : null);
   for (const [field, key] of Object.entries(LIST_PARAMS)) {
@@ -113,6 +117,7 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
     tagMode: params.get('tagMode') === 'all' ? 'all' : 'any',
     outcome: oneOf('outcome', ['win', 'loss'] as const),
     review: oneOf('review', ['reviewed', 'unreviewed'] as const),
+    process: oneOf('process', ['followed', 'broken', 'unrated'] as const),
   };
 }
 

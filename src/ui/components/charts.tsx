@@ -494,3 +494,88 @@ export function PeriodChart({ bars, unit, onOpen, height = 240 }: { bars: Period
     </div>
   );
 }
+
+// ---------- a rate (0–100%) per period ----------
+
+export interface RateBar {
+  key: string;
+  /** Short axis label, e.g. "12/07". */
+  label: string;
+  /** 0..1 */
+  rate: number;
+  title: string;
+  lines: string[];
+}
+
+/** A share per period as columns from 0 to 100%, with an optional dashed target line. Click a column to open it. */
+export function RateChart({ bars, onOpen, target, height = 220 }: { bars: RateBar[]; onOpen?: (key: string) => void; target?: number; height?: number }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  if (!bars.length) return null;
+
+  const plotW = Math.max(0, width - PAD.left - PAD.right);
+  const plotH = height - PAD.top - PAD.bottom;
+  const band = plotW / bars.length;
+  const barW = Math.min(24, band * 0.6);
+  const y = (v: number) => PAD.top + (1 - v) * plotH;
+  const labelEvery = Math.max(1, Math.ceil(44 / band));
+  const hovered = hover !== null ? bars[hover] : undefined;
+
+  return (
+    <div ref={ref} className="chart">
+      {width > 0 && (
+        <svg width={width} height={height} role="img" aria-label="Share per period">
+          <g className="chart-axis">
+            {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+              <g key={t}>
+                <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className={t === 0 ? 'chart-zero' : 'chart-grid'} />
+                <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
+                  {Math.round(t * 100)}%
+                </text>
+              </g>
+            ))}
+          </g>
+          {target !== undefined && <line x1={PAD.left} x2={width - PAD.right} y1={y(target)} y2={y(target)} className="chart-target" />}
+          {bars.map((b, k) => {
+            const cx = PAD.left + (k + 0.5) * band;
+            const top = y(b.rate);
+            return (
+              <g key={b.key}>
+                {b.rate > 0 && (
+                  <rect x={cx - barW / 2} width={barW} y={top} height={y(0) - top} rx={Math.min(4, barW / 2)} className="chart-bar-rate" opacity={hover !== null && hover !== k ? 0.6 : 1} />
+                )}
+                {(bars.length - 1 - k) % labelEvery === 0 && (
+                  <text x={cx} y={height - 8} textAnchor="middle" className="chart-axis-text">
+                    {b.label}
+                  </text>
+                )}
+                <rect
+                  x={cx - band / 2}
+                  width={band}
+                  y={PAD.top}
+                  height={plotH}
+                  fill="transparent"
+                  style={{ cursor: onOpen ? 'pointer' : undefined }}
+                  onPointerEnter={() => setHover(k)}
+                  onPointerLeave={() => setHover(null)}
+                  onClick={() => onOpen?.(b.key)}
+                />
+              </g>
+            );
+          })}
+        </svg>
+      )}
+      {hovered && hover !== null && (
+        <Tooltip x={PAD.left + (hover + 0.5) * band} y={y(hovered.rate)} width={width}>
+          <div className="muted">{hovered.title}</div>
+          <div>
+            <strong>{Math.round(hovered.rate * 100)}%</strong>
+          </div>
+          {hovered.lines.map((l) => (
+            <div key={l}>{l}</div>
+          ))}
+        </Tooltip>
+      )}
+    </div>
+  );
+}

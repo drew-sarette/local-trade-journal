@@ -132,6 +132,7 @@ describe('filter ⇄ URL', () => {
       tagMode: 'all',
       outcome: 'loss',
       review: 'unreviewed',
+      process: 'broken',
     };
     expect(paramsToFilter(filterToParams(f))).toEqual(f);
   });

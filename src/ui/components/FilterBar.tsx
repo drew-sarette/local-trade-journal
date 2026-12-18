@@ -6,7 +6,7 @@ import type { JournalData } from '../hooks';
 import MultiSelect from './MultiSelect';
 import { tagLabel } from './TagChip';
 
-export type HideableFilter = 'direction' | 'outcome' | 'review' | 'setup' | 'grade' | 'level';
+export type HideableFilter = 'direction' | 'outcome' | 'review' | 'process' | 'setup' | 'grade' | 'level';
 
 interface Props {
   data: JournalData;
@@ -75,6 +75,18 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel
           <option value="">Reviewed or not</option>
           <option value="unreviewed">Not reviewed</option>
           <option value="reviewed">Reviewed</option>
+        </select>
+      )}
+      {!hide.includes('process') && (
+        <select
+          value={filter.process ?? ''}
+          title="Followed: reviewed, with a playbook and its whole checklist ticked. See Trade stats → Process."
+          onChange={(e) => set('process', (e.target.value || null) as TradeFilter['process'])}
+        >
+          <option value="">Any process</option>
+          <option value="followed">Followed playbook</option>
+          <option value="broken">Didn't follow playbook</option>
+          <option value="unrated">Not rated yet</option>
         </select>
       )}
 

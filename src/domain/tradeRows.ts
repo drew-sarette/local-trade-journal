@@ -2,7 +2,8 @@
  * A TradeRow joins a trade with its journal entry and adds derived values (R, MAE/MFE in
  * dollars). Lists, filters and stats all work on TradeRows. Pure functions, no database.
  */
-import type { DayLevel, Trade, TradeJournal } from './types';
+import { judgeProcess, type Process } from './process';
+import type { ChecklistItem, DayLevel, Setup, Trade, TradeJournal } from './types';
 
 /**
  * How P&L and excursions are shown and counted.
@@ -37,6 +38,10 @@ export interface TradeRow {
   r: number | null;
   maeDollars: number | null;
   mfeDollars: number | null;
+  /** Whether the trade followed its playbook; null = not rated (see domain/process.ts). */
+  process: Process | null;
+  /** The playbook checklist items not ticked on a rated trade. */
+  skippedItems: ChecklistItem[];
 }
 
 export function buildTradeRows(
@@ -44,6 +49,7 @@ export function buildTradeRows(
   journals: TradeJournal[],
   pointValues: Map<string, number>,
   dayLevels: DayLevel[],
+  playbookById: Map<string, Setup> = new Map(),
 ): TradeRow[] {
   const journalById = new Map(journals.filter((j) => !j.deleted).map((j) => [j.id, j]));
   const levelNameByLevelId = new Map(dayLevels.filter((l) => !l.deleted).map((l) => [l.id, l.levelNameId]));
@@ -56,6 +62,7 @@ export function buildTradeRows(
       const levelNameIds = (journal?.levelIds ?? [])
         .map((id) => levelNameByLevelId.get(id))
         .filter((id): id is string => id !== undefined);
+      const judged = judgeProcess(journal, journal?.setupId ? playbookById.get(journal.setupId) : undefined);
       return {
         trade,
         journal,
@@ -69,6 +76,8 @@ export function buildTradeRows(
         r: rMultiple(trade, journal?.stopPrice ?? null, pointValue),
         maeDollars: excursionDollars(journal?.maePoints ?? null, trade, pointValue),
         mfeDollars: excursionDollars(journal?.mfePoints ?? null, trade, pointValue),
+        process: judged.process,
+        skippedItems: judged.skipped,
       };
     });
 }

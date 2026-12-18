@@ -18,6 +18,7 @@ import { useJournalData, useSettings, useTradeFilter, useUnit, type JournalData 
 import { helpFor, STATS } from '../statsCatalog';
 import { amount, hourLabel, pct, pf, ratio } from '../statFormat';
 import Highlights from '../components/Highlights';
+import ProcessStats from '../components/ProcessStats';
 import StatsLayout from '../components/StatsLayout';
 import StatTile from '../components/StatTile';
 import ScoreCard from '../components/ScoreCard';
@@ -124,6 +125,9 @@ export default function StatsPage() {
               </div>
             </section>
           )}
+
+          {/* Did you follow your playbook? */}
+          <ProcessStats data={data} rows={rows} unit={unit} shown={shown} drill={drill} />
 
           {/* Where does it come from? */}
           {(pies || tabs) && (

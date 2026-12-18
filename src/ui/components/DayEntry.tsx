@@ -91,9 +91,12 @@ export function DayTrades({ date, rows, data, unit, timeZone, title = 'Trades', 
   return (
     <section className="day-section">
       <div className="row spread">
-        <h2>
-          {title} {rows.length > 0 && <span className="muted">({rows.length})</span>}
-        </h2>
+        <div className="row">
+          <h2>
+            {title} {rows.length > 0 && <span className="muted">({rows.length})</span>}
+          </h2>
+          <DayProcess date={date} rows={rows} />
+        </div>
         {rows.length > 0 && (
           <div className="row">
             <strong className={pnlClass(total)}>{formatAmount(total, unit)}</strong>
@@ -189,6 +192,27 @@ function Meter({ used, of, tone, text }: { used: number; of: number; tone: 'win'
         <span className={`limit-fill ${tone}`} style={{ width: `${share * 100}%` }} />
       </span>
       <span className="muted small">{text}</span>
+    </span>
+  );
+}
+
+/** "Followed the playbook on 3 of 4 rated trades", linking to the trades that didn't. */
+function DayProcess({ date, rows }: { date: string; rows: TradeRow[] }) {
+  const rated = rows.filter((r) => r.trade.status === 'closed' && r.process !== null);
+  if (!rated.length) return null;
+  const followed = rated.filter((r) => r.process === 'followed').length;
+  const broken = rated.length - followed;
+  return (
+    <span className="small">
+      <span className={`process-mark ${broken ? 'broken' : 'followed'}`}>
+        {broken ? '✗' : '✓'} Followed the playbook on {followed} of {rated.length} rated trade{rated.length === 1 ? '' : 's'}
+      </span>
+      {broken > 0 && (
+        <>
+          {' · '}
+          <Link to={`/trades?${filterToParams({ ...dayFilter(date), process: 'broken' }).toString()}`}>see which</Link>
+        </>
+      )}
     </span>
   );
 }

@@ -11,6 +11,7 @@ import { dayLimitStatus } from '../../domain/dayLimits';
 import { dailyResults, daySummary, dayStreaks } from '../../domain/dayStats';
 import type { TradeFilter } from '../../domain/filters';
 import { entryHour, equityCurve, maxDrawdown } from '../../domain/performance';
+import { processByPlaybook, processSummary, QUADRANTS, skippedItems } from '../../domain/process';
 import { DURATION_BUCKETS, durationBucket, weekdayOf, WEEKDAYS } from '../../domain/reports';
 import { traderScore } from '../../domain/score';
 import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio, type Breakdown } from '../../domain/stats';
@@ -138,6 +139,35 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
     line();
   }
 
+  // ---------- process ----------
+  const proc = processSummary(rows, unit);
+  if (proc.rated > 0) {
+    line('## Process (did I follow my playbook?)');
+    line(
+      'A reviewed trade "followed" its playbook when it has one and every item of its checklist is ticked; otherwise it did not. Unreviewed trades, and playbooks without a checklist, are not rated.',
+    );
+    line(`- Process rate: ${pct(proc.rate)} (${proc.followed.trades} of ${proc.rated} rated trades followed; ${proc.unrated} closed trades not rated)`);
+    line(`- Expectancy when followed ${amt(proc.followed.expectancy)}, when not followed ${amt(proc.broken.expectancy)}`);
+    for (const q of QUADRANTS) {
+      const c = proc.cells[q.id];
+      line(`- ${q.label}: ${c.trades} trades, net ${amt(c.net)}, average ${amt(c.expectancy)}`);
+    }
+    const skipped = skippedItems(rows, unit, data.setupById).slice(0, 8);
+    if (skipped.length) {
+      line('- Most skipped checklist items (skipped on / rated trades that had it; net P&L of those trades):');
+      for (const i of skipped) line(`  - ${i.label}: ${i.stats.trades}/${i.applicable}; net ${amt(i.stats.net)}`);
+    }
+    const perPlaybook = processByPlaybook(rows, unit);
+    if (perPlaybook.length) {
+      line('- Per playbook (rated trades; followed rate; expectancy followed / not followed):');
+      for (const p of perPlaybook) {
+        const ps = p.summary;
+        line(`  - ${data.setupById.get(p.setupId)?.name ?? '?'}: ${ps.rated}; ${pct(ps.rate)}; ${amt(ps.followed.expectancy)} / ${amt(ps.broken.expectancy)}`);
+      }
+    }
+    line();
+  }
+
   // ---------- breakdowns ----------
   line('## Breakdowns');
   line('Per group: trades, win rate, net P&L, expectancy (net per trade). A trade with several tags counts under each.');
@@ -245,7 +275,7 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
     line(`## Recent trades (newest first, ${recent.length} of ${closed.length})`);
     if (options.includeNotes) line(`Notes longer than ${TRADE_NOTE_MAX} characters are cut short (…).`);
     line();
-    const head = ['Date', 'Entry', 'Held', 'Contract', 'Side', 'Max size', unit === 'points' ? 'P&L pts' : 'Net', 'Net $', 'R', 'Playbook', 'Grade', 'Tags'];
+    const head = ['Date', 'Entry', 'Held', 'Contract', 'Side', 'Max size', unit === 'points' ? 'P&L pts' : 'Net', 'Net $', 'R', 'Playbook', 'Process', 'Grade', 'Tags'];
     if (options.includeNotes) head.push('Notes');
     line(`| ${head.join(' | ')} |`);
     line(`|${head.map((h) => (['Max size', 'P&L pts', 'Net', 'Net $', 'R'].includes(h) ? '---:' : '---')).join('|')}|`);
@@ -262,6 +292,7 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
         formatMoney(t.pnlNet),
         r.r === null ? '' : `${r.r.toFixed(2)}R`,
         r.setupId ? (data.setupById.get(r.setupId)?.name ?? '') : '',
+        r.process === 'followed' ? 'followed' : r.process === 'broken' ? `not followed${r.skippedItems.length ? ` (skipped: ${r.skippedItems.map((i) => i.label).join(', ')})` : ''}` : '',
         r.gradeId ? (data.gradeById.get(r.gradeId)?.label ?? '') : '',
         r.tagIds.map(tagName).filter(Boolean).join(', '),
       ];
@@ -311,6 +342,7 @@ export function describeFilter(f: TradeFilter, data: JournalData): string {
   if (f.direction) parts.push(`${f.direction} only`);
   if (f.outcome) parts.push(f.outcome === 'win' ? 'winners only' : 'losers only');
   if (f.review) parts.push(f.review === 'reviewed' ? 'reviewed only' : 'not reviewed only');
+  if (f.process) parts.push({ followed: 'followed playbook only', broken: 'did not follow playbook only', unrated: 'process not rated only' }[f.process]);
   const names = (ids: string[], name: (id: string) => string | null | undefined) => ids.map((id) => name(id) ?? '?').join(', ');
   if (f.setupIds.length) parts.push(`playbooks: ${names(f.setupIds, (id) => data.setupById.get(id)?.name)}`);
   if (f.gradeIds.length) parts.push(`grades: ${names(f.gradeIds, (id) => data.gradeById.get(id)?.label)}`);

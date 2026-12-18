@@ -5,12 +5,10 @@
  */
 import { nowIso } from '../domain/ids';
 import { updateDay } from './days';
-import { updateJournal } from './journal';
 import type { JournalDB } from './schema';
 
-export async function setTradeReviewed(db: JournalDB, tradeId: string, reviewed: boolean): Promise<void> {
-  await updateJournal(db, tradeId, { reviewedAt: reviewed ? nowIso() : null });
-}
+/** Reviewing a trade also saves its playbook checklist snapshot, so it lives with the journal code. */
+export { setTradeReviewed } from './journal';
 
 export async function setDayReviewed(db: JournalDB, date: string, reviewed: boolean): Promise<void> {
   await updateDay(db, date, { reviewedAt: reviewed ? nowIso() : null });

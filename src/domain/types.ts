@@ -107,6 +107,12 @@ export interface TradeJournal extends BaseRecord {
   reviewedAt?: string | null;
   /** The items of its playbook's checklist ticked on this trade, with their wording when ticked. */
   checklist?: ChecklistItem[];
+  /**
+   * The playbook's checklist when the trade was last ticked or reviewed: the trade is judged
+   * against this (see domain/process.ts), so items added to the playbook later don't count.
+   * null/missing = use the playbook's checklist as it is now.
+   */
+  checklistSnapshot?: ChecklistItem[] | null;
 }
 
 /** A trading day (calendar date in the display timezone). */
@@ -127,7 +133,7 @@ export interface Day extends BaseRecord {
   checklist?: ChecklistItem[];
 }
 
-/** An item of the day checklist (edited in Settings → Day checklist). */
+/** An item of a checklist: the day checklist, or a playbook's. */
 export interface ChecklistItem {
   id: string;
   label: string;

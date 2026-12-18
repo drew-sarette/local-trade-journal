@@ -33,8 +33,9 @@ async function loadJournalData(): Promise<JournalData> {
     db.dayLevels.toArray().then(alive),
   ]);
   const pointValues = new Map(specs.map((s) => [s.root, s.pointValue]));
+  const setupById = byId(setups);
   return {
-    rows: buildTradeRows(trades, journals, pointValues, dayLevels),
+    rows: buildTradeRows(trades, journals, pointValues, dayLevels, setupById),
     specs,
     setups,
     grades,
@@ -42,7 +43,7 @@ async function loadJournalData(): Promise<JournalData> {
     tagCategories,
     levelNames,
     dayLevels,
-    setupById: byId(setups),
+    setupById,
     gradeById: byId(grades),
     tagById: byId(tags),
     categoryById: byId(tagCategories),
