@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { updateJournal } from './journal';
 import {
+  changePlaybookChecklist,
+  setPlaybookDescription,
   addDayLevel,
   addGrade,
   createNamed,
@@ -43,6 +45,20 @@ describe('setups / level names', () => {
     expect(await createNamed(db, 'levelNames', 'pdh')).toBe(pdh.id);
     await createNamed(db, 'levelNames', 'IB high');
     expect((await db.levelNames.toArray()).map((l) => l.name)).toContain('IB high');
+  });
+});
+
+describe('playbooks', () => {
+  it('saves a description and a checklist, and two quick checklist edits both stick', async () => {
+    const id = await createNamed(db, 'setups', 'ORB');
+    await setPlaybookDescription(db, id, 'Break of the first 15 minutes.');
+    await Promise.all([
+      changePlaybookChecklist(db, id, (list) => [...list, { id: 'a', label: 'Volume on the break' }]),
+      changePlaybookChecklist(db, id, (list) => [...list, { id: 'b', label: 'Stop under the range' }]),
+    ]);
+    const playbook = await db.setups.get(id);
+    expect(playbook?.description).toBe('Break of the first 15 minutes.');
+    expect(playbook?.checklist?.map((x) => x.id).sort()).toEqual(['a', 'b']);
   });
 });
 

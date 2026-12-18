@@ -193,7 +193,7 @@ function Amount({ total, unit }: { total: PeriodTotal; unit: Unit }) {
 /** Leaks to keep in mind before trading, most useful first. */
 function watchOut(leaks: HighlightLine[], today: string): HighlightLine[] {
   const todayName = WEEKDAYS[weekdayOfDate(today)];
-  const order = ['worst-weekday', 'worst-hour', 'loser-tag', 'worst-setup', 'worst-tag'];
+  const order = ['worst-weekday', 'worst-hour', 'loser-tag', 'worst-playbook', 'worst-tag'];
   return leaks
     .filter((l) => l.key !== 'worst-weekday' || l.name === todayName) // the worst weekday only matters on that day
     .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))

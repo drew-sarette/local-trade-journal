@@ -78,7 +78,7 @@ export const STATS: StatItem[] = [
     id: 'highlights',
     group: 'summary',
     title: 'Highlights',
-    text: 'Your best and worst setup, tag, hour and weekday by P&L, and the tag that shows up far more on losing trades than on winners. Only groups with at least 10 closed trades count, so one lucky trade can’t make the list.',
+    text: 'Your best and worst playbook, tag, hour and weekday by P&L, and the tag that shows up far more on losing trades than on winners. Only groups with at least 10 closed trades count, so one lucky trade can’t make the list.',
   },
 
   // ---------- charts and pies ----------
@@ -112,7 +112,7 @@ export const STATS: StatItem[] = [
   },
 
   // ---------- breakdowns (tabs) ----------
-  { id: 'bySetup', group: 'breakdowns', title: 'By setup', text: 'Stats per setup. Click a row to see its trades.' },
+  { id: 'bySetup', group: 'breakdowns', title: 'By playbook', text: 'Stats per playbook. Click a row to see its trades.' },
   { id: 'byGrade', group: 'breakdowns', title: 'By grade', text: 'Stats per grade, best grade first. Click a row to see its trades.' },
   { id: 'byHour', group: 'breakdowns', title: 'By time of day', text: 'Stats per hour the trade was entered, in your display timezone.' },
   { id: 'byWeekday', group: 'breakdowns', title: 'By day of week', text: 'Stats per weekday of the trade’s date (the date on the Days page).' },

@@ -71,7 +71,7 @@ export function buildColumns(data: JournalData, timeZone: string, unit: Unit): C
     },
     {
       id: 'setup',
-      label: 'Setup',
+      label: 'Playbook',
       sortValue: (r) => (r.setupId ? (data.setupById.get(r.setupId)?.name ?? null) : null),
       render: (r) => (r.setupId ? data.setupById.get(r.setupId)?.name : ''),
     },

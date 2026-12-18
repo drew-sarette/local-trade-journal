@@ -105,6 +105,8 @@ export interface TradeJournal extends BaseRecord {
   excursionSource: 'manual' | 'bars' | null;
   /** When the trade was marked reviewed (UTC ISO); null/missing = not reviewed. */
   reviewedAt?: string | null;
+  /** The items of its playbook's checklist ticked on this trade, with their wording when ticked. */
+  checklist?: ChecklistItem[];
 }
 
 /** A trading day (calendar date in the display timezone). */
@@ -143,9 +145,18 @@ export interface LevelName extends BaseRecord {
   archived: boolean;
 }
 
+/**
+ * A playbook: a named setup with a description and a checklist ticked on each trade that
+ * uses it. Shown as "Playbook" in the app; stored as `setups` / `setupId` (its earlier name),
+ * so existing data and sync with older versions keep working.
+ */
 export interface Setup extends BaseRecord {
   name: string;
   archived: boolean;
+  /** What the playbook is: when to take it, entry, stop, targets. Missing = none. */
+  description?: string;
+  /** The checklist ticked on each trade that uses this playbook. Missing = none. */
+  checklist?: ChecklistItem[];
 }
 
 export interface Grade extends BaseRecord {

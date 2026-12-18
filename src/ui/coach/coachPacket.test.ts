@@ -111,7 +111,7 @@ describe('buildCoachPacket', () => {
     const custom = buildCoachPacket(input({ prompt: '  What are my best setups?  ' }));
     expect(custom.text).toContain('# Trading journal export for coaching\n\nWhat are my best setups?\n\n---');
     expect(custom.text).not.toContain(COACH_INSTRUCTIONS);
-    expect(custom.text).toContain('### By setup');
+    expect(custom.text).toContain('### By playbook');
   });
 
   it('never includes the account', () => {
@@ -121,7 +121,7 @@ describe('buildCoachPacket', () => {
   it('has the summary, score, breakdowns and the day against its limits', () => {
     expect(p.text).toContain('- Net P&L: $10.00');
     expect(p.text).toContain('Overall ');
-    expect(p.text).toContain('### By setup');
+    expect(p.text).toContain('### By playbook');
     expect(p.text).toMatch(/\| 2026-12-02 \| Wed \| 4 \| -\$110\.00 \| -\$110\.00 \| \$100\.00 \| \$200\.00 \| LOSS LIMIT HIT \| fomo \|/);
     expect(p.text).toContain('Revenge traded after the first loss.');
   });

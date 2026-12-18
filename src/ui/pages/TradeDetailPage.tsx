@@ -3,14 +3,15 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
 import { deleteTrades, linkedTrades } from '../../db/deletion';
-import { EMPTY_JOURNAL, setManualExcursion, updateJournal } from '../../db/journal';
+import { EMPTY_JOURNAL, setManualExcursion, setTradeChecklistItem, updateJournal } from '../../db/journal';
 import { setTradeReviewed } from '../../db/review';
 import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
 import { excursionDollars, rMultiple } from '../../domain/tradeRows';
-import type { Fill, Trade } from '../../domain/types';
+import type { ChecklistItem, Fill, Setup, Trade } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
 import { createNamed } from '../../db/lists';
+import { Checklist } from '../components/Checklist';
 import DayLevelsEditor from '../components/DayLevelsEditor';
 import { AutoSaveTextarea, NumberField } from '../components/fields';
 import GradePicker from '../components/GradePicker';
@@ -67,6 +68,7 @@ export default function TradeDetailPage() {
   const fills = tradeFillRows(trade, data.fillsById);
   const dateTime = (iso: string | null) => (iso ? formatInZone(iso, tz, 'MM/dd/yyyy HH:mm:ss') : '—');
   const save = (patch: Parameters<typeof updateJournal>[2]) => updateJournal(db, trade.id, patch);
+  const playbook = data.setups.find((x) => x.id === journal.setupId) ?? null;
 
   return (
     <div className="stack">
@@ -132,16 +134,21 @@ export default function TradeDetailPage() {
 
           <div className="field-grid">
             <label>
-              Setup
+              Playbook
               <QuickAddSelect
-                // Archived setups are hidden, except the one this trade already uses.
+                // Archived playbooks are hidden, except the one this trade already uses.
                 options={data.setups
                   .filter((x) => !x.archived || x.id === journal.setupId)
                   .map((x) => ({ value: x.id, label: x.archived ? `${x.name} (archived)` : x.name }))}
                 value={journal.setupId}
-                onChange={(setupId) => save({ setupId })}
+                onChange={(setupId) => {
+                  // The ticks belong to the old playbook's checklist, so they go with it.
+                  const ticked = journal.checklist?.length ?? 0;
+                  if (ticked > 0 && !confirm(`Change the playbook? The ${ticked} ticked checklist item(s) of the current one will be cleared.`)) return;
+                  save({ setupId, checklist: [] });
+                }}
                 onCreate={(name) => createNamed(db, 'setups', name)}
-                newLabel="+ New setup…"
+                newLabel="+ New playbook…"
               />
             </label>
             <div>
@@ -149,6 +156,10 @@ export default function TradeDetailPage() {
               <GradePicker grades={data.grades} value={journal.gradeId} onChange={(gradeId) => save({ gradeId })} />
             </div>
           </div>
+
+          {playbook && (
+            <PlaybookPanel playbook={playbook} ticked={journal.checklist ?? []} onToggle={(item, checked) => void setTradeChecklistItem(db, trade.id, item, checked)} />
+          )}
 
           <div className="field-grid">
             <label>
@@ -344,6 +355,27 @@ export function ReviewedBox({ reviewed, onChange }: { reviewed: boolean; onChang
       <input type="checkbox" checked={reviewed} onChange={(e) => onChange(e.target.checked)} />
       Reviewed
     </label>
+  );
+}
+
+/** The trade's playbook: its description and its checklist, ticked for this trade. */
+function PlaybookPanel({ playbook, ticked, onToggle }: { playbook: Setup; ticked: ChecklistItem[]; onToggle: (item: ChecklistItem, checked: boolean) => void }) {
+  return (
+    <div className="playbook-panel stack-tight">
+      {playbook.description?.trim() && <p className="playbook-description small">{playbook.description}</p>}
+      <Checklist
+        title={`${playbook.name} checklist`}
+        items={playbook.checklist ?? []}
+        ticked={ticked}
+        onToggle={onToggle}
+        emptyText="This playbook has no checklist yet."
+        action={
+          <Link to={`/settings#playbook-${playbook.id}`} className="small">
+            Edit playbook
+          </Link>
+        }
+      />
+    </div>
   );
 }
 

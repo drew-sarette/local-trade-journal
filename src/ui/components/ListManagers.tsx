@@ -1,4 +1,4 @@
-/** Settings sections for managing setups, level names and grades. */
+/** Settings sections for managing level names and grades, and pieces shared by other list editors. */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import {
@@ -68,7 +68,7 @@ export function AddBox({ placeholder, onAdd }: { placeholder: string; onAdd: (na
   );
 }
 
-/** Setups or level names: rename inline, archive / unarchive, add. */
+/** Level names (or another named list): rename inline, archive / unarchive, add. */
 export function NamedListManager({ table, title, help }: { table: NamedListTable; title: string; help: string }) {
   const items = useLiveQuery(async () => (await db[table].toArray()).filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)), [table]);
   if (!items) return null;

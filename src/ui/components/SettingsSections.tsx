@@ -224,7 +224,7 @@ const TABLE_LABELS: Record<string, string> = {
   days: 'Day notes/tags',
   dayLevels: 'Day levels',
   levelNames: 'Level names',
-  setups: 'Setups',
+  setups: 'Playbooks',
   grades: 'Grades',
   tagCategories: 'Tag categories',
   tags: 'Tags',

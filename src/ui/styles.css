@@ -1454,6 +1454,16 @@ p.with-tip {
   color: var(--muted);
   text-decoration: line-through;
 }
+.playbook-panel {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.playbook-description {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
 .day-entry-shots {
   display: flex;
   flex-direction: column;

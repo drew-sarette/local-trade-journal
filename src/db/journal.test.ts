@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setManualExcursion, updateJournal } from './journal';
+import { setManualExcursion, setTradeChecklistItem, updateJournal } from './journal';
 import { JournalDB } from './schema';
 
 let db: JournalDB;
@@ -25,6 +25,17 @@ describe('updateJournal', () => {
     const after = (await db.tradeJournals.get('trade-1'))!;
     expect(after).toMatchObject({ notes: 'b', stopPrice: 100, createdAt: before.createdAt });
     expect(after.updatedAt > before.updatedAt).toBe(true);
+  });
+});
+
+describe('setTradeChecklistItem', () => {
+  it('ticks and unticks playbook checklist items on a trade', async () => {
+    const a = { id: 'a', label: 'Volume on the break' };
+    const b = { id: 'b', label: 'Stop under the range' };
+    await Promise.all([setTradeChecklistItem(db, 't1', a, true), setTradeChecklistItem(db, 't1', b, true)]);
+    expect((await db.tradeJournals.get('t1'))?.checklist).toEqual(expect.arrayContaining([a, b]));
+    await setTradeChecklistItem(db, 't1', a, false);
+    expect((await db.tradeJournals.get('t1'))?.checklist).toEqual([b]);
   });
 });
 

@@ -80,7 +80,7 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel
 
       {!hide.includes('setup') && (
         <MultiSelect
-          label="Setup"
+          label="Playbook"
           options={data.setups.map((s) => ({ value: s.id, label: s.archived ? `${s.name} (archived)` : s.name }))}
           selected={filter.setupIds}
           onChange={(v) => set('setupIds', v)}

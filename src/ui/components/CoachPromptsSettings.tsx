@@ -101,7 +101,7 @@ function PromptEditor({ prompt, open, onToggle, onSave, onDelete, onUp, onDown }
         <input
           type="text"
           value={name}
-          placeholder="e.g. Best setups"
+          placeholder="e.g. Best playbooks"
           autoFocus={open && !prompt.name}
           onChange={(e) => setName(e.target.value)}
           onBlur={() => {

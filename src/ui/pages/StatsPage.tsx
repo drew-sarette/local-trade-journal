@@ -176,7 +176,7 @@ interface BreakdownTab {
   extra?: ReactNode;
 }
 
-/** One card with a tab per breakdown (by setup, by tag, by hour…). */
+/** One card with a tab per breakdown (by playbook, by tag, by hour…). */
 function Breakdowns({ data, rows, unit, tz, shown, drill }: BreakdownsProps) {
   const [stored, setStored] = useState(() => localStorage.getItem(BREAKDOWN_TAB_KEY));
   const closed = rows.filter((r) => r.trade.status === 'closed');
@@ -190,7 +190,7 @@ function Breakdowns({ data, rows, unit, tz, shown, drill }: BreakdownsProps) {
     bySetup: () => ({
       id: 'bySetup',
       groups: breakdown(rows, (r) => (r.setupId ? [r.setupId] : []), unit),
-      label: (key) => (key === NONE_KEY ? 'No setup' : (data.setupById.get(key)?.name ?? '?')),
+      label: (key) => (key === NONE_KEY ? 'No playbook' : (data.setupById.get(key)?.name ?? '?')),
       onOpen: (key) => drill({ setupIds: [key] }),
     }),
     byGrade: () => ({

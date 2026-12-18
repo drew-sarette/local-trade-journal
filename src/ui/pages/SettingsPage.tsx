@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { CoachPromptsSection } from '../components/CoachPromptsSettings';
+import { PlaybooksSection } from '../components/PlaybooksSettings';
 import { DayChecklistSection } from '../components/DayChecklistSettings';
 import { DangerZoneSection } from '../components/DangerZone';
 import { DriveSyncSection } from '../components/DriveSync';
@@ -25,11 +26,7 @@ export default function SettingsPage() {
         <BackupSection />
         <DriveSyncSection />
         <ContractSpecsManager />
-        <NamedListManager
-          table="setups"
-          title="Setups"
-          help="One setup per trade. Archived setups stay on old trades but are hidden from the picker."
-        />
+        <PlaybooksSection />
         <GradeManager />
         <NamedListManager
           table="levelNames"

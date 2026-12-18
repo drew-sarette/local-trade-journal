@@ -61,7 +61,7 @@ export function DangerZoneSection() {
       ) : (
         <>
           <p className="small">
-            This deletes <strong>everything in this browser</strong>: trades, fills, notes, tags, levels, screenshot links, setups and settings. It
+            This deletes <strong>everything in this browser</strong>: trades, fills, notes, tags, levels, screenshot links, playbooks and settings. It
             cannot be undone.
           </p>
 

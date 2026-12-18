@@ -3,7 +3,7 @@
  * A journal entry has the same id as its trade and is created on the first edit.
  */
 import { newBase, nowIso } from '../domain/ids';
-import type { TradeJournal } from '../domain/types';
+import type { ChecklistItem, TradeJournal } from '../domain/types';
 import type { JournalDB } from './schema';
 
 /** The user-editable part of a journal entry. */
@@ -20,6 +20,7 @@ export const EMPTY_JOURNAL: JournalFields = {
   mfePoints: null,
   excursionSource: null,
   reviewedAt: null,
+  checklist: [],
 };
 
 /** Save some journal fields for a trade, creating the entry if needed. */
@@ -33,6 +34,19 @@ export async function updateJournal(db: JournalDB, tradeId: string, patch: Parti
     } else {
       await db.tradeJournals.add({ ...newBase(tradeId), ...EMPTY_JOURNAL, ...patch });
     }
+  });
+}
+
+/**
+ * Tick or untick one item of the playbook checklist on a trade. Reads the latest ticks in the
+ * same transaction, so two quick clicks can't undo each other.
+ */
+export async function setTradeChecklistItem(db: JournalDB, tradeId: string, item: ChecklistItem, checked: boolean): Promise<void> {
+  await db.transaction('rw', db.tradeJournals, async () => {
+    const existing = await db.tradeJournals.get(tradeId);
+    const current = existing && !existing.deleted ? (existing.checklist ?? []) : [];
+    const rest = current.filter((c) => c.id !== item.id);
+    await updateJournal(db, tradeId, { checklist: checked ? [...rest, { id: item.id, label: item.label }] : rest });
   });
 }
 

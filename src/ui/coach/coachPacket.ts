@@ -145,9 +145,9 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
   const byNum = (a: Breakdown, b: Breakdown) => Number(a.key) - Number(b.key);
   const sections: { title: string; groups: Breakdown[]; label: (k: string) => string }[] = [
     {
-      title: 'By setup',
+      title: 'By playbook',
       groups: breakdown(closed, (r) => (r.setupId ? [r.setupId] : []), unit),
-      label: (k) => (k === NONE_KEY ? 'No setup' : (data.setupById.get(k)?.name ?? '?')),
+      label: (k) => (k === NONE_KEY ? 'No playbook' : (data.setupById.get(k)?.name ?? '?')),
     },
     {
       title: 'By grade',
@@ -175,7 +175,7 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
     },
   ];
   for (const sec of sections) {
-    // A breakdown with a single group says nothing (e.g. everything "No setup").
+    // A breakdown with a single group says nothing (e.g. everything "No playbook").
     if (sec.groups.length < 2) continue;
     line(`### ${sec.title}`);
     line('| Group | Trades | Win rate | Net | Expectancy |');
@@ -245,7 +245,7 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
     line(`## Recent trades (newest first, ${recent.length} of ${closed.length})`);
     if (options.includeNotes) line(`Notes longer than ${TRADE_NOTE_MAX} characters are cut short (…).`);
     line();
-    const head = ['Date', 'Entry', 'Held', 'Contract', 'Side', 'Max size', unit === 'points' ? 'P&L pts' : 'Net', 'Net $', 'R', 'Setup', 'Grade', 'Tags'];
+    const head = ['Date', 'Entry', 'Held', 'Contract', 'Side', 'Max size', unit === 'points' ? 'P&L pts' : 'Net', 'Net $', 'R', 'Playbook', 'Grade', 'Tags'];
     if (options.includeNotes) head.push('Notes');
     line(`| ${head.join(' | ')} |`);
     line(`|${head.map((h) => (['Max size', 'P&L pts', 'Net', 'Net $', 'R'].includes(h) ? '---:' : '---')).join('|')}|`);
@@ -312,7 +312,7 @@ export function describeFilter(f: TradeFilter, data: JournalData): string {
   if (f.outcome) parts.push(f.outcome === 'win' ? 'winners only' : 'losers only');
   if (f.review) parts.push(f.review === 'reviewed' ? 'reviewed only' : 'not reviewed only');
   const names = (ids: string[], name: (id: string) => string | null | undefined) => ids.map((id) => name(id) ?? '?').join(', ');
-  if (f.setupIds.length) parts.push(`setups: ${names(f.setupIds, (id) => data.setupById.get(id)?.name)}`);
+  if (f.setupIds.length) parts.push(`playbooks: ${names(f.setupIds, (id) => data.setupById.get(id)?.name)}`);
   if (f.gradeIds.length) parts.push(`grades: ${names(f.gradeIds, (id) => data.gradeById.get(id)?.label)}`);
   if (f.levelNameIds.length) parts.push(`levels: ${names(f.levelNameIds, (id) => data.levelNameById.get(id)?.name)}`);
   if (f.tagIds.length) {

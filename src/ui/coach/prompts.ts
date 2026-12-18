@@ -32,7 +32,7 @@ export const DEFAULT_COACH_PROMPTS: CoachPrompt[] = [
     name: 'Find my leaks',
     text: `Act as a trading performance analyst. Using only the journal data after this prompt, find where I lose money.
 
-- Check every breakdown: time of day, weekday, setup, grade, tags, instrument, direction, holding time and position size. Also look at what happens after a loss, on days I hit my loss limit, and in my notes.
+- Check every breakdown: time of day, weekday, playbook, grade, tags, instrument, direction, holding time and position size. Also look at what happens after a loss, on days I hit my loss limit, and in my notes.
 - Rank the five biggest leaks by money lost. For each, give the numbers (trades, net P&L, win rate), the likely cause, and one checkable rule that would stop it.
 - Say how much better my results would have been without each leak.
 - Mark anything with fewer than about 20 trades as tentative.`,
@@ -44,7 +44,7 @@ export const DEFAULT_COACH_PROMPTS: CoachPrompt[] = [
 
 Write a one-page plan with:
 1. **When I trade**: the hours and days to trade and to avoid, with the numbers behind them.
-2. **What I trade**: the setups and instruments to focus on, and any to drop for now.
+2. **What I trade**: the playbooks and instruments to focus on, and any to drop for now.
 3. **Risk**: position size, a daily loss limit and a daily profit target that fit my results, and when to stop for the day.
 4. **Checklist**: five yes/no questions to answer before each trade.
 5. **One focus**: the single behaviour to work on this week, and how I will measure it.
