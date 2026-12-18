@@ -1,0 +1,330 @@
+/**
+ * The coach packet: one Markdown document with instructions for an AI coach and the trading
+ * data to coach from (summary stats, trader score, highlights, breakdowns, days, and recent
+ * trades with their journal notes). Pasted into an AI chat (Claude, …) or, later, sent to the
+ * API. Pure: everything it needs comes in through `CoachInput`.
+ *
+ * Privacy: account names and numbers are never included. Journal notes and the trade list
+ * can be left out (CoachOptions).
+ */
+import { dayLimitStatus } from '../../domain/dayLimits';
+import { dailyResults, daySummary, dayStreaks } from '../../domain/dayStats';
+import type { TradeFilter } from '../../domain/filters';
+import { entryHour, equityCurve, maxDrawdown } from '../../domain/performance';
+import { DURATION_BUCKETS, durationBucket, weekdayOf, WEEKDAYS } from '../../domain/reports';
+import { traderScore } from '../../domain/score';
+import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio, type Breakdown } from '../../domain/stats';
+import { formatInZone, formatDuration } from '../../domain/time';
+import { pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
+import type { Day } from '../../domain/types';
+import { instrumentOf } from '../../domain/contracts';
+import { findHighlights } from '../components/Highlights';
+import { tagLabel } from '../components/TagChip';
+import { formatAmount, formatMoney } from '../format';
+import type { JournalData } from '../hooks';
+import { hourLabel, pct, pf } from '../statFormat';
+import { COACH_INSTRUCTIONS } from './prompts';
+
+export interface CoachOptions {
+  /** Trade and day journal notes. */
+  includeNotes: boolean;
+  /** The list of recent trades. */
+  includeTrades: boolean;
+  /** Most recent trades to list. */
+  maxTrades: number;
+  /** Most recent days to list with their journal notes. */
+  maxDays: number;
+}
+
+export const DEFAULT_COACH_OPTIONS: CoachOptions = { includeNotes: true, includeTrades: true, maxTrades: 150, maxDays: 30 };
+
+export interface CoachInput {
+  data: JournalData;
+  /** The trades to coach on (already filtered). */
+  rows: TradeRow[];
+  filter: TradeFilter;
+  unit: Unit;
+  tz: string;
+  dayByDate: Map<string, Day>;
+  /** Today, YYYY-MM-DD. */
+  today: string;
+  options: CoachOptions;
+  /** The prompt: what to ask the AI to do with the data. Defaults to COACH_INSTRUCTIONS. */
+  prompt?: string;
+}
+
+export interface CoachPacket {
+  text: string;
+  closedTrades: number;
+  tradesListed: number;
+  days: number;
+  daysListed: number;
+}
+
+/** A trade note longer than this is cut (with "…") so one note can't swamp the packet. */
+const TRADE_NOTE_MAX = 300;
+
+export { COACH_INSTRUCTIONS };
+
+export function buildCoachPacket(input: CoachInput): CoachPacket {
+  const { data, rows, unit, tz, dayByDate, options } = input;
+  const closed = rows.filter((r) => r.trade.status === 'closed');
+  const unitName = unit === 'points' ? 'points per contract, before fees' : 'dollars, net of fees';
+  const amt = (x: number | null) => (x === null ? '—' : formatAmount(x, unit));
+  const tagName = (id: string) => {
+    const tag = data.tagById.get(id);
+    return tag ? tagLabel(tag, data.categoryById) : null;
+  };
+  const out: string[] = [];
+  const line = (s = '') => out.push(s);
+
+  line('# Trading journal export for coaching');
+  line();
+  line((input.prompt ?? COACH_INSTRUCTIONS).trim());
+  line();
+  line('---');
+  line();
+  line('Below is my journal data: futures day trading.');
+  line();
+
+  // ---------- scope ----------
+  line('## Scope');
+  line(`- Generated: ${input.today}`);
+  line(`- Trades: ${describeFilter(input.filter, data)}`);
+  line(`- Amounts: ${unitName} (the trade list also has net dollars)`);
+  line(`- Times: ${tz}`);
+  line();
+
+  if (closed.length === 0) {
+    line('No closed trades match this selection.');
+    return { text: out.join('\n'), closedTrades: 0, tradesListed: 0, days: 0, daysListed: 0 };
+  }
+
+  // ---------- summary ----------
+  const s = computeStats(rows, unit);
+  const payoff = payoffRatio(s);
+  const dd = maxDrawdown(equityCurve(rows, unit))?.amount ?? 0;
+  const first = closed.reduce((m, r) => (r.trade.tradingDate < m ? r.trade.tradingDate : m), closed[0].trade.tradingDate);
+  const last = closed.reduce((m, r) => (r.trade.tradingDate > m ? r.trade.tradingDate : m), closed[0].trade.tradingDate);
+  line('## Summary');
+  line(`- Closed trades: ${s.trades} (${first} to ${last})${s.openTrades ? `; ${s.openTrades} still open, not counted` : ''}`);
+  line(`- Net P&L: ${amt(s.net)}; fees ${formatMoney(s.fees)}`);
+  line(`- Win rate: ${pct(s.winRate)} (${s.wins} won, ${s.losses} lost, ${s.breakeven} breakeven)`);
+  line(`- Average win ${amt(s.avgWin)}, average loss ${amt(s.avgLoss)}; payoff ${pf(payoff)}; break-even win rate ${pct(breakevenWinRate(payoff))}`);
+  line(`- Expectancy ${amt(s.expectancy)} per trade; profit factor ${pf(s.profitFactor)}`);
+  line(`- Largest win ${amt(s.largestWin)}, largest loss ${amt(s.largestLoss)}; max drawdown ${amt(dd ? -dd : 0)}`);
+  if (s.rCount) line(`- Average R ${s.avgR?.toFixed(2)}R over ${s.rCount} trades with a stop`);
+  line();
+
+  // ---------- score ----------
+  const score = traderScore(rows, unit);
+  line('## Trader score');
+  if (score.overall === null) {
+    line(`Not enough trades for a score (needs 10, has ${score.trades}).`);
+  } else {
+    line(`Overall ${score.overall}/100, the average of six parts scored 0–100:`);
+    for (const p of score.parts) line(`- ${SCORE_PART_LABELS[p.id]}: ${p.score}`);
+    line(
+      'Scales: win rate and consistency (share of green days) score their percentage; profit factor and win/loss size score 100 at 2.5+; recovery (net ÷ max drawdown) scores 100 at 3+ and 0 with a net loss; drawdown loses 10 points per average win of max drawdown.',
+    );
+  }
+  line();
+
+  // ---------- highlights ----------
+  const hl = findHighlights({ data, rows: closed, unit, tz });
+  if (hl.strengths.length + hl.leaks.length > 0) {
+    line('## Highlights (groups of 10+ trades)');
+    for (const h of [...hl.strengths, ...hl.leaks]) line(`- ${h.label}: ${h.name} · ${h.detail}`);
+    line();
+  }
+
+  // ---------- breakdowns ----------
+  line('## Breakdowns');
+  line('Per group: trades, win rate, net P&L, expectancy (net per trade). A trade with several tags counts under each.');
+  line();
+  const byNum = (a: Breakdown, b: Breakdown) => Number(a.key) - Number(b.key);
+  const sections: { title: string; groups: Breakdown[]; label: (k: string) => string }[] = [
+    {
+      title: 'By setup',
+      groups: breakdown(closed, (r) => (r.setupId ? [r.setupId] : []), unit),
+      label: (k) => (k === NONE_KEY ? 'No setup' : (data.setupById.get(k)?.name ?? '?')),
+    },
+    {
+      title: 'By grade',
+      groups: breakdown(closed, (r) => (r.gradeId ? [r.gradeId] : []), unit),
+      label: (k) => (k === NONE_KEY ? 'No grade' : (data.gradeById.get(k)?.label ?? '?')),
+    },
+    {
+      title: 'By tag',
+      groups: breakdown(closed, (r) => r.tagIds.filter((id) => data.tagById.has(id)), unit),
+      label: (k) => (k === NONE_KEY ? 'No tag' : (tagName(k) ?? '?')),
+    },
+    { title: 'By hour entered', groups: breakdown(closed, (r) => [String(entryHour(r, tz))], unit).sort(byNum), label: (k) => hourLabel(Number(k)) },
+    { title: 'By weekday', groups: breakdown(closed, (r) => [String(weekdayOf(r))], unit).sort(byNum), label: (k) => WEEKDAYS[Number(k)] },
+    { title: 'By direction', groups: breakdown(closed, (r) => [r.trade.direction], unit), label: (k) => (k === 'long' ? 'Long' : 'Short') },
+    { title: 'By instrument', groups: breakdown(closed, (r) => [instrumentOf(r.trade.root)], unit), label: (k) => k },
+    {
+      title: 'By holding time',
+      groups: breakdown(closed, (r) => [durationBucket(r)!], unit).sort(byNum),
+      label: (k) => DURATION_BUCKETS[Number(k)].label,
+    },
+    {
+      title: 'By position size (most contracts held)',
+      groups: breakdown(closed, (r) => [String(r.trade.maxPosition)], unit).sort(byNum),
+      label: (k) => `${k} contract${k === '1' ? '' : 's'}`,
+    },
+  ];
+  for (const sec of sections) {
+    // A breakdown with a single group says nothing (e.g. everything "No setup").
+    if (sec.groups.length < 2) continue;
+    line(`### ${sec.title}`);
+    line('| Group | Trades | Win rate | Net | Expectancy |');
+    line('|---|---:|---:|---:|---:|');
+    for (const g of sec.groups) {
+      line(`| ${cell(sec.label(g.key))} | ${g.stats.trades} | ${pct(g.stats.winRate)} | ${amt(g.stats.net)} | ${amt(g.stats.expectancy)} |`);
+    }
+    line();
+  }
+
+  // ---------- days ----------
+  const days = dailyResults(closed, unit, new Map([...dayByDate].map(([d, day]) => [d, day.tagIds])));
+  const dollarsByDate = new Map(dailyResults(closed, 'dollars').map((d) => [d.date, d.net]));
+  const ds = daySummary(days);
+  const streak = dayStreaks(days);
+  line('## Trading days');
+  line(`- ${ds.days} trading days: ${ds.green} green, ${ds.red} red${ds.flat ? `, ${ds.flat} flat` : ''} (${pct(ds.greenRate)} green)`);
+  line(`- Average day ${amt(ds.avgDay)} (green ${amt(ds.avgGreen)}, red ${amt(ds.avgRed)})`);
+  if (ds.best && ds.worst) line(`- Best day ${ds.best.date} ${amt(ds.best.net)}; worst day ${ds.worst.date} ${amt(ds.worst.net)}`);
+  line(
+    `- Longest green streak ${streak.longestGreen.length} days; longest red streak ${streak.longestRed.length} days; now ${
+      streak.current === 0 ? 'flat' : `${Math.abs(streak.current)} ${streak.current > 0 ? 'green' : 'red'} in a row`
+    }`,
+  );
+  line();
+
+  const recentDays = [...days].reverse().slice(0, options.maxDays);
+  line(`### Recent days (newest first, ${recentDays.length} of ${days.length})`);
+  line('Loss limit and profit target are in dollars, net of fees, set by me before the day.');
+  line();
+  line(`| Date | Weekday | Trades | Net | Net $ | Loss limit | Profit target | Limit result | Day tags |`);
+  line('|---|---|---:|---:|---:|---:|---:|---|---|');
+  for (const d of recentDays) {
+    const day = dayByDate.get(d.date);
+    const net$ = dollarsByDate.get(d.date) ?? 0;
+    const limit = dayLimitStatus(net$, day?.lossLimit, day?.profitTarget);
+    const tags = (day?.tagIds ?? []).map(tagName).filter(Boolean).join(', ');
+    line(
+      `| ${d.date} | ${WEEKDAYS[new Date(`${d.date}T12:00:00Z`).getUTCDay()].slice(0, 3)} | ${d.trades} | ${amt(d.net)} | ${formatMoney(net$)} | ${
+        day?.lossLimit ? formatMoney(day.lossLimit) : ''
+      } | ${day?.profitTarget ? formatMoney(day.profitTarget) : ''} | ${LIMIT_WORDS[limit.state]} | ${cell(tags)} |`,
+    );
+  }
+  line();
+
+  const daysListed = recentDays.length;
+  if (options.includeNotes) {
+    const withNotes = recentDays.filter((d) => dayByDate.get(d.date)?.notes.trim());
+    if (withNotes.length) {
+      line('### Day journal notes (newest first)');
+      for (const d of withNotes) {
+        line(`#### ${d.date} (${amt(d.net)})`);
+        line(dayByDate.get(d.date)!.notes.trim());
+        line();
+      }
+    }
+  } else {
+    line('(Journal notes left out of this export.)');
+    line();
+  }
+
+  // ---------- trades ----------
+  let tradesListed = 0;
+  if (options.includeTrades) {
+    const recent = [...closed].sort((a, b) => b.trade.entryTime.localeCompare(a.trade.entryTime)).slice(0, options.maxTrades);
+    tradesListed = recent.length;
+    line(`## Recent trades (newest first, ${recent.length} of ${closed.length})`);
+    if (options.includeNotes) line(`Notes longer than ${TRADE_NOTE_MAX} characters are cut short (…).`);
+    line();
+    const head = ['Date', 'Entry', 'Held', 'Contract', 'Side', 'Max size', unit === 'points' ? 'P&L pts' : 'Net', 'Net $', 'R', 'Setup', 'Grade', 'Tags'];
+    if (options.includeNotes) head.push('Notes');
+    line(`| ${head.join(' | ')} |`);
+    line(`|${head.map((h) => (['Max size', 'P&L pts', 'Net', 'Net $', 'R'].includes(h) ? '---:' : '---')).join('|')}|`);
+    for (const r of recent) {
+      const t = r.trade;
+      const cols = [
+        t.tradingDate,
+        formatInZone(t.entryTime, tz, 'HH:mm'),
+        formatDuration(t.durationSec) || '—',
+        t.symbol,
+        t.direction,
+        String(t.maxPosition),
+        amt(pnlIn(r, unit)),
+        formatMoney(t.pnlNet),
+        r.r === null ? '' : `${r.r.toFixed(2)}R`,
+        r.setupId ? (data.setupById.get(r.setupId)?.name ?? '') : '',
+        r.gradeId ? (data.gradeById.get(r.gradeId)?.label ?? '') : '',
+        r.tagIds.map(tagName).filter(Boolean).join(', '),
+      ];
+      if (options.includeNotes) cols.push(trimNote(r.journal?.notes ?? ''));
+      line(`| ${cols.map(cell).join(' | ')} |`);
+    }
+    line();
+  }
+
+  return { text: out.join('\n').trimEnd() + '\n', closedTrades: closed.length, tradesListed, days: days.length, daysListed };
+}
+
+const SCORE_PART_LABELS: Record<string, string> = {
+  winRate: 'Win rate',
+  profitFactor: 'Profit factor',
+  payoff: 'Win/loss size',
+  recovery: 'Recovery',
+  drawdown: 'Drawdown',
+  consistency: 'Consistency (green days)',
+};
+
+const LIMIT_WORDS: Record<string, string> = {
+  none: '',
+  ok: 'within limits',
+  nearLoss: 'near loss limit',
+  lossHit: 'LOSS LIMIT HIT',
+  targetHit: 'target reached',
+};
+
+/** Make text safe for one Markdown table cell. */
+function cell(text: string): string {
+  return text.replace(/\s*\n\s*/g, ' / ').replace(/\|/g, '\\|');
+}
+
+function trimNote(note: string): string {
+  const one = note.trim();
+  return one.length > TRADE_NOTE_MAX ? `${one.slice(0, TRADE_NOTE_MAX - 1).trimEnd()}…` : one;
+}
+
+/** The filter in words, e.g. "2026-12-01 to 2026-12-31 · NQ · long only · tags: fomo". Never names accounts. */
+export function describeFilter(f: TradeFilter, data: JournalData): string {
+  const parts: string[] = [];
+  if (f.from || f.to) parts.push(`${f.from ?? 'start'} to ${f.to ?? 'today'}`);
+  else parts.push('all dates');
+  if (f.accounts.length) parts.push(`${f.accounts.length} selected account${f.accounts.length === 1 ? '' : 's'}`);
+  if (f.instruments.length) parts.push(f.instruments.join(', '));
+  if (f.direction) parts.push(`${f.direction} only`);
+  if (f.outcome) parts.push(f.outcome === 'win' ? 'winners only' : 'losers only');
+  if (f.review) parts.push(f.review === 'reviewed' ? 'reviewed only' : 'not reviewed only');
+  const names = (ids: string[], name: (id: string) => string | null | undefined) => ids.map((id) => name(id) ?? '?').join(', ');
+  if (f.setupIds.length) parts.push(`setups: ${names(f.setupIds, (id) => data.setupById.get(id)?.name)}`);
+  if (f.gradeIds.length) parts.push(`grades: ${names(f.gradeIds, (id) => data.gradeById.get(id)?.label)}`);
+  if (f.levelNameIds.length) parts.push(`levels: ${names(f.levelNameIds, (id) => data.levelNameById.get(id)?.name)}`);
+  if (f.tagIds.length) {
+    const tag = (id: string) => {
+      const t = data.tagById.get(id);
+      return t ? tagLabel(t, data.categoryById) : null;
+    };
+    parts.push(`tags (${f.tagMode === 'all' ? 'all of' : 'any of'}): ${names(f.tagIds, tag)}`);
+  }
+  return parts.join(' · ');
+}
+
+/** Rough token count (about 4 characters per token for English and numbers). */
+export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
+

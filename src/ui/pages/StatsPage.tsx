@@ -21,6 +21,7 @@ import Highlights from '../components/Highlights';
 import StatsLayout from '../components/StatsLayout';
 import StatTile from '../components/StatTile';
 import ScoreCard from '../components/ScoreCard';
+import CoachButton from '../components/CoachButton';
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -149,6 +150,7 @@ export default function StatsPage() {
           )}
         </>
       )}
+      <CoachButton data={data} rows={rows} filter={filter} unit={unit} tz={tz} />
     </StatsLayout>
   );
 }

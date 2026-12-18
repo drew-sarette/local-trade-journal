@@ -1668,3 +1668,130 @@ a.quiet-link:hover {
     margin-top: -4px;
   }
 }
+
+/* ---------- AI coach button (Trade stats) ---------- */
+.coach-fab-wrap {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.coach-fab {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 12px 20px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.coach-fab:hover {
+  filter: brightness(1.08);
+}
+.coach-panel {
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+.coach-panel p {
+  margin: 0;
+}
+.coach-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.coach-prompts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.coach-prompts li {
+  display: flex;
+  gap: 6px;
+}
+.coach-prompt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.coach-prompt span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.coach-prompt:hover:not(:disabled),
+.coach-download:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.coach-download {
+  width: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.coach-include summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.coach-include label.check {
+  gap: 6px;
+  margin-top: 6px;
+}
+.coach-prompt-editors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.coach-prompt-editor {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.coach-prompt-editor[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.coach-prompt-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.coach-prompt-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 0.85rem;
+}
+@media (max-width: 700px) {
+  .coach-fab-wrap {
+    right: 16px;
+    bottom: 16px;
+  }
+}
+/* Room at the bottom so the floating button never covers the last line of the page. */
+main:has(.coach-fab-wrap) {
+  padding-bottom: 88px;
+}

@@ -12,6 +12,13 @@ export interface TagBreakdownConfig {
   group: string;
 }
 
+/** A prompt for the AI coach export (see ui/coach/prompts.ts). */
+export interface CoachPrompt {
+  id: string;
+  name: string;
+  text: string;
+}
+
 export interface Settings {
   /** IANA timezone for displaying times and assigning trades to calendar days. */
   displayTimeZone: string;
@@ -29,6 +36,10 @@ export interface Settings {
   statsHidden: string[];
   /** The tag breakdown cards on the Stats page, in order: each shows all tags or one tag group. */
   tagBreakdowns: TagBreakdownConfig[];
+  /** The AI coach prompts, in order; null = the built-in defaults (ui/coach/prompts.ts). */
+  coachPrompts: CoachPrompt[] | null;
+  /** What the coach export includes; missing fields use DEFAULT_COACH_OPTIONS. */
+  coachOptions: { includeNotes?: boolean; includeTrades?: boolean; maxTrades?: number };
   schemaVersion: number;
 }
 
@@ -58,6 +69,8 @@ export const SETTING_DEFAULTS: Settings = {
     'calmar',
   ],
   tagBreakdowns: [{ id: 'tags-1', group: 'all' }],
+  coachPrompts: null,
+  coachOptions: {},
   schemaVersion: SCHEMA_VERSION,
 };
 

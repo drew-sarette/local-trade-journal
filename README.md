@@ -112,6 +112,7 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
     - **Winners vs losers** (and breakeven): what each group has in common (its most used tags and its long/short split), with its count, total and average.
     - **Breakdown tabs:** setup, grade, time of day (with a chart), day of week, trade duration, instrument and position size. Each table shows trades, win rate, net P&L (with a bar) and expectancy; hover a row for average win and loss, profit factor and average R. Click a setup, grade or instrument row to see those trades.
   - **Consistency and risk:** streaks (best, worst and current), max run-up, average R, Sharpe, Sortino and Calmar ratios, and **Trades by P&L**, a histogram of how many trades fell in each $10 range (1 point in Points mode), with an adjustable range size. When a few huge wins or losses would stretch the chart to hundreds of ranges, the most extreme 2% at each end are grouped into one bar at each end.
+  - **✦ AI coach** (the round button in the lower right corner): lists your coach prompts. Pick one to copy it together with the trades on the page (the current filters) as one document, then paste it into Claude or another AI chat; **↓** downloads it as a Markdown file instead. The document has the prompt, then the summary, trader score, highlights, breakdowns (setup, grade, tag, hour, weekday, direction, instrument, holding time, size), your recent trading days with loss limits and day tags, and your recent trades. *Include* lets you leave out journal notes or the list of trades, and choose how many trades to list. Account names are never included, and nothing is sent anywhere until you paste or upload it.
   - **Choose stats** (in the sidebar, or Settings → Trade stats page): tick what to show. New users see the summary, highlights, equity curve, tag pies and the setup and time-of-day tabs; *Reset to defaults* goes back to that. The choice syncs with your other devices.
   - **Trader score** (a "snowflake"): six parts of your trading, each scored 0–100, drawn as a radar and listed with what each was measured from. The score is their average. Journalling apps don't share one formula; this one is:
     - **Win rate:** the percentage of trades won (60% → 60).
@@ -146,6 +147,7 @@ The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown a
 - **Setups, grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day.
 - **Storage:** whether the browser granted persistent storage.
 - **Backup:** see below.
+- **AI coach prompts:** the prompts listed by the ✦ AI coach button on Trade stats. Four come built in (Coach review, Find my leaks, Plan next week, Review my notes). Edit them, add your own (a name and what you want the AI to do with your data), reorder or delete them; *Restore built-in prompts* puts the built-in ones back as they were and keeps yours. Prompts sync like other settings.
 - **Danger zone:** delete all data in this browser, and optionally in Google Drive and on your other synced devices (see *Google Drive sync* below).
 
 ## Google Drive sync and screenshot uploads
@@ -165,7 +167,7 @@ This is optional. When it is on, the journal syncs between browsers and computer
 
   The top bar shows the status.
 - **How it merges:** record by record. When the same record was changed on two devices, the most recent change wins. Deletions sync too. Trades themselves aren't synced: each device rebuilds them from the synced fills.
-- **Settings that sync:** timezone, default fee and the Points/$ choice. Settings about this browser, such as the last backup date and storage status, are not synced.
+- **Settings that sync:** timezone, default fee, the Points/$ choice and the AI coach prompts. Settings about this browser, such as the last backup date and storage status, are not synced.
 - **Sign-in expiry:** Google sign-ins in the browser last about an hour. When yours runs out, the top bar shows **Drive: reconnect**. Click **Reconnect** in Settings; this usually needs no password.
 - **Restoring a backup:** with sync connected, a restored backup is merged with the copy in Drive.
 - **Delete all data** (Settings → Danger zone), with sync connected, works one of two ways:

@@ -54,6 +54,7 @@ export default function App() {
               <Route path="/days/stats" element={<DayStatsPage />} />
               <Route path="/days/:date" element={<DayPage />} />
               <Route path="/stats" element={<StatsPage />} />
+            <Route path="/stats/coach" element={<Navigate to="/stats" replace />} />
               <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
               <Route path="/import" element={<ImportPage />} />
               <Route path="/settings" element={<SettingsPage />} />
