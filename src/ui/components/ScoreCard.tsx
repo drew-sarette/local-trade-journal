@@ -1,5 +1,5 @@
 /**
- * The trader score card: the overall score (0–100), a radar ("snowflake") of its five parts,
+ * The trader score card: the overall score (0–100), a radar ("snowflake") of its six parts,
  * and the same parts as a list with their weight and what each is measured from. Hover a part, on the
  * chart or in the list, to highlight it in both. See domain/score.ts for the scales.
  */
@@ -12,7 +12,8 @@ import InfoTip from './InfoTip';
 import { SCORE_HELP } from '../scoreHelp';
 
 const LABELS: Record<ScorePartId, string> = {
-  expectancy: 'Expectancy',
+  winRate: 'Win rate',
+  payoff: 'Payoff',
   process: 'Process',
   sortino: 'Sortino',
   drawdown: 'Drawdown',
@@ -24,8 +25,10 @@ function measured(p: ScorePart): string {
   const r = p.raw;
   const notCounted = (what: string) => `not counted: needs ${MIN_SAMPLE} ${what} (${p.count ?? 0} so far)`;
   switch (p.id) {
-    case 'expectancy':
-      return r === null ? '—' : r === Infinity ? 'no losing trades' : `an average trade makes ${r.toFixed(2)} × the average loss`;
+    case 'winRate':
+      return r === null ? '—' : `${pct(r)} of trades won`;
+    case 'payoff':
+      return r === null ? 'no winning trades' : r === Infinity ? 'no losing trades' : `average win = ${r.toFixed(2)} × average loss`;
     case 'process':
       return p.weight === 0 ? notCounted('reviewed trades with a playbook checklist') : `${pct(r)} of ${p.count} rated trades followed the playbook`;
     case 'sortino':

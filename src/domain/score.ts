@@ -1,13 +1,14 @@
 /**
- * The trader score ("snowflake"): five parts of trading performance, each scored 0–100, and
- * the overall score = their weighted average. Each part answers a different question, so no
- * part counts the same thing twice. Pure.
+ * The trader score ("snowflake"): six parts of trading performance, each scored 0–100, and
+ * the overall score = their weighted average. Pure.
  *
  * Parts (closed trades only), with their weight:
- * - Expectancy (30%):  is there an edge? Expectancy ÷ |average loss|: what an average trade makes,
- *                      in average losses. 0 or less → 0, 0.1 → 25, 0.25 → 50, 0.5 → 80, 1 or more → 100.
- *                      It already combines win rate, win/loss size and profit factor (each of those
- *                      can be calculated from the others), so none of them is a part of its own.
+ * - Win rate (15%):    how often do trades win? Wins ÷ closed trades; 60% or more → 100, in a
+ *                      straight line down to 0%.
+ * - Payoff (15%):      how big are wins next to losses? Average win ÷ |average loss|:
+ *                      1.0 → 40, 1.5 → 60, 2.0 → 80, 3.0 or more → 100; no wins → 0, no losses → 100.
+ *                      Together these two make up the edge. Profit factor is not a part: it can be
+ *                      calculated from them (payoff × win rate ÷ (1 − win rate)).
  * - Process (25%):     are the playbooks followed? Share of rated trades that followed their
  *                      playbook (domain/process.ts).
  * - Sortino (20%):     how steady are the days? Annualized Sortino ratio of daily P&L (only losing
@@ -25,7 +26,7 @@
 import { dailyResults } from './dayStats';
 import { dailyPnl, equityCurve, maxDrawdown, riskRatios } from './performance';
 import { processSummary } from './process';
-import { computeStats } from './stats';
+import { computeStats, payoffRatio } from './stats';
 import type { TradeRow, Unit } from './tradeRows';
 
 export const MIN_SCORE_TRADES = 10;
@@ -36,12 +37,16 @@ export const DRAWDOWN_POINTS_PER_LOSS = 10;
 
 /** [value, score] points, straight lines between them; past the ends the score stays the same. */
 type Scale = [number, number][];
-export const EXPECTANCY_SCALE: Scale = [
+export const WIN_RATE_SCALE: Scale = [
   [0, 0],
-  [0.1, 25],
-  [0.25, 50],
-  [0.5, 80],
-  [1, 100],
+  [0.6, 100],
+];
+export const PAYOFF_SCALE: Scale = [
+  [0, 0],
+  [1, 40],
+  [1.5, 60],
+  [2, 80],
+  [3, 100],
 ];
 export const SORTINO_SCALE: Scale = [
   [0, 0],
@@ -51,11 +56,12 @@ export const SORTINO_SCALE: Scale = [
   [4, 100],
 ];
 
-export type ScorePartId = 'expectancy' | 'process' | 'sortino' | 'drawdown' | 'lossLimit';
+export type ScorePartId = 'winRate' | 'payoff' | 'process' | 'sortino' | 'drawdown' | 'lossLimit';
 
 /** Each part's share of the overall score (adds up to 1). */
 export const SCORE_WEIGHTS: Record<ScorePartId, number> = {
-  expectancy: 0.3,
+  winRate: 0.15,
+  payoff: 0.15,
   process: 0.25,
   sortino: 0.2,
   drawdown: 0.15,
@@ -107,8 +113,8 @@ export function traderScore(rows: TradeRow[], unit: Unit, lossLimits: Map<string
   const avgLoss = s.avgLoss === null ? null : Math.abs(s.avgLoss);
   const days = dailyPnl(rows, unit);
 
-  // Expectancy in average losses; without losses, any profit is the top score.
-  const edge = s.expectancy === null ? null : avgLoss ? s.expectancy / avgLoss : s.expectancy > 0 ? Infinity : 0;
+  // Payoff is null without wins (scores 0) and Infinity without losses (scores 100).
+  const payoff = payoffRatio(s);
   const proc = processSummary(rows, unit);
   // Sortino is null without losing days: full marks if the days made money.
   const ratios = riskRatios(
@@ -122,7 +128,8 @@ export function traderScore(rows: TradeRow[], unit: Unit, lossLimits: Map<string
   const kept = limited.filter((d) => d.net >= -lossLimits.get(d.date)!).length;
 
   const measured: (Omit<ScorePart, 'weight'> & { counts: boolean })[] = [
-    { id: 'expectancy', raw: edge, score: onScale(edge, EXPECTANCY_SCALE), counts: true },
+    { id: 'winRate', raw: s.winRate, score: onScale(s.winRate, WIN_RATE_SCALE), counts: true },
+    { id: 'payoff', raw: payoff, score: onScale(payoff, PAYOFF_SCALE), counts: true },
     { id: 'process', raw: proc.rate, count: proc.rated, score: clamp((proc.rate ?? 0) * 100), counts: proc.rated >= MIN_SAMPLE },
     { id: 'sortino', raw: sortino, count: days.length, score: onScale(sortino, SORTINO_SCALE), counts: days.length >= MIN_SAMPLE },
     { id: 'drawdown', raw: ddInLosses, score: ddInLosses === null ? 0 : clamp(100 - DRAWDOWN_POINTS_PER_LOSS * ddInLosses), counts: true },

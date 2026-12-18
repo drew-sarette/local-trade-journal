@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXPECTANCY_SCALE, lossLimitsByDate, onScale, SORTINO_SCALE, traderScore } from './score';
+import { lossLimitsByDate, onScale, PAYOFF_SCALE, SORTINO_SCALE, traderScore, WIN_RATE_SCALE } from './score';
 import type { TradeRow } from './tradeRows';
 
 let n = 0;
@@ -35,15 +35,16 @@ describe('traderScore', () => {
   it('scores each part; parts without enough data are left out and the others share their weight', () => {
     const s = traderScore(rows, 'dollars');
     expect(parts(s)).toEqual({
-      expectancy: 92, // 40 per trade ÷ 50 average loss = 0.8 → between 0.5 (80) and 1 (100)
+      winRate: 100, // 60%
+      payoff: 80, // 100 ÷ 50 = 2
       process: 0, // no reviewed trades: not counted
       sortino: 100, // mean 80 ÷ downside 44.7 × √252 ≈ 28, above 4
       drawdown: 80, // drawdown 100 = 2 average losses → 100 − 20
       lossLimit: 0, // no loss limits: not counted
     });
     expect(s.parts.filter((p) => p.weight === 0).map((p) => p.id)).toEqual(['process', 'lossLimit']);
-    // (0.3×92 + 0.2×100 + 0.15×80) ÷ 0.65 = 91.7
-    expect(s.overall).toBe(92);
+    // (0.15×100 + 0.15×80 + 0.2×100 + 0.15×80) ÷ 0.65 = 90.8
+    expect(s.overall).toBe(91);
     expect(s.maxDrawdown).toBe(100);
   });
 
@@ -53,8 +54,8 @@ describe('traderScore', () => {
     const limits = lossLimitsByDate(['01', '02', '03', '04', '05'].map((d) => ({ date: `2026-12-${d}`, lossLimit: 60 })));
     const s = traderScore(rated, 'dollars', limits);
     expect(parts(s)).toMatchObject({ process: 80, lossLimit: 80 });
-    // 0.3×92 + 0.25×80 + 0.2×100 + 0.15×80 + 0.1×80 = 87.6
-    expect(s.overall).toBe(88);
+    // 0.15×100 + 0.15×80 + 0.25×80 + 0.2×100 + 0.15×80 + 0.1×80 = 87
+    expect(s.overall).toBe(87);
   });
 
   it('has no overall score below 10 trades', () => {
@@ -63,18 +64,19 @@ describe('traderScore', () => {
     expect(s.trades).toBe(2);
   });
 
-  it('no edge scores 0 on expectancy; no losses scores full marks', () => {
+  it('scores win rate and payoff on their own scales; no losses scores full marks', () => {
     const losing = traderScore(Array.from({ length: 10 }, (_, i) => trade(`2026-12-0${(i % 5) + 1}`, i < 3 ? 10 : -10)), 'dollars');
-    expect(parts(losing).expectancy).toBe(0);
+    expect(parts(losing)).toMatchObject({ winRate: 50, payoff: 40 }); // 30% won; wins and losses the same size
     const perfect = traderScore(Array.from({ length: 10 }, () => trade('2026-12-01', 10)), 'dollars');
-    expect(parts(perfect)).toMatchObject({ expectancy: 100, drawdown: 100 });
+    expect(parts(perfect)).toMatchObject({ winRate: 100, payoff: 100, drawdown: 100 });
     expect(perfect.overall).toBe(100);
   });
 });
 
 describe('onScale', () => {
   it('draws straight lines between the points, and holds at the ends', () => {
-    expect([-1, 0.05, 0.25, 0.75, 2, Infinity].map((x) => onScale(x, EXPECTANCY_SCALE))).toEqual([0, 13, 50, 90, 100, 100]);
+    expect([0, 0.3, 0.6, 0.9].map((x) => onScale(x, WIN_RATE_SCALE))).toEqual([0, 50, 100, 100]);
+    expect([0.5, 1, 1.25, 2.5, Infinity].map((x) => onScale(x, PAYOFF_SCALE))).toEqual([20, 40, 50, 90, 100]);
     expect([0.5, 1.5, 3.5, 9].map((x) => onScale(x, SORTINO_SCALE))).toEqual([20, 55, 95, 100]);
     expect(onScale(null, SORTINO_SCALE)).toBe(0);
   });

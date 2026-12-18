@@ -123,10 +123,10 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
   if (score.overall === null) {
     line(`Not enough trades for a score (needs 10, has ${score.trades}).`);
   } else {
-    line(`Overall ${score.overall}/100, the weighted average of five parts scored 0–100:`);
+    line(`Overall ${score.overall}/100, the weighted average of six parts scored 0–100:`);
     for (const p of score.parts) line(`- ${SCORE_PART_LABELS[p.id]}: ${p.weight ? `${p.score} (weight ${Math.round(p.weight * 100)}%)` : 'not counted (too little data)'}`);
     line(
-      'Scales: expectancy is measured in average losses (0 → 0, 0.25 → 50, 0.5 → 80, 1+ → 100); process = share of reviewed trades that followed their playbook; Sortino ratio of daily P&L (0 → 0, 1 → 40, 2 → 70, 3 → 90, 4+ → 100); drawdown loses 10 points per average loss of max drawdown; loss limit = share of days with a limit that kept it. Parts with too little data are left out and the others share their weight.',
+      'Scales: win rate 60%+ → 100 (linear below); payoff 1.0 → 40, 1.5 → 60, 2.0 → 80, 3.0+ → 100; process = share of reviewed trades that followed their playbook; Sortino ratio of daily P&L (0 → 0, 1 → 40, 2 → 70, 3 → 90, 4+ → 100); drawdown loses 10 points per average loss of max drawdown; loss limit = share of days with a limit that kept it. Parts with too little data are left out and the others share their weight.',
     );
   }
   line();
@@ -306,7 +306,8 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
 }
 
 const SCORE_PART_LABELS: Record<ScorePartId, string> = {
-  expectancy: 'Expectancy (in average losses)',
+  winRate: 'Win rate',
+  payoff: 'Payoff (average win ÷ average loss)',
   process: 'Process (followed playbook)',
   sortino: 'Sortino ratio (daily)',
   drawdown: 'Drawdown',
