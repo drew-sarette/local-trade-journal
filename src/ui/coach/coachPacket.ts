@@ -13,7 +13,7 @@ import type { TradeFilter } from '../../domain/filters';
 import { entryHour, equityCurve, maxDrawdown } from '../../domain/performance';
 import { processByPlaybook, processSummary, QUADRANTS, skippedItems } from '../../domain/process';
 import { DURATION_BUCKETS, durationBucket, weekdayOf, WEEKDAYS } from '../../domain/reports';
-import { traderScore } from '../../domain/score';
+import { lossLimitsByDate, traderScore, type ScorePartId } from '../../domain/score';
 import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio, type Breakdown } from '../../domain/stats';
 import { formatInZone, formatDuration } from '../../domain/time';
 import { pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
@@ -118,15 +118,15 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
   line();
 
   // ---------- score ----------
-  const score = traderScore(rows, unit);
+  const score = traderScore(rows, unit, lossLimitsByDate(dayByDate.values()));
   line('## Trader score');
   if (score.overall === null) {
     line(`Not enough trades for a score (needs 10, has ${score.trades}).`);
   } else {
-    line(`Overall ${score.overall}/100, the average of six parts scored 0–100:`);
-    for (const p of score.parts) line(`- ${SCORE_PART_LABELS[p.id]}: ${p.score}`);
+    line(`Overall ${score.overall}/100, the weighted average of five parts scored 0–100:`);
+    for (const p of score.parts) line(`- ${SCORE_PART_LABELS[p.id]}: ${p.weight ? `${p.score} (weight ${Math.round(p.weight * 100)}%)` : 'not counted (too little data)'}`);
     line(
-      'Scales: win rate and consistency (share of green days) score their percentage; profit factor and win/loss size score 100 at 2.5+; recovery (net ÷ max drawdown) scores 100 at 3+ and 0 with a net loss; drawdown loses 10 points per average win of max drawdown.',
+      'Scales: expectancy is measured in average losses (0 → 0, 0.25 → 50, 0.5 → 80, 1+ → 100); process = share of reviewed trades that followed their playbook; Sortino ratio of daily P&L (0 → 0, 1 → 40, 2 → 70, 3 → 90, 4+ → 100); drawdown loses 10 points per average loss of max drawdown; loss limit = share of days with a limit that kept it. Parts with too little data are left out and the others share their weight.',
     );
   }
   line();
@@ -305,14 +305,13 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
   return { text: out.join('\n').trimEnd() + '\n', closedTrades: closed.length, tradesListed, days: days.length, daysListed };
 }
 
-const SCORE_PART_LABELS: Record<string, string> = {
-  winRate: 'Win rate',
-  profitFactor: 'Profit factor',
-  payoff: 'Win/loss size',
-  recovery: 'Recovery',
+const SCORE_PART_LABELS: Record<ScorePartId, string> = {
+  expectancy: 'Expectancy (in average losses)',
+  process: 'Process (followed playbook)',
+  sortino: 'Sortino ratio (daily)',
   drawdown: 'Drawdown',
-  consistency: 'Consistency (green days)',
-};
+  lossLimit: 'Loss limit kept',
+}
 
 const LIMIT_WORDS: Record<string, string> = {
   none: '',

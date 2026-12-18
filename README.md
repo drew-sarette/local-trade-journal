@@ -122,14 +122,14 @@ Import your fills first. Then, in TradingView, export a **1-minute** chart of th
   - **Consistency and risk:** streaks (best, worst and current), max run-up, average R, Sharpe, Sortino and Calmar ratios, and **Trades by P&L**, a histogram of how many trades fell in each $10 range (1 point in Points mode), with an adjustable range size. When a few huge wins or losses would stretch the chart to hundreds of ranges, the most extreme 2% at each end are grouped into one bar at each end.
   - **✦ AI coach** (the round button in the lower right corner): lists your coach prompts. Pick one to copy it together with the trades on the page (the current filters) as one document, then paste it into Claude or another AI chat; **↓** downloads it as a Markdown file instead. The document has the prompt, then the summary, trader score, highlights, your process numbers (grid, most skipped items, per playbook), breakdowns (playbook, grade, tag, hour, weekday, direction, instrument, holding time, size), your recent trading days with loss limits and day tags, and your recent trades. *Include* lets you leave out journal notes or the list of trades, and choose how many trades to list. Account names are never included, and nothing is sent anywhere until you paste or upload it.
   - **Choose stats** (in the sidebar, or Settings → Trade stats page): tick what to show. New users see the summary, highlights, equity curve, tag pies and the playbook and time-of-day tabs; *Reset to defaults* goes back to that. The choice syncs with your other devices.
-  - **Trader score** (a "snowflake"): six parts of your trading, each scored 0–100, drawn as a radar and listed with what each was measured from. The score is their average. Journalling apps don't share one formula; this one is:
-    - **Win rate:** the percentage of trades won (60% → 60).
-    - **Profit factor:** total won ÷ total lost; 2.5 or more = 100 (1.0 = 40).
-    - **Win/loss size:** average win ÷ average loss; 2.5 or more = 100 (1.0 = 40).
-    - **Recovery:** net P&L ÷ max drawdown; 3 or more = 100, a net loss = 0.
-    - **Drawdown:** 100, minus 10 for every average win the max drawdown is deep (10 average wins deep = 0).
-    - **Consistency:** the percentage of trading days that were green.
+  - **Trader score** (a "snowflake"): five parts of your trading, each scored 0–100, drawn as a radar and listed with their weight and what each was measured from. The score is their weighted average. Each part answers a different question, so nothing is counted twice:
+    - **Expectancy (30%), do you have an edge?** What an average trade makes, measured in average losses: 0 or less = 0, 0.1 = 25, 0.25 = 50, 0.5 = 80, 1 or more = 100. It already combines win rate, win/loss size and profit factor, so those aren't separate parts.
+    - **Process (25%), do you follow your playbooks?** The share of reviewed trades that followed their playbook (see *Process* above).
+    - **Sortino (20%), how steady are your days?** The Sortino ratio of daily P&L (only losing days count as risk): 0 or less = 0, 1 = 40, 2 = 70, 3 = 90, 4 or more = 100.
+    - **Drawdown (15%), how deep do losing streaks go?** 100, minus 10 for every average loss the max drawdown is deep (10 average losses deep = 0).
+    - **Loss limit (10%), do you stop at your daily limit?** The share of days with a loss limit where you lost no more than it (in net dollars).
 
+    Process, Sortino and Loss limit need 5 rated trades, trading days or days with a loss limit; until then they show *not counted* and the other parts share their weight. Between the listed points, scores follow a straight line.
     It needs at least 10 closed trades, and follows the page's filters and the Points | $ switch. Below 40 reads *Needs work*, 40–59 *Developing*, 60–79 *Solid*, 80+ *Strong*.
   The ratios use daily P&L rather than percentage returns, because the app doesn't know your account size. They are annualized with 252 trading days and a risk-free rate of 0. Use them to compare your own periods and playbooks, not to compare with a fund.
 

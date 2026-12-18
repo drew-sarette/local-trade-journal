@@ -1,41 +1,40 @@
 /**
- * The trader score card: the overall score (0–100), a radar ("snowflake") of its six parts,
- * and the same six parts as a list with what each is measured from. Hover a part, on the
+ * The trader score card: the overall score (0–100), a radar ("snowflake") of its five parts,
+ * and the same parts as a list with their weight and what each is measured from. Hover a part, on the
  * chart or in the list, to highlight it in both. See domain/score.ts for the scales.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { MIN_SCORE_TRADES, traderScore, type ScorePart, type ScorePartId } from '../../domain/score';
+import { lossLimitsByDate, MIN_SAMPLE, MIN_SCORE_TRADES, traderScore, type ScorePart, type ScorePartId } from '../../domain/score';
 import type { TradeRow, Unit } from '../../domain/tradeRows';
+import { useDayIndex } from '../hooks';
 import { pct } from '../statFormat';
 import InfoTip from './InfoTip';
 import { SCORE_HELP } from '../scoreHelp';
 
 const LABELS: Record<ScorePartId, string> = {
-  winRate: 'Win rate',
-  profitFactor: 'Profit factor',
-  payoff: 'Win/loss size',
-  recovery: 'Recovery',
+  expectancy: 'Expectancy',
+  process: 'Process',
+  sortino: 'Sortino',
   drawdown: 'Drawdown',
-  consistency: 'Consistency',
+  lossLimit: 'Loss limit',
 };
 
 /** What each part was measured from, in words. */
 function measured(p: ScorePart): string {
   const r = p.raw;
-  const x = (v: number) => (v === Infinity ? 'no losses' : v.toFixed(2));
+  const notCounted = (what: string) => `not counted: needs ${MIN_SAMPLE} ${what} (${p.count ?? 0} so far)`;
   switch (p.id) {
-    case 'winRate':
-      return r === null ? '—' : `${pct(r)} of trades won`;
-    case 'profitFactor':
-      return r === null ? '—' : r === Infinity ? 'no losing trades' : `won ${x(r)} per 1 lost`;
-    case 'payoff':
-      return r === null ? 'no wins' : r === Infinity ? 'no losing trades' : `average win = ${x(r)} × average loss`;
-    case 'recovery':
-      return r === null ? 'no profit' : r === Infinity ? 'no drawdown' : r <= 0 ? 'net loss' : `net P&L = ${x(r)} × max drawdown`;
+    case 'expectancy':
+      return r === null ? '—' : r === Infinity ? 'no losing trades' : `an average trade makes ${r.toFixed(2)} × the average loss`;
+    case 'process':
+      return p.weight === 0 ? notCounted('reviewed trades with a playbook checklist') : `${pct(r)} of ${p.count} rated trades followed the playbook`;
+    case 'sortino':
+      if (p.weight === 0) return notCounted('trading days');
+      return r === null ? 'no profitable days' : r === Infinity ? 'no losing days' : `Sortino ratio ${r.toFixed(2)} over ${p.count} days`;
     case 'drawdown':
-      return p.score === 100 && r !== null && r <= 0 ? 'no drawdown' : r === null ? 'no wins to recover with' : `max drawdown = ${r.toFixed(1)} average wins`;
-    case 'consistency':
-      return r === null ? '—' : `${pct(r)} of days green`;
+      return r === null ? '—' : r === 0 ? 'no drawdown' : `max drawdown = ${r.toFixed(1)} average losses`;
+    case 'lossLimit':
+      return p.weight === 0 ? notCounted('days with a loss limit') : `kept the loss limit on ${pct(r)} of ${p.count} days`;
   }
 }
 
@@ -59,7 +58,8 @@ interface Props {
 
 export default function ScoreCard({ rows, unit, title = 'Trader score', action, caption }: Props) {
   // Cached: hovering a part only re-renders the highlight, it doesn't re-score.
-  const s = useMemo(() => traderScore(rows, unit), [rows, unit]);
+  const dayByDate = useDayIndex()?.dayByDate;
+  const s = useMemo(() => traderScore(rows, unit, lossLimitsByDate(dayByDate?.values() ?? [])), [rows, unit, dayByDate]);
   const [hover, setHover] = useState<ScorePartId | null>(null);
 
   return (
@@ -93,11 +93,13 @@ export default function ScoreCard({ rows, unit, title = 'Trader score', action, 
             <ul className="score-parts" aria-label="Score parts">
               {s.parts.map((p) => (
                 <li key={p.id} className={hover === p.id ? 'hover' : ''} onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover(null)}>
-                  <span className="score-part-name">{LABELS[p.id]}</span>
+                  <span className="score-part-name">
+                    {LABELS[p.id]} <span className="muted small">{p.weight ? `${Math.round(p.weight * 100)}%` : 'not counted'}</span>
+                  </span>
                   <span className="score-bar" aria-hidden>
                     <span style={{ width: `${p.score}%` }} />
                   </span>
-                  <strong className="score-part-value">{p.score}</strong>
+                  <strong className="score-part-value">{p.weight ? p.score : '—'}</strong>
                   <span className="muted small score-part-raw">{measured(p)}</span>
                 </li>
               ))}

@@ -1,81 +1,149 @@
 /**
- * The trader score ("snowflake"): six parts of trading performance, each scored 0–100, and
- * the overall score = their average. Inspired by the radar scores of other journalling apps;
- * there is no standard formula, so every part's scale is spelled out here. Pure.
+ * The trader score ("snowflake"): five parts of trading performance, each scored 0–100, and
+ * the overall score = their weighted average. Each part answers a different question, so no
+ * part counts the same thing twice. Pure.
  *
- * Parts (amounts in the chosen unit, closed trades only):
- * - Win rate:        wins ÷ trades, as a percentage.                  50% → 50
- * - Profit factor:   total won ÷ |total lost|, 2.5 or more = 100.      1.0 → 40, 2.0 → 80
- * - Win/loss size:   average win ÷ |average loss|, 2.5 or more = 100.  1.0 → 40
- * - Recovery:        net P&L ÷ max drawdown, 3 or more = 100; a net loss = 0.
- * - Drawdown:        100 − 10 × (max drawdown ÷ average win): no drawdown = 100, a
- *                    drawdown of 10 average wins or more = 0. Sizes the worst dip against
- *                    what a typical win brings back.
- * - Consistency:     green days ÷ trading days, as a percentage (see dayStats.ts).
+ * Parts (closed trades only), with their weight:
+ * - Expectancy (30%):  is there an edge? Expectancy ÷ |average loss|: what an average trade makes,
+ *                      in average losses. 0 or less → 0, 0.1 → 25, 0.25 → 50, 0.5 → 80, 1 or more → 100.
+ *                      It already combines win rate, win/loss size and profit factor (each of those
+ *                      can be calculated from the others), so none of them is a part of its own.
+ * - Process (25%):     are the playbooks followed? Share of rated trades that followed their
+ *                      playbook (domain/process.ts).
+ * - Sortino (20%):     how steady are the days? Annualized Sortino ratio of daily P&L (only losing
+ *                      days count as risk). 0 or less → 0, 1 → 40, 2 → 70, 3 → 90, 4 or more → 100.
+ * - Drawdown (15%):    how deep do losing streaks go? 100 − 10 × (max drawdown ÷ |average loss|):
+ *                      no drawdown = 100, 10 average losses deep or more = 0. Sortino ignores the
+ *                      order of days; this catches losses that pile up in a row.
+ * - Loss limit (10%):  is the daily loss limit respected? Share of days with a loss limit that
+ *                      lost no more than it (in dollars, net, whatever the unit).
  *
- * Below MIN_SCORE_TRADES closed trades there is no score: a handful of trades says little.
+ * Process, Sortino and Loss limit need MIN_SAMPLE rated trades / trading days / days with a
+ * limit. With fewer, the part is "not counted" and the other parts share its weight.
+ * Below MIN_SCORE_TRADES closed trades there is no score at all: a handful of trades says little.
  */
 import { dailyResults } from './dayStats';
-import { equityCurve, maxDrawdown } from './performance';
-import { computeStats, payoffRatio } from './stats';
+import { dailyPnl, equityCurve, maxDrawdown, riskRatios } from './performance';
+import { processSummary } from './process';
+import { computeStats } from './stats';
 import type { TradeRow, Unit } from './tradeRows';
 
 export const MIN_SCORE_TRADES = 10;
-/** Profit factor and win/loss size at which their part scores 100. */
-export const RATIO_FOR_FULL_SCORE = 2.5;
-/** Recovery factor at which its part scores 100. */
-export const RECOVERY_FOR_FULL_SCORE = 3;
-/** Points taken off the drawdown part per average win of drawdown. */
-export const DRAWDOWN_POINTS_PER_WIN = 10;
+/** Rated trades, trading days or days with a loss limit needed for a part that depends on them. */
+export const MIN_SAMPLE = 5;
+/** Points taken off the drawdown part per average loss of drawdown. */
+export const DRAWDOWN_POINTS_PER_LOSS = 10;
 
-export type ScorePartId = 'winRate' | 'profitFactor' | 'payoff' | 'recovery' | 'drawdown' | 'consistency';
+/** [value, score] points, straight lines between them; past the ends the score stays the same. */
+type Scale = [number, number][];
+export const EXPECTANCY_SCALE: Scale = [
+  [0, 0],
+  [0.1, 25],
+  [0.25, 50],
+  [0.5, 80],
+  [1, 100],
+];
+export const SORTINO_SCALE: Scale = [
+  [0, 0],
+  [1, 40],
+  [2, 70],
+  [3, 90],
+  [4, 100],
+];
+
+export type ScorePartId = 'expectancy' | 'process' | 'sortino' | 'drawdown' | 'lossLimit';
+
+/** Each part's share of the overall score (adds up to 1). */
+export const SCORE_WEIGHTS: Record<ScorePartId, number> = {
+  expectancy: 0.3,
+  process: 0.25,
+  sortino: 0.2,
+  drawdown: 0.15,
+  lossLimit: 0.1,
+};
 
 export interface ScorePart {
   id: ScorePartId;
-  /** 0–100, whole number. */
+  /** 0–100, whole number (0 when not counted). */
   score: number;
-  /** The measured value the score comes from (a ratio, a share 0..1, or an amount). */
+  /** The measured value the score comes from (a ratio or a share 0..1); null = nothing to measure. */
   raw: number | null;
+  /** Its share of the overall score, after leaving out parts that don't count. 0 = not counted. */
+  weight: number;
+  /** The sample behind it: rated trades (process), trading days (sortino), days with a limit (lossLimit). */
+  count?: number;
 }
 
 export interface TraderScore {
-  /** Average of the parts, 0–100, whole number. null below MIN_SCORE_TRADES. */
+  /** Weighted average of the counted parts, 0–100, whole number. null below MIN_SCORE_TRADES. */
   overall: number | null;
   parts: ScorePart[];
   trades: number;
   days: number;
   maxDrawdown: number;
-  avgWin: number | null;
 }
 
 const clamp = (x: number) => Math.round(Math.min(100, Math.max(0, x)));
-const ratioScore = (r: number | null, full: number) => (r === null ? 0 : r === Infinity ? 100 : clamp((r / full) * 100));
 
-export function traderScore(rows: TradeRow[], unit: Unit): TraderScore {
+/** Score `x` on a scale of points (see Scale). Infinity = the top score, null = 0. */
+export function onScale(x: number | null, scale: Scale): number {
+  if (x === null) return 0;
+  const [first] = scale;
+  const last = scale[scale.length - 1];
+  if (x <= first[0]) return first[1];
+  if (x >= last[0]) return last[1];
+  const i = scale.findIndex(([v]) => v >= x);
+  const [x0, s0] = scale[i - 1];
+  const [x1, s1] = scale[i];
+  return clamp(s0 + ((x - x0) / (x1 - x0)) * (s1 - s0));
+}
+
+/**
+ * `lossLimits`: each day's loss limit in dollars (a positive amount), for the days that have one.
+ */
+export function traderScore(rows: TradeRow[], unit: Unit, lossLimits: Map<string, number> = new Map()): TraderScore {
   const s = computeStats(rows, unit);
   const dd = maxDrawdown(equityCurve(rows, unit))?.amount ?? 0;
-  const days = dailyResults(rows, unit);
-  const green = days.filter((d) => d.net > 0).length;
-  const payoff = payoffRatio(s);
-  const recovery = dd > 0 ? s.net / dd : s.net > 0 ? Infinity : null;
-  const ddInWins = s.avgWin ? dd / s.avgWin : null;
+  const avgLoss = s.avgLoss === null ? null : Math.abs(s.avgLoss);
+  const days = dailyPnl(rows, unit);
 
-  const parts: ScorePart[] = [
-    { id: 'winRate', raw: s.winRate, score: clamp((s.winRate ?? 0) * 100) },
-    { id: 'profitFactor', raw: s.profitFactor, score: ratioScore(s.profitFactor, RATIO_FOR_FULL_SCORE) },
-    { id: 'payoff', raw: payoff, score: ratioScore(payoff, RATIO_FOR_FULL_SCORE) },
-    { id: 'recovery', raw: recovery, score: s.net <= 0 ? 0 : ratioScore(recovery, RECOVERY_FOR_FULL_SCORE) },
-    // Without wins there is nothing to recover a drawdown with: 0 (unless there was no drawdown either).
-    { id: 'drawdown', raw: ddInWins, score: dd === 0 ? 100 : ddInWins === null ? 0 : clamp(100 - DRAWDOWN_POINTS_PER_WIN * ddInWins) },
-    { id: 'consistency', raw: days.length ? green / days.length : null, score: clamp(days.length ? (green / days.length) * 100 : 0) },
+  // Expectancy in average losses; without losses, any profit is the top score.
+  const edge = s.expectancy === null ? null : avgLoss ? s.expectancy / avgLoss : s.expectancy > 0 ? Infinity : 0;
+  const proc = processSummary(rows, unit);
+  // Sortino is null without losing days: full marks if the days made money.
+  const ratios = riskRatios(
+    days.map((d) => d.pnl),
+    dd,
+  );
+  const sortino = ratios.sortino ?? (days.some((d) => d.pnl > 0) ? Infinity : null);
+  const ddInLosses = dd === 0 ? 0 : avgLoss ? dd / avgLoss : null;
+  // Loss limits are in dollars, so they are checked against net dollars whatever the unit.
+  const limited = dailyResults(rows, 'dollars').filter((d) => lossLimits.has(d.date));
+  const kept = limited.filter((d) => d.net >= -lossLimits.get(d.date)!).length;
+
+  const measured: (Omit<ScorePart, 'weight'> & { counts: boolean })[] = [
+    { id: 'expectancy', raw: edge, score: onScale(edge, EXPECTANCY_SCALE), counts: true },
+    { id: 'process', raw: proc.rate, count: proc.rated, score: clamp((proc.rate ?? 0) * 100), counts: proc.rated >= MIN_SAMPLE },
+    { id: 'sortino', raw: sortino, count: days.length, score: onScale(sortino, SORTINO_SCALE), counts: days.length >= MIN_SAMPLE },
+    { id: 'drawdown', raw: ddInLosses, score: ddInLosses === null ? 0 : clamp(100 - DRAWDOWN_POINTS_PER_LOSS * ddInLosses), counts: true },
+    { id: 'lossLimit', raw: limited.length ? kept / limited.length : null, count: limited.length, score: limited.length ? clamp((kept / limited.length) * 100) : 0, counts: limited.length >= MIN_SAMPLE },
   ];
-  const enough = s.trades >= MIN_SCORE_TRADES;
+  // Parts that don't count share their weight among the others, in proportion.
+  const total = measured.reduce((sum, p) => sum + (p.counts ? SCORE_WEIGHTS[p.id] : 0), 0);
+  const parts: ScorePart[] = measured.map(({ counts, ...p }) => ({ ...p, score: counts ? p.score : 0, weight: counts ? SCORE_WEIGHTS[p.id] / total : 0 }));
+
   return {
-    overall: enough ? Math.round(parts.reduce((sum, p) => sum + p.score, 0) / parts.length) : null,
+    overall: s.trades >= MIN_SCORE_TRADES ? Math.round(parts.reduce((sum, p) => sum + p.score * p.weight, 0)) : null,
     parts,
     trades: s.trades,
     days: days.length,
     maxDrawdown: dd,
-    avgWin: s.avgWin,
   };
+}
+
+/** Each day's loss limit (dollars), for the days that have one: the input traderScore needs. */
+export function lossLimitsByDate(days: Iterable<{ date: string; lossLimit?: number | null; deleted?: boolean }>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const d of days) if (!d.deleted && d.lossLimit && d.lossLimit > 0) out.set(d.date, d.lossLimit);
+  return out;
 }
