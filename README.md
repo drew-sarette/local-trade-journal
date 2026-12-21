@@ -1,6 +1,6 @@
 # Offline Trade Journal
 
-A personal futures trade journal that runs entirely in the browser. There is no server and no account: all data is stored locally in the browser's IndexedDB. It imports futures fills from Tradovate and Interactive Brokers, groups them into trades, and lets you journal playbooks, grades, key levels, tags and notes, with stats on top.
+A personal futures trade journal that runs entirely in the browser. There is no server and no account: all data is stored locally in the browser's IndexedDB. It imports futures fills from Tradovate, Interactive Brokers and TradingView Paper Trading, groups them into trades, and lets you journal playbooks, grades, key levels, tags and notes, with stats on top.
 
 ## Requirements
 
@@ -23,9 +23,9 @@ npm run dev        # start the app at http://localhost:5173
 
 ## Using the journal
 
-### 1. Import trades from Tradovate or Interactive Brokers
+### 1. Import trades from Tradovate, Interactive Brokers or TradingView
 
-Drop CSV files on the **Import** page. You can drop several at once, from either broker: the app tells them apart by their columns.
+Drop CSV files on the **Import** page. You can drop several at once, from any of them: the app tells them apart by their columns.
 
 - **Tradovate:** export the **Fills** report as CSV.
 - **Interactive Brokers:** in Client Portal, go to *Performance & Reports → Flex Queries* and create an **Activity Flex Query** with the **Trades** section at the **Execution** level (select all fields), format **CSV**. Run it for the dates you want and drop the file.
@@ -34,8 +34,16 @@ Drop CSV files on the **Import** page. You can drop several at once, from either
   - Commissions include IBKR's exchange and regulatory fees.
   - A product the app doesn't know yet gets its point value from IBKR's Multiplier column. Check its tick size in Settings → Contracts.
   - **Book trades at price 0** (IBKR removing a position outside the market, e.g. a paper-account reset) are skipped with a warning, because importing them would invent a huge loss. If one closed a position, that trade shows as open; delete it on its page if it no longer applies.
-- Re-importing the same file or overlapping date ranges is safe: fills are matched by the broker's own ID (Tradovate's fill ID, IBKR's TradeID), and duplicates are skipped.
-- The account comes from the file's Account column. You can also type an account or leave it blank.
+- **TradingView Paper Trading:** in the Trading Panel, open **History** and export it as CSV.
+  - Only futures are imported. Stock and crypto rows are skipped, and the summary says how many.
+  - The file has no timezone and no seconds. Times are read in the app's display timezone, so set TradingView's chart timezone to the same one before exporting. Fills in the same minute are kept in TradingView's trade order.
+  - There is no account column: fills go to the account **TradingView Paper** unless you set one.
+  - TradingView lists one entry and one exit row per trade, with scale-ins already averaged, so a trade shows 2 fills here even if you scaled in.
+  - Each trade's commission is split between its entry and exit. Point values come from the file (Size value ÷ price × quantity).
+  - Continuous contracts keep TradingView's name (`MNQ1!`); dated ones look like `NQZ2026`. Both count as their product (MNQ, NQ).
+  - P&L can differ from TradingView's by a few cents on multi-contract trades, because TradingView rounds the averaged prices in the export.
+- Re-importing the same file or overlapping date ranges is safe: fills are matched by the broker's own ID (Tradovate's fill ID, IBKR's TradeID, TradingView's Order ID and trade number), and duplicates are skipped.
+- The account comes from the file's Account column (TradingView has none). You can also type an account or leave it blank.
 - Times are stored in UTC. The import summary shows the timezone offset detected in the export (e.g. `UTC-6`).
 - If you drop the wrong report (a Tradovate Performance, Orders or Position History report, or an IBKR Activity Statement), the app says which one to export instead.
 
@@ -232,7 +240,8 @@ src/
             grouping.ts (fills → trades), stats.ts, filters.ts, excursion.ts (MAE/MFE),
             contracts.ts (specs, symbol → root), time.ts, types.ts (the data model)
   import/   CSV parsers. Column names are mapped in one place per source:
-            tradovateColumns.ts and TRADINGVIEW_COLUMNS in parseTradingView.ts
+            tradovateColumns.ts, ibkrColumns.ts, TRADINGVIEW_TRADES_COLUMNS in
+            parseTradingViewTrades.ts (paper trades), TRADINGVIEW_COLUMNS in parseTradingView.ts (price bars)
   db/       Dexie (IndexedDB) schema and everything that reads or writes the database,
             including sync.ts (one sync round with Drive; merge rules in domain/syncMerge.ts)
   sync/     Google sign-in, Drive API calls, and the background sync scheduler
@@ -252,7 +261,7 @@ samples/    Your own Tradovate, IBKR and TradingView exports for the tests (git-
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
   - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
   - Version 2 removed stored price bars, and `src/db/schema.test.ts` tests that upgrade.
-- **Broker format changes:** if Tradovate or IBKR renames a column, fix it in `src/import/tradovateColumns.ts` or `src/import/ibkrColumns.ts`.
+- **Broker format changes:** if Tradovate, IBKR or TradingView renames a column, fix it in `src/import/tradovateColumns.ts`, `src/import/ibkrColumns.ts` or `TRADINGVIEW_TRADES_COLUMNS` in `src/import/parseTradingViewTrades.ts`.
 
 ## Not built yet
 

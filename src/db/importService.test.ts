@@ -155,3 +155,29 @@ describe('importFiles with IBKR Flex Trades', () => {
     }
   });
 });
+
+describe('importFiles with a TradingView trade history', () => {
+  const head =
+    'Symbol,Trade number,Type,Date and time,Order ID,Signal,Price,Size (qty),Size (value),Net PnL USD,Return %,Commission USD,Cumulative PnL USD,Cumulative PnL %';
+  const text = [
+    head,
+    'CME_MINI:MES1!,1,Exit short,"Dec 1, 2026, 08:45",8,8,6990,2,69900,92,0.13,8,92,0.01',
+    'CME_MINI:MES1!,1,Entry short,"Dec 1, 2026, 08:30",7,7,7000,2,70000,92,0.13,8,92,0.01',
+    'NASDAQ:AAPL,2,Entry long,"Dec 1, 2026, 09:00",9,9,200,5,1000,0,0,0,92,0.01',
+  ].join('\n');
+
+  it('builds trades under the TradingView Paper account, with times read in the display timezone', async () => {
+    const s = await importFiles(db, [{ name: 'tv.csv', text }], useFileAccount);
+    expect(s).toMatchObject({ fillsRead: 2, newFills: 2, tradesCreated: 1 });
+    expect(s.warnings.join(' ')).toContain('skipped 1 stock row');
+    const [trade] = await db.trades.toArray();
+    // 10 points × $5 × 2 contracts, minus the $8 commission TradingView lists on both rows.
+    expect(trade).toMatchObject({ account: 'TradingView Paper', symbol: 'MES1!', direction: 'short', pnlGross: 100, fees: 8, pnlNet: 92, entryTime: '2026-12-01T14:30:00.000Z' });
+    expect(await importFiles(db, [{ name: 'tv.csv', text }], useFileAccount)).toMatchObject({ newFills: 0, duplicatesSkipped: 2 });
+  });
+
+  it('uses the account chosen on the import page', async () => {
+    await importFiles(db, [{ name: 'tv.csv', text }], { accountOverride: 'Paper 2' });
+    expect((await db.trades.toArray())[0].account).toBe('Paper 2');
+  });
+});

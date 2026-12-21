@@ -12,6 +12,7 @@ import { fillIdFor, newBase, nowIso, randomId, seedIdFor, tradeIdFor } from '../
 import { dateInZone } from '../domain/time';
 import type { ContractSpec, Fill, ImportSummary, Trade } from '../domain/types';
 import { isIbkrTradesCsv, parseIbkrTrades } from '../import/parseIbkr';
+import { isTradingViewTradesCsv, parseTradingViewTrades } from '../import/parseTradingViewTrades';
 import { parseTradovateFills, type ParsedFill } from '../import/parseTradovate';
 import type { JournalDB } from './schema';
 import { getAllSettings, setSetting } from './settings';
@@ -58,7 +59,8 @@ export async function importFiles(
   const offsets = new Set<string>();
   for (const file of files) {
     const ibkr = isIbkrTradesCsv(file.text) ? parseIbkrTrades(file.text) : null;
-    const r = ibkr ?? parseTradovateFills(file.text, settings.displayTimeZone);
+    const tv = !ibkr && isTradingViewTradesCsv(file.text) ? parseTradingViewTrades(file.text, settings.displayTimeZone) : null;
+    const r = ibkr ?? tv ?? parseTradovateFills(file.text, settings.displayTimeZone);
     if (r.error) {
       summary.warnings.push(`${file.name}: ${r.error}`);
       continue;
@@ -70,6 +72,14 @@ export async function importFiles(
       if (skipped.length) {
         const names: Record<string, string> = { STK: 'stock', OPT: 'option', FOP: 'futures option', CASH: 'forex', CRYPTO: 'crypto', BOND: 'bond' };
         const parts = skipped.map(([cls, n]) => `${n} ${names[cls] ?? cls} row${n === 1 ? '' : 's'}`);
+        summary.warnings.push(`${file.name}: skipped ${parts.join(', ')}: only futures are imported.`);
+      }
+    }
+    if (tv) {
+      Object.assign(pointValues, tv.pointValues);
+      const skipped = Object.entries(tv.skipped);
+      if (skipped.length) {
+        const parts = skipped.map(([kind, n]) => `${n} ${kind} row${n === 1 ? '' : 's'}`);
         summary.warnings.push(`${file.name}: skipped ${parts.join(', ')}: only futures are imported.`);
       }
     }

@@ -48,9 +48,9 @@ export default function ImportPage() {
   return (
     <div className="stack">
       <h1>Import</h1>
-      <h2>Fills from Tradovate or Interactive Brokers</h2>
+      <h2>Fills from Tradovate, Interactive Brokers or TradingView</h2>
       <p className="muted">
-        Drop one or more CSV files below; the app tells the two apart by their columns. Fills you already imported are skipped
+        Drop one or more CSV files below; the app tells them apart by their columns. Fills you already imported are skipped
         automatically, so overlapping date ranges are fine.
       </p>
       <ul className="muted small import-help">
@@ -61,6 +61,11 @@ export default function ImportPage() {
           <strong>Interactive Brokers:</strong> in Client Portal, Performance &amp; Reports → Flex Queries, create an <strong>Activity Flex Query</strong>{' '}
           with the <strong>Trades</strong> section at the <strong>Execution</strong> level (select all fields), format <strong>CSV</strong>, and run it for the
           dates you want. Times are read as US Eastern, IBKR's default. Only futures are imported; stock and option rows are skipped.
+        </li>
+        <li>
+          <strong>TradingView Paper Trading:</strong> in the Trading Panel, open <strong>History</strong> and export it as CSV. Its times have no
+          timezone: they are read in your display timezone (Settings → General), so set TradingView's chart timezone to match before exporting.
+          Fills go to the account “TradingView Paper” unless you set one below. Only futures are imported; stock and crypto rows are skipped.
         </li>
       </ul>
 
