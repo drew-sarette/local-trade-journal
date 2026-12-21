@@ -1,6 +1,6 @@
 # Offline Trade Journal
 
-A personal futures trade journal that runs entirely in the browser. There is no server and no account: all data is stored locally in the browser's IndexedDB. It imports fills from Tradovate, groups them into trades, and lets you journal playbooks, grades, key levels, tags and notes, with stats on top.
+A personal futures trade journal that runs entirely in the browser. There is no server and no account: all data is stored locally in the browser's IndexedDB. It imports futures fills from Tradovate and Interactive Brokers, groups them into trades, and lets you journal playbooks, grades, key levels, tags and notes, with stats on top.
 
 ## Requirements
 
@@ -23,14 +23,21 @@ npm run dev        # start the app at http://localhost:5173
 
 ## Using the journal
 
-### 1. Import trades from Tradovate
+### 1. Import trades from Tradovate or Interactive Brokers
 
-Export the **Fills** report from Tradovate as CSV, then drop it on the **Import** page. You can drop several files at once.
+Drop CSV files on the **Import** page. You can drop several at once, from either broker: the app tells them apart by their columns.
 
-- Re-importing the same file or overlapping date ranges is safe: fills are matched by Tradovate's fill ID, and duplicates are skipped.
+- **Tradovate:** export the **Fills** report as CSV.
+- **Interactive Brokers:** in Client Portal, go to *Performance & Reports → Flex Queries* and create an **Activity Flex Query** with the **Trades** section at the **Execution** level (select all fields), format **CSV**. Run it for the dates you want and drop the file.
+  - Only futures are imported. Stock and option rows are skipped, and the summary says how many.
+  - Times are read as US Eastern, IBKR's default for Flex reports.
+  - Commissions include IBKR's exchange and regulatory fees.
+  - A product the app doesn't know yet gets its point value from IBKR's Multiplier column. Check its tick size in Settings → Contracts.
+  - **Book trades at price 0** (IBKR removing a position outside the market, e.g. a paper-account reset) are skipped with a warning, because importing them would invent a huge loss. If one closed a position, that trade shows as open; delete it on its page if it no longer applies.
+- Re-importing the same file or overlapping date ranges is safe: fills are matched by the broker's own ID (Tradovate's fill ID, IBKR's TradeID), and duplicates are skipped.
 - The account comes from the file's Account column. You can also type an account or leave it blank.
 - Times are stored in UTC. The import summary shows the timezone offset detected in the export (e.g. `UTC-6`).
-- If you drop the wrong report (Performance, Orders or Position History), the app tells you to export Fills instead.
+- If you drop the wrong report (a Tradovate Performance, Orders or Position History report, or an IBKR Activity Statement), the app says which one to export instead.
 
 ### 2. How fills become trades
 
@@ -232,7 +239,7 @@ src/
   ui/       React pages and components. JournalDataProvider.tsx loads the trades and the day
             records once for the whole app; pages read them with useJournalData / useDayIndex.
             Each page's code is downloaded the first time it is opened (App.tsx).
-samples/    Your own Tradovate and TradingView exports for the tests (git-ignored; tests that need them are skipped without them)
+samples/    Your own Tradovate, IBKR and TradingView exports for the tests (git-ignored; tests that need them are skipped without them)
 ```
 
 ## Design notes
@@ -245,7 +252,7 @@ samples/    Your own Tradovate and TradingView exports for the tests (git-ignore
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
   - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
   - Version 2 removed stored price bars, and `src/db/schema.test.ts` tests that upgrade.
-- **Tradovate format changes:** if Tradovate renames a column, fix it in `src/import/tradovateColumns.ts`.
+- **Broker format changes:** if Tradovate or IBKR renames a column, fix it in `src/import/tradovateColumns.ts` or `src/import/ibkrColumns.ts`.
 
 ## Not built yet
 

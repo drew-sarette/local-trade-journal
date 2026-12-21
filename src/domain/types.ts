@@ -22,8 +22,8 @@ export type Direction = 'long' | 'short';
 
 /** One execution from the broker. Imported fills never change. */
 export interface Fill extends BaseRecord {
-  source: 'tradovate';
-  /** The broker's own fill ID; used to skip duplicates on re-import. */
+  source: 'tradovate' | 'ibkr';
+  /** The broker's own fill ID (Tradovate Fill ID, IBKR TradeID); used to skip duplicates on re-import. */
   externalId: string;
   orderId: string;
   /** May be blank if the user chose not to set an account. */

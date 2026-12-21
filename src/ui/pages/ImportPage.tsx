@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { importTradovateFiles } from '../../db/importService';
+import { importFiles } from '../../db/importService';
 import { db } from '../../db/schema';
 import type { ImportSummary } from '../../domain/types';
 import { formatInZone } from '../../domain/time';
@@ -33,7 +33,7 @@ export default function ImportPage() {
     setSummary(null);
     try {
       const loaded = await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() })));
-      const result = await importTradovateFiles(db, loaded, {
+      const result = await importFiles(db, loaded, {
         accountOverride: useFileAccount ? null : account.trim(),
       });
       setSummary(result);
@@ -48,11 +48,21 @@ export default function ImportPage() {
   return (
     <div className="stack">
       <h1>Import</h1>
-      <h2>Tradovate fills</h2>
+      <h2>Fills from Tradovate or Interactive Brokers</h2>
       <p className="muted">
-        Export the <strong>Fills</strong> report from Tradovate as CSV and drop one or more files below. Fills you
-        already imported are skipped automatically, so overlapping date ranges are fine.
+        Drop one or more CSV files below; the app tells the two apart by their columns. Fills you already imported are skipped
+        automatically, so overlapping date ranges are fine.
       </p>
+      <ul className="muted small import-help">
+        <li>
+          <strong>Tradovate:</strong> export the <strong>Fills</strong> report as CSV.
+        </li>
+        <li>
+          <strong>Interactive Brokers:</strong> in Client Portal, Performance &amp; Reports → Flex Queries, create an <strong>Activity Flex Query</strong>{' '}
+          with the <strong>Trades</strong> section at the <strong>Execution</strong> level (select all fields), format <strong>CSV</strong>, and run it for the
+          dates you want. Times are read as US Eastern, IBKR's default. Only futures are imported; stock and option rows are skipped.
+        </li>
+      </ul>
 
       <fieldset className="card">
         <legend>Account</legend>

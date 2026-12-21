@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { importTradovateFiles } from './importService';
+import { importFiles } from './importService';
 import {
   addContractSpec,
   deleteContractSpec,
@@ -27,7 +27,7 @@ beforeEach(async () => {
   db = new JournalDB(`test-${Math.random()}`);
   await db.open();
   await setSetting(db, 'displayTimeZone', 'America/Chicago');
-  await importTradovateFiles(db, [{ name: 'x.csv', text: csv }], { accountOverride: null });
+  await importFiles(db, [{ name: 'x.csv', text: csv }], { accountOverride: null });
 });
 afterEach(() => db.delete());
 

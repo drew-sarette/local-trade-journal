@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describeWithSamples, itWithSamples, readSample } from '../test/samples';
 import { checkBackup } from './backup';
 import { deleteTrades } from './deletion';
-import { importTradovateFiles } from './importService';
+import { importFiles } from './importService';
 import { updateJournal } from './journal';
 import { clearAllData, JournalDB } from './schema';
 import { getSetting, setSetting } from './settings';
@@ -72,7 +72,7 @@ const syncB = async (changed = true) => (memB = (await syncWithDrive(b, drive, m
 describe('syncWithDrive', () => {
   itWithSamples('first sync creates the file; another device gets everything and rebuilds trades', async () => {
     await setSetting(a, 'displayTimeZone', 'America/Chicago');
-    await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+    await importFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
     const tradeId = (await a.trades.toArray())[0].id;
     await updateJournal(a, tradeId, { notes: 'from A' });
 
@@ -156,7 +156,7 @@ describe('syncWithDrive', () => {
   });
 
   itWithSamples('a deleted trade is deleted on the other device too', async () => {
-    await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+    await importFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
     await syncA();
     await syncB(false);
     const alive = async (db: JournalDB) => (await db.trades.toArray()).filter((t) => !t.deleted).length;
@@ -180,7 +180,7 @@ describe('syncWithDrive', () => {
     }
 
     it('a device that synced before deletes its data on its next sync, once', async () => {
-      await importTradovateFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+      await importFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
       await findOrCreateTag(a, 'fomo');
       await syncA();
       await syncB(false);

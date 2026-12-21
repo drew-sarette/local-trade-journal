@@ -3,14 +3,14 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { describeWithSamples, readSample } from '../test/samples';
 import { updateDay } from './days';
 import { deleteDay, deleteTrades, linkedTrades, tradesOnDate } from './deletion';
-import { importTradovateFiles } from './importService';
+import { importFiles } from './importService';
 import { updateJournal } from './journal';
 import { JournalDB } from './schema';
 import { addScreenshot } from './screenshots';
 import { setSetting } from './settings';
 
 const fillsCsv = readSample('Fills.csv');
-const importSample = () => importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+const importSample = () => importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
 const aliveTrades = async () => (await db.trades.toArray()).filter((t) => !t.deleted);
 
 let db: JournalDB;
@@ -72,7 +72,7 @@ describeWithSamples('deleteTrades', () => {
     const row = (id: number, time: string, side: string, qty: number, price: string) =>
       `${id},${id},1,2026-12-09 ${time}Z,2026-12-09,0,${qty},${price},true,1,${id},${id},12/09/2026 00:00:00,12/9/26,REV, ${side},${qty},${price},-2,0,0.25,MESZ6,MES,Micro E-mini S&P 500,0.39`;
     const csv = [header, row(9001, '15:00:00.000', 'Buy', 1, '100'), row(9002, '15:01:00.000', 'Sell', 2, '101'), row(9003, '15:02:00.000', 'Buy', 1, '99')].join('\n');
-    await importTradovateFiles(db, [{ name: 'rev.csv', text: csv }], { accountOverride: null });
+    await importFiles(db, [{ name: 'rev.csv', text: csv }], { accountOverride: null });
     const rev = (await aliveTrades()).filter((t) => t.account === 'REV');
     expect(rev).toHaveLength(2);
 

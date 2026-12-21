@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { describeWithSamples, readSample } from '../test/samples';
 import { updateDay } from './days';
-import { importTradovateFiles } from './importService';
+import { importFiles } from './importService';
 import { updateJournal } from './journal';
 import { reviewedDates, setDayReviewed, setTradeReviewed } from './review';
 import { JournalDB } from './schema';
@@ -15,7 +15,7 @@ beforeEach(async () => {
   db = new JournalDB(`test-${Math.random()}`);
   await db.open();
   await setSetting(db, 'displayTimeZone', 'America/Chicago');
-  await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+  await importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
 });
 afterEach(async () => {
   await db.delete();

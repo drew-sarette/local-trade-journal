@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { describeWithSamples, readSample } from '../test/samples';
 import { backupFileName, checkBackup, decodeRow, deleteAllData, encodeRow, exportDatabase, restoreBackup, tableCounts } from './backup';
 import { updateDay } from './days';
-import { importTradovateFiles } from './importService';
+import { importFiles } from './importService';
 import { updateJournal } from './journal';
 import { JournalDB } from './schema';
 import { setSetting } from './settings';
@@ -23,7 +23,7 @@ const freshDb = async () => {
 beforeEach(async () => {
   db = await freshDb();
   await setSetting(db, 'displayTimeZone', 'America/Chicago');
-  await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
+  await importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
   const [trade] = await db.trades.toArray();
   const tag = await findOrCreateTag(db, 'mistake: chased');
   await updateJournal(db, trade.id, { notes: 'late entry', tagIds: [tag], stopPrice: 26500 });

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ParsedBar } from '../import/parseTradingView';
 import { applyBarPlan, clearBarExcursions, planBarExcursions } from './barExcursions';
-import { importTradovateFiles } from './importService';
+import { importFiles } from './importService';
 import { setManualExcursion } from './journal';
 import { JournalDB } from './schema';
 import { setSetting } from './settings';
@@ -25,7 +25,7 @@ beforeEach(async () => {
   db = new JournalDB(`test-${Math.random()}`);
   await db.open();
   await setSetting(db, 'displayTimeZone', 'America/Chicago');
-  await importTradovateFiles(db, [{ name: 'f.csv', text: fills }], { accountOverride: null });
+  await importFiles(db, [{ name: 'f.csv', text: fills }], { accountOverride: null });
   tradeId = (await db.trades.toArray())[0].id;
 });
 afterEach(() => db.delete());

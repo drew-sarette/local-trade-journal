@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { itWithSamples, readSample } from '../test/samples';
 import { JournalDB } from './schema';
-import { importTradovateFiles, regroupAllTrades } from './importService';
+import { importFiles, regroupAllTrades } from './importService';
 import { setSetting } from './settings';
 
 const fillsCsv = readSample('Fills.csv');
@@ -24,9 +24,9 @@ afterEach(async () => {
 
 const useFileAccount = { accountOverride: null };
 
-describe('importTradovateFiles', () => {
+describe('importFiles', () => {
   itWithSamples('imports the sample and builds trades', async () => {
-    const s = await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
+    const s = await importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     expect(s).toMatchObject({ fillsRead: 279, newFills: 279, duplicatesSkipped: 0, tradesUpdated: 0, tradesRemoved: 0 });
     expect(s.detectedOffset).toBe('UTC-6');
     expect(s.warnings).toEqual([]);
@@ -36,10 +36,10 @@ describe('importTradovateFiles', () => {
   });
 
   itWithSamples('re-importing the same file changes nothing', async () => {
-    await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
+    await importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     const before = await db.trades.toArray();
 
-    const s = await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
+    const s = await importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     expect(s).toMatchObject({ fillsRead: 279, newFills: 0, duplicatesSkipped: 279, tradesCreated: 0, tradesUpdated: 0 });
     expect(await db.trades.toArray()).toEqual(before);
   });
@@ -47,14 +47,14 @@ describe('importTradovateFiles', () => {
   itWithSamples('two overlapping halves give the same trades as the whole file', async () => {
     const first = csvOf(rows.slice(0, 180));
     const second = csvOf(rows.slice(120));
-    await importTradovateFiles(db, [{ name: 'a.csv', text: first }], useFileAccount);
-    const s = await importTradovateFiles(db, [{ name: 'b.csv', text: second }], useFileAccount);
+    await importFiles(db, [{ name: 'a.csv', text: first }], useFileAccount);
+    const s = await importFiles(db, [{ name: 'b.csv', text: second }], useFileAccount);
     expect(s.duplicatesSkipped).toBe(60);
     const split = (await db.trades.toArray()).filter((t) => !t.deleted);
 
     const whole = new JournalDB(`test-whole-${Math.random()}`);
     await setSetting(whole, 'displayTimeZone', 'America/Chicago');
-    await importTradovateFiles(whole, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
+    await importFiles(whole, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     const expected = await whole.trades.toArray();
     await whole.delete();
 
@@ -64,7 +64,7 @@ describe('importTradovateFiles', () => {
   });
 
   itWithSamples('applies an account override (blank allowed)', async () => {
-    await importTradovateFiles(db, [{ name: 'Fills.csv', text: csvOf(rows.slice(0, 2)) }], { accountOverride: '' });
+    await importFiles(db, [{ name: 'Fills.csv', text: csvOf(rows.slice(0, 2)) }], { accountOverride: '' });
     const fills = await db.fills.toArray();
     expect(fills.map((f) => f.account)).toEqual(['', '']);
     const [trade] = await db.trades.toArray();
@@ -73,13 +73,13 @@ describe('importTradovateFiles', () => {
 
   itWithSamples('reports a wrong report type instead of importing', async () => {
     const perf = readSample('Performance(1).csv');
-    const s = await importTradovateFiles(db, [{ name: 'Performance.csv', text: perf }], useFileAccount);
+    const s = await importFiles(db, [{ name: 'Performance.csv', text: perf }], useFileAccount);
     expect(s.fillsRead).toBe(0);
     expect(s.warnings[0]).toContain('Performance');
   });
 
   itWithSamples('assigns trades to calendar days in the display timezone', async () => {
-    await importTradovateFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
+    await importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], useFileAccount);
     // Fill 713136054680 is 20:57 CT on 12/10 (02:57 UTC on 12/11).
     const evening = await db.trades.where('key').equals('DEMO7345243|NQZ6|713136054680').first();
     expect(evening?.tradingDate).toBe('2026-12-10');
@@ -95,7 +95,7 @@ describe('importTradovateFiles', () => {
   itWithSamples('uses the default fee when a fill has no commission', async () => {
     await setSetting(db, 'defaultFeePerContract', 0.5);
     const noFees = csvOf(rows.slice(0, 2)).replace(/,0\.39(\r?\n|$)/g, ',$1');
-    await importTradovateFiles(db, [{ name: 'x.csv', text: noFees }], useFileAccount);
+    await importFiles(db, [{ name: 'x.csv', text: noFees }], useFileAccount);
     const [trade] = await db.trades.toArray();
     expect(trade).toMatchObject({ fees: 1, feesEstimated: true, pnlGross: -21.25, pnlNet: -22.25 });
   });
@@ -104,5 +104,54 @@ describe('importTradovateFiles', () => {
     expect(await db.contractSpecs.where('root').equals('NNQ').first()).toMatchObject({ pointValue: 0.2, tickSize: 0.5 });
     expect((await db.grades.orderBy('sortOrder').toArray()).map((g) => g.label)).toEqual(['A+', 'A', 'B', 'C', 'D', 'F']);
     expect(await db.levelNames.count()).toBeGreaterThan(0);
+  });
+});
+
+describe('importFiles with IBKR Flex Trades', () => {
+  const head =
+    '"ClientAccountID","AssetClass","Symbol","UnderlyingSymbol","Multiplier","TransactionType","TradeID","OrderID","Date/Time","Buy/Sell","Quantity","Price","Commission","LevelOfDetail"';
+  const ibkr = (...r: string[]) => [head, ...r].join('\n');
+
+  it('builds trades, and adds a new product with the file’s point value', async () => {
+    const text = ibkr(
+      '"U1","FUT","ZNH7","ZN","1000","ExchTrade","1","9","20261201;093000","BUY","2","112.5","-4.5","EXECUTION"',
+      '"U1","FUT","ZNH7","ZN","1000","ExchTrade","2","9","20261201;094500","SELL","-2","112.75","-4.5","EXECUTION"',
+      '"U1","STK","MU","MU","1","ExchTrade","3","9","20261201;093000","BUY","10","700","-1","EXECUTION"',
+    );
+    const s = await importFiles(db, [{ name: 'ibkr.csv', text }], useFileAccount);
+    expect(s).toMatchObject({ fillsRead: 2, newFills: 2, tradesCreated: 1 });
+    expect(s.warnings.join(' ')).toContain('skipped 1 stock row');
+    expect(await db.contractSpecs.where('root').equals('ZN').first()).toMatchObject({ pointValue: 1000 });
+    const [trade] = await db.trades.toArray();
+    // 0.25 points × $1000 × 2 contracts, minus $9 commission; 09:30 Eastern is 08:30 in Chicago.
+    expect(trade).toMatchObject({ account: 'U1', direction: 'long', pnlPoints: 0.25, pnlGross: 500, fees: 9, pnlNet: 491, tradingDate: '2026-12-01' });
+    // Importing the same file again changes nothing.
+    expect(await importFiles(db, [{ name: 'ibkr.csv', text }], useFileAccount)).toMatchObject({ newFills: 0, duplicatesSkipped: 2 });
+  });
+
+  itWithSamples('samples/ibkr.csv: each closed trade’s gross P&L equals IBKR’s Proceeds of its fills', async () => {
+    const text = readSample('ibkr.csv');
+    await importFiles(db, [{ name: 'ibkr.csv', text }], useFileAccount);
+    const rowsByTradeId = new Map(
+      text
+        .split(/\r?\n/)
+        .slice(1)
+        .filter(Boolean)
+        .map((l) => l.slice(1, -1).split('","'))
+        .map((cells) => [cells[27], cells]),
+    );
+    const head0 = text.split(/\r?\n/)[0].slice(1, -1).split('","');
+    const proceedsCol = head0.indexOf('Proceeds');
+    expect(head0.indexOf('TradeID')).toBe(27);
+    const fills = new Map((await db.fills.toArray()).map((f) => [f.id, f]));
+    const closed = (await db.trades.toArray()).filter((t) => !t.deleted && t.status === 'closed');
+    expect(closed.length).toBeGreaterThan(100);
+    for (const t of closed) {
+      const theirs = t.allocations.reduce((sum, a) => {
+        const f = fills.get(a.fillId)!;
+        return sum + Number(rowsByTradeId.get(f.externalId)![proceedsCol]) * (a.qty / f.qty);
+      }, 0);
+      expect(t.pnlGross, t.key).toBeCloseTo(theirs, 2);
+    }
   });
 });

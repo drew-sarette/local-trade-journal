@@ -1,7 +1,8 @@
 /**
  * Importing fills and keeping trades up to date.
  *
- * importTradovateFiles: parse → skip duplicates → store new fills → regroupAllTrades.
+ * importFiles: parse (Tradovate Fills or IBKR Flex Trades, detected per file) → skip duplicates
+ *   → store new fills → regroupAllTrades.
  * regroupAllTrades: rebuilds every trade from all stored fills and writes only what changed.
  *   Also call it after changing contract specs, the default fee or the display timezone.
  */
@@ -10,6 +11,7 @@ import { dedupeFills, reconcileTrades } from '../domain/merge';
 import { fillIdFor, newBase, nowIso, randomId, seedIdFor, tradeIdFor } from '../domain/ids';
 import { dateInZone } from '../domain/time';
 import type { ContractSpec, Fill, ImportSummary, Trade } from '../domain/types';
+import { isIbkrTradesCsv, parseIbkrTrades } from '../import/parseIbkr';
 import { parseTradovateFills, type ParsedFill } from '../import/parseTradovate';
 import type { JournalDB } from './schema';
 import { getAllSettings, setSetting } from './settings';
@@ -32,7 +34,7 @@ export interface RegroupResult {
   removedWithJournal: string[];
 }
 
-export async function importTradovateFiles(
+export async function importFiles(
   db: JournalDB,
   files: ImportFile[],
   options: ImportOptions,
@@ -52,14 +54,25 @@ export async function importTradovateFiles(
   // 1. Parse every file (no database work yet).
   const parsedFills: ParsedFill[] = [];
   const tickSizes: Record<string, number> = {};
+  const pointValues: Record<string, number> = {};
   const offsets = new Set<string>();
   for (const file of files) {
-    const r = parseTradovateFills(file.text, settings.displayTimeZone);
+    const ibkr = isIbkrTradesCsv(file.text) ? parseIbkrTrades(file.text) : null;
+    const r = ibkr ?? parseTradovateFills(file.text, settings.displayTimeZone);
     if (r.error) {
       summary.warnings.push(`${file.name}: ${r.error}`);
       continue;
     }
     r.warnings.forEach((w) => summary.warnings.push(`${file.name}: ${w}`));
+    if (ibkr) {
+      Object.assign(pointValues, ibkr.pointValues);
+      const skipped = Object.entries(ibkr.skippedAssetClasses);
+      if (skipped.length) {
+        const names: Record<string, string> = { STK: 'stock', OPT: 'option', FOP: 'futures option', CASH: 'forex', CRYPTO: 'crypto', BOND: 'bond' };
+        const parts = skipped.map(([cls, n]) => `${n} ${names[cls] ?? cls} row${n === 1 ? '' : 's'}`);
+        summary.warnings.push(`${file.name}: skipped ${parts.join(', ')}: only futures are imported.`);
+      }
+    }
     r.detectedOffsets.forEach((o) => offsets.add(o));
     Object.assign(tickSizes, r.tickSizes);
     for (const f of r.fills) {
@@ -92,7 +105,7 @@ export async function importTradovateFiles(
     );
 
     // 3. Make sure every product has a contract spec.
-    summary.warnings.push(...(await ensureContractSpecs(db, newFills, tickSizes)));
+    summary.warnings.push(...(await ensureContractSpecs(db, newFills, tickSizes, pointValues)));
 
     // 4. Rebuild trades.
     const regroup = await regroupAllTrades(db);
@@ -118,11 +131,15 @@ export async function importTradovateFiles(
   return summary;
 }
 
-/** Add a spec for any product root we haven't seen, using the file's tick size. */
+/**
+ * Add a spec for any product root we haven't seen, using the file's tick size and point value
+ * when it has them (IBKR's Multiplier is the point value; Tradovate's export has none).
+ */
 async function ensureContractSpecs(
   db: JournalDB,
   fills: ParsedFill[],
   tickSizes: Record<string, number>,
+  pointValues: Record<string, number> = {},
 ): Promise<string[]> {
   const warnings: string[] = [];
   const known = new Set((await db.contractSpecs.toArray()).filter((s) => !s.deleted).map((s) => s.root));
@@ -132,11 +149,15 @@ async function ensureContractSpecs(
     const spec: ContractSpec = {
       ...newBase(seedIdFor('contractSpecs', root)),
       root,
-      pointValue: 1,
+      pointValue: pointValues[root] ?? 1,
       tickSize: tickSizes[root] ?? 0.01,
     };
     await db.contractSpecs.put(spec);
-    warnings.push(`Unknown product "${root}": added with point value 1. Set the real point value in Settings → Contracts.`);
+    warnings.push(
+      pointValues[root]
+        ? `New product "${root}": added with the file's point value ${pointValues[root]} and tick size ${spec.tickSize}. Check the tick size in Settings → Contracts.`
+        : `Unknown product "${root}": added with point value 1. Set the real point value in Settings → Contracts.`,
+    );
   }
   return warnings;
 }
