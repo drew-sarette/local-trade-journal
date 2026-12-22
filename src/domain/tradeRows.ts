@@ -30,7 +30,7 @@ export interface TradeRow {
   setupId: string | null;
   gradeId: string | null;
   tagIds: string[];
-  /** Level *names* (e.g. "PDH") the trade was taken at, via the day's levels. */
+  /** Level *names* (e.g. "PDH") the trade was taken at. */
   levelNameIds: string[];
   maePoints: number | null;
   mfePoints: number | null;
@@ -52,16 +52,14 @@ export function buildTradeRows(
   playbookById: Map<string, Setup> = new Map(),
 ): TradeRow[] {
   const journalById = new Map(journals.filter((j) => !j.deleted).map((j) => [j.id, j]));
-  const levelNameByLevelId = new Map(dayLevels.filter((l) => !l.deleted).map((l) => [l.id, l.levelNameId]));
+  const levelNameByLevelId = levelNameIndex(dayLevels);
 
   return trades
     .filter((t) => !t.deleted)
     .map((trade) => {
       const journal = journalById.get(trade.id) ?? null;
       const pointValue = pointValues.get(trade.root) ?? 1;
-      const levelNameIds = (journal?.levelIds ?? [])
-        .map((id) => levelNameByLevelId.get(id))
-        .filter((id): id is string => id !== undefined);
+      const levelNameIds = tradeLevelNameIds(journal, levelNameByLevelId);
       const judged = judgeProcess(journal, journal?.setupId ? playbookById.get(journal.setupId) : undefined);
       return {
         trade,
@@ -80,6 +78,21 @@ export function buildTradeRows(
         skippedItems: judged.skipped,
       };
     });
+}
+
+/**
+ * The level names a trade was taken at: its own list, or for older entries (and old
+ * backups) the names of the day levels it was linked to.
+ */
+export function tradeLevelNameIds(journal: TradeJournal | null | undefined, levelNameByLevelId: Map<string, string>): string[] {
+  if (!journal) return [];
+  if (journal.levelNameIds) return journal.levelNameIds;
+  return [...new Set(journal.levelIds.map((id) => levelNameByLevelId.get(id)).filter((id): id is string => id !== undefined))];
+}
+
+/** Level id → level name id, for tradeLevelNameIds. */
+export function levelNameIndex(dayLevels: DayLevel[]): Map<string, string> {
+  return new Map(dayLevels.filter((l) => !l.deleted).map((l) => [l.id, l.levelNameId]));
 }
 
 /**

@@ -40,7 +40,7 @@ const GROUPS: { label: string; topics: Topic[] }[] = [
         id: 'levels',
         label: 'Level names',
         keywords: 'key levels pdh vwap poc',
-        render: () => <NamedListManager table="levelNames" title="Level names" help='Reusable names for daily key levels, e.g. "PDH", "VWAP", "ONL".' />,
+        render: () => <NamedListManager table="levelNames" title="Level names" help='Names of the key levels you trade at, e.g. "PDH", "VWAP", "ONL". Pick them on a trade to say which level(s) it was taken at.' />,
       },
       { id: 'tags', label: 'Tags', keywords: 'tag groups categories mistake emotion color merge', render: () => <TagManager /> },
       { id: 'day-checklist', label: 'Day checklist', keywords: 'routine pre-market review day', render: () => <DayChecklistSection /> },

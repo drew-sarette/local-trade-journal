@@ -12,6 +12,7 @@ export type JournalFields = Omit<TradeJournal, 'id' | 'createdAt' | 'updatedAt' 
 export const EMPTY_JOURNAL: JournalFields = {
   setupId: null,
   gradeId: null,
+  levelNameIds: [],
   levelIds: [],
   tagIds: [],
   notes: '',
@@ -99,4 +100,9 @@ export async function setManualExcursion(
     excursionSource: mae === null && mfe === null ? null : 'manual',
     excursionBarSeconds: null,
   });
+}
+
+/** Set the level names a trade was taken at (and drop the older day-level links). */
+export async function setTradeLevels(db: JournalDB, tradeId: string, levelNameIds: string[]): Promise<void> {
+  await updateJournal(db, tradeId, { levelNameIds: [...new Set(levelNameIds)], levelIds: [] });
 }

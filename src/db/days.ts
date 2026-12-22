@@ -3,7 +3,7 @@
  * deterministic id from the date, so the same day never gets two records.
  */
 import { dayIdFor, newBase, nowIso } from '../domain/ids';
-import type { ChecklistItem, Day, DayLevel, Screenshot } from '../domain/types';
+import type { ChecklistItem, Day, Screenshot } from '../domain/types';
 import type { JournalDB } from './schema';
 
 export async function updateDay(db: JournalDB, date: string, patch: Partial<Pick<Day, 'tagIds' | 'notes' | 'reviewedAt' | 'lossLimit' | 'profitTarget' | 'checklist'>>): Promise<void> {
@@ -42,7 +42,7 @@ export interface DayIndex {
   tagsByDate: Map<string, string[]>;
 }
 
-export function buildDayIndex(days: Day[], levels: DayLevel[], shots: Screenshot[]): DayIndex {
+export function buildDayIndex(days: Day[], shots: Screenshot[]): DayIndex {
   const dayByDate = new Map<string, Day>();
   const datesWithContent = new Set<string>();
   const reviewed = new Set<string>();
@@ -54,17 +54,16 @@ export function buildDayIndex(days: Day[], levels: DayLevel[], shots: Screenshot
     if (d.reviewedAt) reviewed.add(d.date);
     if (d.notes.trim() || d.tagIds.length || d.lossLimit != null || d.profitTarget != null || d.checklist?.length) datesWithContent.add(d.date);
   }
-  for (const l of levels) if (!l.deleted) datesWithContent.add(l.date);
   for (const s of shots) if (!s.deleted && s.date) datesWithContent.add(s.date);
   return { dayByDate, datesWithContent, reviewed, tagsByDate };
 }
 
 export async function loadDayIndex(db: JournalDB): Promise<DayIndex> {
-  const [days, levels, shots] = await Promise.all([db.days.toArray(), db.dayLevels.toArray(), db.screenshots.toArray()]);
-  return buildDayIndex(days, levels, shots);
+  const [days, shots] = await Promise.all([db.days.toArray(), db.screenshots.toArray()]);
+  return buildDayIndex(days, shots);
 }
 
-/** Dates that have day notes/tags/limits, key levels or screenshots (used to list days without trades too). */
+/** Dates that have day notes/tags/limits, a checklist or screenshots (used to list days without trades too). */
 export async function datesWithDayContent(db: JournalDB): Promise<Set<string>> {
   return (await loadDayIndex(db)).datesWithContent;
 }

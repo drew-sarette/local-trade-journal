@@ -3,22 +3,22 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
 import { deleteTrades, linkedTrades } from '../../db/deletion';
-import { EMPTY_JOURNAL, setManualExcursion, setTradeChecklistItem, setTradePlaybook, updateJournal } from '../../db/journal';
+import { EMPTY_JOURNAL, setManualExcursion, setTradeChecklistItem, setTradeLevels, setTradePlaybook, updateJournal } from '../../db/journal';
 import { setTradeReviewed } from '../../db/review';
 import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
 import { barSizeLabel } from '../../domain/excursion';
 import { judgeProcess } from '../../domain/process';
-import { excursionDollars, rMultiple } from '../../domain/tradeRows';
-import type { ChecklistItem, Fill, Setup, Trade, TradeJournal } from '../../domain/types';
+import { excursionDollars, levelNameIndex, rMultiple, tradeLevelNameIds } from '../../domain/tradeRows';
+import type { ChecklistItem, DayLevel, Fill, Setup, Trade, TradeJournal } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
 import { createNamed } from '../../db/lists';
 import { Checklist } from '../components/Checklist';
-import DayLevelsEditor from '../components/DayLevelsEditor';
 import { AutoSaveTextarea, NumberField } from '../components/fields';
 import GradePicker from '../components/GradePicker';
 import QuickAddSelect from '../components/QuickAddSelect';
 import ScreenshotsEditor from '../components/ScreenshotsEditor';
+import LevelPicker from '../components/LevelPicker';
 import TagInput from '../components/TagInput';
 import { formatAmount, formatDate, formatMoney, formatPoints, formatPrice, formatR, pnlClass } from '../format';
 import { useSettings, useUnit } from '../hooks';
@@ -42,9 +42,13 @@ export default function TradeDetailPage() {
       db.grades.orderBy('sortOrder').toArray(),
     ]);
     const fillsById = new Map(fills.filter((f): f is Fill => !!f).map((f) => [f.id, f]));
+    // Older entries link to day levels instead of naming their levels: look those up.
+    const legacyLevels = journal && !journal.levelNameIds && journal.levelIds.length ? await db.dayLevels.bulkGet(journal.levelIds) : [];
+    const live = journal && !journal.deleted ? journal : null;
     return {
       trade,
-      journal: journal && !journal.deleted ? journal : null,
+      journal: live,
+      levelNameIds: tradeLevelNameIds(live, levelNameIndex(legacyLevels.filter((l): l is DayLevel => !!l))),
       fillsById,
       pointValue: spec?.pointValue ?? 1,
       setups: setups.filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)),
@@ -64,7 +68,7 @@ export default function TradeDetailPage() {
     );
   }
 
-  const { trade, pointValue } = data;
+  const { trade, pointValue, levelNameIds } = data;
   const journal = data.journal ?? { ...EMPTY_JOURNAL };
   const r = rMultiple(trade, journal.stopPrice, pointValue);
   // A plausible stop for the placeholder: 10 points on the losing side of the entry.
@@ -211,6 +215,10 @@ export default function TradeDetailPage() {
             Tags
             <TagInput value={journal.tagIds} onChange={(tagIds) => save({ tagIds })} />
           </label>
+          <div className="stack-tight">
+            <span className="field-label">Levels the trade was taken at</span>
+            <LevelPicker value={levelNameIds} onChange={(ids) => void setTradeLevels(db, trade.id, ids)} />
+          </div>
 
           <p className="muted small">
             MAE and MFE are in points per contract from the average entry price; the $ column is for the whole position
@@ -228,18 +236,6 @@ export default function TradeDetailPage() {
           </label>
         </section>
       </div>
-
-      <section className="card">
-        <h2>Levels on {formatDate(trade.tradingDate)}</h2>
-        <p className="muted small">Tick the level(s) this trade was taken at. Levels belong to the day, so they are shared by all its trades.</p>
-        <DayLevelsEditor
-          date={trade.tradingDate}
-          selection={{
-            selectedIds: journal.levelIds,
-            onChange: (levelIds) => save({ levelIds }),
-          }}
-        />
-      </section>
 
       <section className="card">
         <h2>Screenshots</h2>

@@ -62,7 +62,7 @@ On a trade's page:
 - **Playbook:** pick from your list, or create one with "+ New playbook…". The playbook's description and **checklist** show under it: tick the items this trade met. Changing a trade's playbook clears its ticks (after asking). *Edit playbook* opens it in Settings.
 - **Process:** once you tick *Reviewed*, the trade is rated. It **followed its playbook** when it has one and every checklist item is ticked; otherwise it **didn't** (the line under the checklist says which items were missed). A playbook with an empty checklist leaves its trades unrated. The trade is judged against the checklist as it was when you last ticked or reviewed it, so adding an item to a playbook later doesn't change old trades.
 - **Grade:** one click, A+ to F. The scale is editable in Settings.
-- **Levels:** levels are names (PDH, VWAP, POC…) attached to a **day** and shared by that day's trades. Add them and tick the ones the trade was taken at on the trade's page.
+- **Levels:** the key levels the trade was taken at (PDH, VWAP, POC…), picked on the trade's page like tags; *+ New level name…* adds one. Level names are managed in Settings → Level names. (Older versions attached levels to the day; trades linked that way keep their levels.)
 - **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`).
 - **Notes**, **initial stop** as a **price** (e.g. 21490.25, not "10 points"), and **MAE / MFE** in **points** per contract from the average entry (e.g. 4.5), not prices. Next to the stop, the page shows the risk it set (points, and dollars for the whole position) and the P&L in R (net P&L ÷ risk). It warns when the stop looks like a distance or is on the wrong side of the entry.
 - **Screenshots:** see below.
@@ -154,7 +154,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 
 **Deleting:**
 - **A trade:** use *Delete trade…* at the bottom of its page. This deletes its fills, journal entry and screenshot links. If a fill reversed the position, it belongs to two trades, so both are deleted together. Importing a file that contains those fills again brings the trade back, without its old journal entry.
-- **A day:** use *Delete day…* on the day page. This deletes its notes, day tags, key levels and screenshot links. You can tick an option to delete the day's trades too.
+- **A day:** use *Delete day…* on the day page. This deletes its notes, day tags and screenshot links. You can tick an option to delete the day's trades too.
 - **Everything:** see Settings → Danger zone.
 
 The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown and counted:

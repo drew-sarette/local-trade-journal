@@ -93,7 +93,12 @@ export interface Trade extends BaseRecord {
 export interface TradeJournal extends BaseRecord {
   setupId: string | null;
   gradeId: string | null;
-  /** IDs of DayLevel records the trade was taken at. */
+  /** IDs of the level names ("PDH", "VWAP"…) the trade was taken at. Missing on older entries: see levelIds. */
+  levelNameIds?: string[];
+  /**
+   * Older versions: IDs of DayLevel records the trade was taken at. Read only when
+   * levelNameIds is missing (entries from before levels moved to the trade, and old backups).
+   */
   levelIds: string[];
   tagIds: string[];
   notes: string;
@@ -141,7 +146,10 @@ export interface ChecklistItem {
   label: string;
 }
 
-/** A key level on a given day, e.g. "PDH" or "VWAP" (name only, no price). */
+/**
+ * Older versions: a key level on a given day, e.g. "PDH" or "VWAP" (name only, no price).
+ * No longer created; kept so older trade entries and backups still resolve their levels.
+ */
 export interface DayLevel extends BaseRecord {
   date: string;
   levelNameId: string;

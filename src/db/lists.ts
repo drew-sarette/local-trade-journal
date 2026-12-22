@@ -6,7 +6,7 @@
  * them, but they're hidden from pickers.
  */
 import { newBase, nowIso } from '../domain/ids';
-import type { ChecklistItem, DayLevel } from '../domain/types';
+import type { ChecklistItem } from '../domain/types';
 import type { JournalDB } from './schema';
 
 export type NamedListTable = 'setups' | 'levelNames';
@@ -102,27 +102,4 @@ export async function deleteGrade(db: JournalDB, id: string): Promise<void> {
   const used = await gradeUsage(db, id);
   if (used > 0) throw new Error(`This grade is used by ${used} trade(s).`);
   await db.grades.update(id, { deleted: true, updatedAt: nowIso() });
-}
-
-// ---------- day levels ----------
-
-/** Add a level to a day. If the day already has a level with this name, that one is returned. */
-export async function addDayLevel(db: JournalDB, date: string, levelNameId: string): Promise<string> {
-  const existing = (await db.dayLevels.where('date').equals(date).toArray()).find(
-    (l) => !l.deleted && l.levelNameId === levelNameId,
-  );
-  if (existing) return existing.id;
-  const record: DayLevel = { ...newBase(), date, levelNameId };
-  await db.dayLevels.add(record);
-  return record.id;
-}
-
-/** Soft-delete a level and unlink it from any trades that selected it. */
-export async function deleteDayLevel(db: JournalDB, id: string): Promise<void> {
-  await db.transaction('rw', db.dayLevels, db.tradeJournals, async () => {
-    const now = nowIso();
-    await db.dayLevels.update(id, { deleted: true, updatedAt: now });
-    const journals = await db.tradeJournals.where('levelIds').equals(id).toArray();
-    await db.tradeJournals.bulkPut(journals.map((j) => ({ ...j, levelIds: j.levelIds.filter((l) => l !== id), updatedAt: now })));
-  });
 }

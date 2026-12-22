@@ -1,13 +1,11 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { updateJournal } from './journal';
+import { setTradeLevels, updateJournal } from './journal';
 import {
   changePlaybookChecklist,
   setPlaybookDescription,
-  addDayLevel,
   addGrade,
   createNamed,
-  deleteDayLevel,
   deleteGrade,
   moveGrade,
   renameNamed,
@@ -84,21 +82,13 @@ describe('grades', () => {
   });
 });
 
-describe('day levels', () => {
-  it('one level per name per day', async () => {
-    const vwap = (await db.levelNames.toArray()).find((l) => l.name === 'VWAP')!;
-    const a = await addDayLevel(db, '2026-12-08', vwap.id);
-    expect(await addDayLevel(db, '2026-12-08', vwap.id)).toBe(a);
-    expect(await addDayLevel(db, '2026-12-09', vwap.id)).not.toBe(a);
-  });
-
-  it('deleting a level unlinks it from trades', async () => {
+describe('trade levels', () => {
+  it('a trade names its levels directly, and drops older day-level links', async () => {
     const names = await db.levelNames.toArray();
-    const lvl = await addDayLevel(db, '2026-12-08', names.find((l) => l.name === 'PDH')!.id);
-    const keep = await addDayLevel(db, '2026-12-08', names.find((l) => l.name === 'VWAP')!.id);
-    await updateJournal(db, 't', { levelIds: [lvl, keep] });
-    await deleteDayLevel(db, lvl);
-    expect((await db.tradeJournals.get('t'))?.levelIds).toEqual([keep]);
-    expect((await db.dayLevels.get(lvl))?.deleted).toBe(true);
+    const pdh = names.find((l) => l.name === 'PDH')!.id;
+    const vwap = names.find((l) => l.name === 'VWAP')!.id;
+    await updateJournal(db, 't', { levelIds: ['old-day-level'] });
+    await setTradeLevels(db, 't', [pdh, vwap, pdh]);
+    expect(await db.tradeJournals.get('t')).toMatchObject({ levelNameIds: [pdh, vwap], levelIds: [] });
   });
 });

@@ -100,7 +100,7 @@ function DeleteDay({ date, tradeCount }: { date: string; tradeCount: number }) {
   }
   return (
     <section className="card danger-zone stack-tight">
-      <p className="small">Delete this day's notes, day tags, key levels and screenshot links?</p>
+      <p className="small">Delete this day's notes, day tags and screenshot links?</p>
       {tradeCount > 0 && (
         <label className="row small">
           <input type="checkbox" checked={withTrades} onChange={(e) => setWithTrades(e.target.checked)} />
