@@ -3,7 +3,7 @@ import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio } from
 import type { TradeRow } from './tradeRows';
 
 const row = (pnlNet: number | null, extra: Partial<TradeRow> = {}, fees = 1, pnlPoints: number | null = pnlNet): TradeRow =>
-  ({ trade: { pnlNet, pnlPoints, fees }, r: null, setupId: null, tagIds: [], ...extra }) as unknown as TradeRow;
+  ({ trade: { pnlNet, pnlPoints, fees }, r: null, playbookId: null, tagIds: [], ...extra }) as unknown as TradeRow;
 
 describe('computeStats', () => {
   const s = computeStats([
@@ -40,7 +40,7 @@ describe('computeStats', () => {
 
 describe('breakdown', () => {
   it('groups by single key, with a "none" group, best first', () => {
-    const groups = breakdown([row(10, { setupId: 'A' }), row(-5, { setupId: 'B' }), row(30)], (r) => (r.setupId ? [r.setupId] : []));
+    const groups = breakdown([row(10, { playbookId: 'A' }), row(-5, { playbookId: 'B' }), row(30)], (r) => (r.playbookId ? [r.playbookId] : []));
     expect(groups.map((g) => [g.key, g.stats.net])).toEqual([
       [NONE_KEY, 30],
       ['A', 10],

@@ -40,7 +40,7 @@ export function findHighlights({ data, rows, unit, tz }: Props): { strengths: Li
 
   // Each dimension: its name, how to group trades, and how to name a group.
   const dimensions: { noun: string; keysOf: (r: TradeRow) => string[]; name: (key: string) => string }[] = [
-    { noun: 'playbook', keysOf: (r) => (r.setupId ? [r.setupId] : []), name: (k) => data.setupById.get(k)?.name ?? '?' },
+    { noun: 'playbook', keysOf: (r) => (r.playbookId ? [r.playbookId] : []), name: (k) => data.playbookById.get(k)?.name ?? '?' },
     { noun: 'tag', keysOf: (r) => r.tagIds.filter((id) => data.tagById.has(id)), name: tagName },
     { noun: 'hour', keysOf: (r) => [String(entryHour(r, tz))], name: (k) => hourLabel(Number(k)) },
     { noun: 'weekday', keysOf: (r) => [String(weekdayOf(r))], name: (k) => WEEKDAYS[Number(k)] },

@@ -91,7 +91,7 @@ export interface Trade extends BaseRecord {
 
 /** The user's journal entry for one trade. Same `id` as the trade (1:1). */
 export interface TradeJournal extends BaseRecord {
-  setupId: string | null;
+  playbookId: string | null;
   gradeId: string | null;
   /** IDs of the level names ("PDH", "VWAP"…) the trade was taken at. */
   levelNameIds: string[];
@@ -147,12 +147,8 @@ export interface LevelName extends BaseRecord {
   archived: boolean;
 }
 
-/**
- * A playbook: a named setup with a description and a checklist ticked on each trade that
- * uses it. Shown as "Playbook" in the app; stored as `setups` / `setupId` (its earlier name),
- * so existing data and sync with older versions keep working.
- */
-export interface Setup extends BaseRecord {
+/** A playbook: a named setup with a description and a checklist ticked on each trade that uses it. */
+export interface Playbook extends BaseRecord {
   name: string;
   archived: boolean;
   /** What the playbook is: when to take it, entry, stop, targets ('' = none). */

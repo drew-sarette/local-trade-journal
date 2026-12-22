@@ -42,7 +42,7 @@ describe('setTradeChecklistItem', () => {
 
 describe('checklist snapshot', () => {
   it('saves the playbook checklist when ticking or reviewing, and clears it with the playbook', async () => {
-    const id = await createNamed(db, 'setups', 'ORB');
+    const id = await createNamed(db, 'playbooks', 'ORB');
     const a = { id: 'a', label: 'Retest' };
     await changePlaybookChecklist(db, id, () => [a]);
     await setTradePlaybook(db, 't1', id);
@@ -57,7 +57,7 @@ describe('checklist snapshot', () => {
     expect((await db.tradeJournals.get('t1'))?.checklistSnapshot).toEqual([a, b]);
 
     await setTradePlaybook(db, 't1', null);
-    expect(await db.tradeJournals.get('t1')).toMatchObject({ setupId: null, checklist: [], checklistSnapshot: null });
+    expect(await db.tradeJournals.get('t1')).toMatchObject({ playbookId: null, checklist: [], checklistSnapshot: null });
   });
 });
 

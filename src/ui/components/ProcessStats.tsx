@@ -167,7 +167,7 @@ function Cell({ label, stats, rated, unit, tone, onOpen }: { label: string; stat
 // ---------- skipped items ----------
 
 function SkippedItems({ data, rows, unit }: { data: JournalData; rows: TradeRow[]; unit: Unit }) {
-  const items = skippedItems(rows, unit, data.setupById);
+  const items = skippedItems(rows, unit, data.playbookById);
   return (
     <section className="stack-tight">
       <h3 className="with-tip">
@@ -242,11 +242,11 @@ function ByPlaybook({ data, rows, unit, drill }: { data: JournalData; rows: Trad
               </tr>
             </thead>
             <tbody>
-              {playbooks.map(({ setupId, summary: s }) => {
+              {playbooks.map(({ playbookId, summary: s }) => {
                 const v = verdict(s);
                 return (
-                  <tr key={setupId} className="clickable" onClick={() => drill({ setupIds: [setupId] })}>
-                    <td>{data.setupById.get(setupId)?.name ?? '?'}</td>
+                  <tr key={playbookId} className="clickable" onClick={() => drill({ playbookIds: [playbookId] })}>
+                    <td>{data.playbookById.get(playbookId)?.name ?? '?'}</td>
                     <td className="num">{s.rated}</td>
                     <td className="num">{pct(s.rate)}</td>
                     <td className="num">

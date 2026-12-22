@@ -1,18 +1,18 @@
 /**
- * User-managed lists: setups (playbooks), level names and grades.
+ * User-managed lists: playbooks, level names and grades.
  *
  * Trades refer to these by id, so renaming something updates every trade automatically.
- * Setups and level names are *archived* rather than deleted: old trades keep showing
+ * Playbooks and level names are *archived* rather than deleted: old trades keep showing
  * them, but they're hidden from pickers.
  */
 import { newBase, nowIso } from '../domain/ids';
 import type { ChecklistItem } from '../domain/types';
 import type { JournalDB } from './schema';
 
-export type NamedListTable = 'setups' | 'levelNames';
+export type NamedListTable = 'playbooks' | 'levelNames';
 
 /**
- * Create a setup or level name. If one with the same name (ignoring case) exists,
+ * Create a playbook or level name. If one with the same name (ignoring case) exists,
  * that one is returned instead (and un-archived), so you never get duplicates.
  */
 export async function createNamed(db: JournalDB, table: NamedListTable, rawName: string): Promise<string> {
@@ -24,7 +24,7 @@ export async function createNamed(db: JournalDB, table: NamedListTable, rawName:
     return existing.id;
   }
   const base = { ...newBase(), name, archived: false };
-  if (table === 'setups') await db.setups.add({ ...base, description: '', checklist: [] });
+  if (table === 'playbooks') await db.playbooks.add({ ...base, description: '', checklist: [] });
   else await db.levelNames.add(base);
   return base.id;
 }
@@ -47,15 +47,15 @@ export async function setArchived(db: JournalDB, table: NamedListTable, id: stri
 
 /** Save a playbook's description. */
 export async function setPlaybookDescription(db: JournalDB, id: string, description: string): Promise<void> {
-  await db.setups.update(id, { description, updatedAt: nowIso() });
+  await db.playbooks.update(id, { description, updatedAt: nowIso() });
 }
 
 /** Change a playbook's checklist, applying `change` to the latest saved list so quick edits can't undo each other. */
 export async function changePlaybookChecklist(db: JournalDB, id: string, change: (list: ChecklistItem[]) => ChecklistItem[]): Promise<void> {
-  await db.transaction('rw', db.setups, async () => {
-    const playbook = await db.setups.get(id);
+  await db.transaction('rw', db.playbooks, async () => {
+    const playbook = await db.playbooks.get(id);
     if (!playbook) return;
-    await db.setups.put({ ...playbook, checklist: change(playbook.checklist), updatedAt: nowIso() });
+    await db.playbooks.put({ ...playbook, checklist: change(playbook.checklist), updatedAt: nowIso() });
   });
 }
 

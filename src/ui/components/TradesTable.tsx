@@ -70,10 +70,10 @@ export function buildColumns(data: JournalData, timeZone: string, unit: Unit): C
       render: (r) => formatAmount(excursionIn(r, 'mfe', unit), unit, false),
     },
     {
-      id: 'setup',
+      id: 'playbook',
       label: 'Playbook',
-      sortValue: (r) => (r.setupId ? (data.setupById.get(r.setupId)?.name ?? null) : null),
-      render: (r) => (r.setupId ? data.setupById.get(r.setupId)?.name : ''),
+      sortValue: (r) => (r.playbookId ? (data.playbookById.get(r.playbookId)?.name ?? null) : null),
+      render: (r) => (r.playbookId ? data.playbookById.get(r.playbookId)?.name : ''),
     },
     {
       id: 'process',
@@ -185,10 +185,10 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
 export function ProcessMark({ row }: { row: TradeRow }) {
   if (row.process === 'followed') return <span className="process-mark followed" title="Followed its playbook: every checklist item ticked">✓ Followed</span>;
   if (row.process !== 'broken') return null;
-  const why = row.setupId ? `Skipped: ${row.skippedItems.map((i) => i.label).join(', ')}` : 'No playbook chosen';
+  const why = row.playbookId ? `Skipped: ${row.skippedItems.map((i) => i.label).join(', ')}` : 'No playbook chosen';
   return (
     <span className="process-mark broken" title={why}>
-      ✗ {row.setupId ? `${row.skippedItems.length} skipped` : 'No playbook'}
+      ✗ {row.playbookId ? `${row.skippedItems.length} skipped` : 'No playbook'}
     </span>
   );
 }

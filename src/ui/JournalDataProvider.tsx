@@ -21,27 +21,27 @@ const alive = <T extends { deleted: boolean }>(items: T[]) => items.filter((i) =
 const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((i) => [i.id, i]));
 
 async function loadJournalData(): Promise<JournalData> {
-  const [trades, journals, specs, setups, grades, tags, tagCategories, levelNames] = await Promise.all([
+  const [trades, journals, specs, playbooks, grades, tags, tagCategories, levelNames] = await Promise.all([
     db.trades.toArray(),
     db.tradeJournals.toArray(),
     db.contractSpecs.toArray().then(alive),
-    db.setups.toArray().then(alive),
+    db.playbooks.toArray().then(alive),
     db.grades.orderBy('sortOrder').toArray().then(alive),
     db.tags.toArray().then(alive),
     db.tagCategories.toArray().then(alive),
     db.levelNames.toArray().then(alive),
   ]);
   const pointValues = new Map(specs.map((s) => [s.root, s.pointValue]));
-  const setupById = byId(setups);
+  const playbookById = byId(playbooks);
   return {
-    rows: buildTradeRows(trades, journals, pointValues, setupById),
+    rows: buildTradeRows(trades, journals, pointValues, playbookById),
     specs,
-    setups,
+    playbooks,
     grades,
     tags,
     tagCategories,
     levelNames,
-    setupById,
+    playbookById,
     gradeById: byId(grades),
     tagById: byId(tags),
     categoryById: byId(tagCategories),

@@ -144,7 +144,7 @@ export const STATS: StatItem[] = [
   },
 
   // ---------- breakdowns (tabs) ----------
-  { id: 'bySetup', group: 'breakdowns', title: 'By playbook', text: 'Stats per playbook. Click a row to see its trades.' },
+  { id: 'byPlaybook', group: 'breakdowns', title: 'By playbook', text: 'Stats per playbook. Click a row to see its trades.' },
   { id: 'byGrade', group: 'breakdowns', title: 'By grade', text: 'Stats per grade, best grade first. Click a row to see its trades.' },
   { id: 'byHour', group: 'breakdowns', title: 'By time of day', text: 'Stats per hour the trade was entered, in your display timezone.' },
   { id: 'byWeekday', group: 'breakdowns', title: 'By day of week', text: 'Stats per weekday of the trade’s date (the date on the Days page).' },

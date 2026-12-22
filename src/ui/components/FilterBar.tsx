@@ -6,7 +6,7 @@ import type { JournalData } from '../hooks';
 import MultiSelect from './MultiSelect';
 import { tagLabel } from './TagChip';
 
-export type HideableFilter = 'direction' | 'outcome' | 'review' | 'process' | 'setup' | 'grade' | 'level';
+export type HideableFilter = 'direction' | 'outcome' | 'review' | 'process' | 'playbook' | 'grade' | 'level';
 
 interface Props {
   data: JournalData;
@@ -90,12 +90,12 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel
         </select>
       )}
 
-      {!hide.includes('setup') && (
+      {!hide.includes('playbook') && (
         <MultiSelect
           label="Playbook"
-          options={data.setups.map((s) => ({ value: s.id, label: s.archived ? `${s.name} (archived)` : s.name }))}
-          selected={filter.setupIds}
-          onChange={(v) => set('setupIds', v)}
+          options={data.playbooks.map((s) => ({ value: s.id, label: s.archived ? `${s.name} (archived)` : s.name }))}
+          selected={filter.playbookIds}
+          onChange={(v) => set('playbookIds', v)}
         />
       )}
       {!hide.includes('grade') && (

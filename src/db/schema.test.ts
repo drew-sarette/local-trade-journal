@@ -5,7 +5,7 @@ import { JournalDB, SCHEMA_VERSION } from './schema';
 import { getSetting } from './settings';
 
 describe('schema', () => {
-  it('a database from before version 3 is emptied and reseeded, without the old tables', async () => {
+  it('a database from before version 4 is emptied and reseeded, without the old tables', async () => {
     const name = `upgrade-${Math.random()}`;
 
     // A database as version 2 of the app left it, with some data in it.

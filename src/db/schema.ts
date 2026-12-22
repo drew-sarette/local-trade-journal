@@ -7,7 +7,7 @@
  * array element, `[a+b]` = compound index.
  *
  * SCHEMA CHANGES: never edit an existing version. Add the next one, e.g.
- * `this.version(4).stores({...}).upgrade(...)`, below this one and bump SCHEMA_VERSION;
+ * `this.version(5).stores({...}).upgrade(...)`, below this one and bump SCHEMA_VERSION;
  * Dexie upgrades existing databases in place. Only list tables that change.
  */
 import Dexie, { type Table } from 'dexie';
@@ -22,14 +22,14 @@ import type {
   LevelName,
   Screenshot,
   Setting,
-  Setup,
+  Playbook,
   Tag,
   TagCategory,
   Trade,
   TradeJournal,
 } from '../domain/types';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
 /** createdAt/updatedAt of records seeded on first run (older than any real edit). */
 export const SEED_TIME = '2000-01-01T00:00:00.000Z';
@@ -41,7 +41,7 @@ export class JournalDB extends Dexie {
   tradeJournals!: Table<TradeJournal, string>;
   days!: Table<Day, string>;
   levelNames!: Table<LevelName, string>;
-  setups!: Table<Setup, string>;
+  playbooks!: Table<Playbook, string>;
   grades!: Table<Grade, string>;
   tagCategories!: Table<TagCategory, string>;
   tags!: Table<Tag, string>;
@@ -53,16 +53,16 @@ export class JournalDB extends Dexie {
   constructor(name = 'trade-journal') {
     super(name);
 
-    // Version 3 is the first and only layout: databases from before it (versions 1 and 2,
-    // which only ever held sample data) are emptied and reseeded once on upgrade.
+    // Version 4 is the first and only layout: databases from before it (which only ever held
+    // sample data) are emptied and reseeded once on upgrade.
     this.version(SCHEMA_VERSION)
       .stores({
         fills: 'id, &externalId, [account+symbol], time, importBatchId',
         trades: 'id, &key, entryTime, tradingDate, root, symbol, status',
-        tradeJournals: 'id, setupId, gradeId, *tagIds',
+        tradeJournals: 'id, playbookId, gradeId, *tagIds',
         days: 'id, &date, *tagIds',
         levelNames: 'id, name',
-        setups: 'id, name',
+        playbooks: 'id, name',
         grades: 'id, sortOrder',
         tagCategories: 'id, name',
         tags: 'id, name, categoryId',
@@ -70,6 +70,7 @@ export class JournalDB extends Dexie {
         screenshots: 'id, tradeId, date',
         importBatches: 'id, importedAt',
         settings: 'id, &key',
+        setups: null,
         dayLevels: null,
         priceBars: null,
       })

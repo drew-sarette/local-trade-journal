@@ -1,7 +1,7 @@
 /**
  * Settings → Playbooks: each playbook has a name, a description and a checklist that is
- * ticked on every trade using it. Playbooks are stored in the `setups` table (their earlier
- * name); archived ones stay on old trades but are hidden from the trade's picker.
+ * ticked on every trade using it. Archived ones stay on old trades but are hidden from the
+ * trade's picker.
  *
  * A link to /settings/playbooks#playbook-<id> opens and scrolls to that playbook.
  */
@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { changePlaybookChecklist, createNamed, renameNamed, setArchived, setPlaybookDescription } from '../../db/lists';
 import { db } from '../../db/schema';
-import type { Setup } from '../../domain/types';
+import type { Playbook } from '../../domain/types';
 import { ChecklistEditor } from './Checklist';
 import { AutoSaveTextarea } from './fields';
 import { AddBox, InlineRename } from './ListManagers';
@@ -18,7 +18,7 @@ import { AddBox, InlineRename } from './ListManagers';
 const anchor = (id: string) => `playbook-${id}`;
 
 export function PlaybooksSection() {
-  const playbooks = useLiveQuery(async () => (await db.setups.toArray()).filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)), []);
+  const playbooks = useLiveQuery(async () => (await db.playbooks.toArray()).filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)), []);
   const { hash } = useLocation();
   const [openId, setOpenId] = useState<string | null>(hash.startsWith('#playbook-') ? hash.slice('#playbook-'.length) : null);
 
@@ -47,7 +47,7 @@ export function PlaybooksSection() {
       <AddBox
         placeholder="New playbook, e.g. Opening range breakout"
         onAdd={async (name) => {
-          const id = await createNamed(db, 'setups', name);
+          const id = await createNamed(db, 'playbooks', name);
           setOpenId(id);
         }}
       />
@@ -57,7 +57,7 @@ export function PlaybooksSection() {
           {archived.map((x) => (
             <div key={x.id} className="row">
               <span className="muted">{x.name}</span>
-              <button type="button" className="link" onClick={() => void setArchived(db, 'setups', x.id, false)}>
+              <button type="button" className="link" onClick={() => void setArchived(db, 'playbooks', x.id, false)}>
                 Unarchive
               </button>
             </div>
@@ -69,7 +69,7 @@ export function PlaybooksSection() {
 }
 
 /** One playbook, folded to its name. */
-function PlaybookEditor({ playbook, open, onToggle }: { playbook: Setup; open: boolean; onToggle: (open: boolean) => void }) {
+function PlaybookEditor({ playbook, open, onToggle }: { playbook: Playbook; open: boolean; onToggle: (open: boolean) => void }) {
   const items = playbook.checklist;
   return (
     <details id={anchor(playbook.id)} className="coach-prompt-editor" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
@@ -81,7 +81,7 @@ function PlaybookEditor({ playbook, open, onToggle }: { playbook: Setup; open: b
       </summary>
       <label className="stack-tight">
         Name
-        <InlineRename value={playbook.name} onSave={(name) => renameNamed(db, 'setups', playbook.id, name)} />
+        <InlineRename value={playbook.name} onSave={(name) => renameNamed(db, 'playbooks', playbook.id, name)} />
       </label>
       <label className="stack-tight">
         Description
@@ -101,7 +101,7 @@ function PlaybookEditor({ playbook, open, onToggle }: { playbook: Setup; open: b
         />
       </div>
       <div className="row">
-        <button type="button" className="link" onClick={() => void setArchived(db, 'setups', playbook.id, true)}>
+        <button type="button" className="link" onClick={() => void setArchived(db, 'playbooks', playbook.id, true)}>
           Archive playbook
         </button>
       </div>

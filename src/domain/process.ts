@@ -17,7 +17,7 @@
 import { periodStart } from './dayStats';
 import { computeStats, type Stats } from './stats';
 import { pnlIn, type TradeRow, type Unit } from './tradeRows';
-import type { ChecklistItem, Setup, TradeJournal } from './types';
+import type { ChecklistItem, Playbook, TradeJournal } from './types';
 
 export type Process = 'followed' | 'broken';
 
@@ -31,13 +31,13 @@ export interface ProcessJudgement {
 const NOT_RATED: ProcessJudgement = { process: null, skipped: [] };
 
 /** The checklist a trade is judged against: its snapshot, or else its playbook's checklist now. */
-export function checklistFor(journal: TradeJournal | null, playbook: Setup | undefined): ChecklistItem[] {
+export function checklistFor(journal: TradeJournal | null, playbook: Playbook | undefined): ChecklistItem[] {
   return journal?.checklistSnapshot ?? playbook?.checklist ?? [];
 }
 
-export function judgeProcess(journal: TradeJournal | null, playbook: Setup | undefined): ProcessJudgement {
+export function judgeProcess(journal: TradeJournal | null, playbook: Playbook | undefined): ProcessJudgement {
   if (!journal?.reviewedAt) return NOT_RATED;
-  if (!journal.setupId) return { process: 'broken', skipped: [] };
+  if (!journal.playbookId) return { process: 'broken', skipped: [] };
   const items = checklistFor(journal, playbook);
   if (!items.length) return NOT_RATED;
   const ticked = new Set(journal.checklist.map((c) => c.id));
@@ -103,7 +103,7 @@ export interface SkippedItem {
 }
 
 /** Each checklist item that was skipped on a rated trade, most often skipped first. */
-export function skippedItems(rows: TradeRow[], unit: Unit, playbookById: Map<string, Setup>): SkippedItem[] {
+export function skippedItems(rows: TradeRow[], unit: Unit, playbookById: Map<string, Playbook>): SkippedItem[] {
   const rated = closedRows(rows).filter((r) => r.process !== null);
   const groups = new Map<string, { label: string; applicable: number; skippedOn: TradeRow[] }>();
   const group = (id: string, label: string) => {
@@ -112,12 +112,12 @@ export function skippedItems(rows: TradeRow[], unit: Unit, playbookById: Map<str
     return g;
   };
   for (const r of rated) {
-    if (!r.setupId) {
+    if (!r.playbookId) {
       group(NO_PLAYBOOK_KEY, 'No playbook chosen').skippedOn.push(r);
       continue;
     }
     const skipped = new Set(r.skippedItems.map((i) => i.id));
-    for (const item of checklistFor(r.journal, playbookById.get(r.setupId))) {
+    for (const item of checklistFor(r.journal, playbookById.get(r.playbookId))) {
       const g = group(item.id, item.label);
       g.applicable++;
       if (skipped.has(item.id)) g.skippedOn.push(r);
@@ -136,21 +136,21 @@ export function skippedItems(rows: TradeRow[], unit: Unit, playbookById: Map<str
 // ---------- per playbook ----------
 
 export interface PlaybookProcess {
-  setupId: string;
+  playbookId: string;
   summary: ProcessSummary;
 }
 
 /** The process summary of each playbook with rated trades, most rated trades first. */
 export function processByPlaybook(rows: TradeRow[], unit: Unit): PlaybookProcess[] {
-  const bySetup = new Map<string, TradeRow[]>();
+  const byPlaybook = new Map<string, TradeRow[]>();
   for (const r of rows) {
-    if (!r.setupId) continue;
-    const list = bySetup.get(r.setupId) ?? [];
+    if (!r.playbookId) continue;
+    const list = byPlaybook.get(r.playbookId) ?? [];
     list.push(r);
-    bySetup.set(r.setupId, list);
+    byPlaybook.set(r.playbookId, list);
   }
-  return [...bySetup.entries()]
-    .map(([setupId, list]) => ({ setupId, summary: processSummary(list, unit) }))
+  return [...byPlaybook.entries()]
+    .map(([playbookId, list]) => ({ playbookId, summary: processSummary(list, unit) }))
     .filter((p) => p.summary.rated > 0)
     .sort((a, b) => b.summary.rated - a.summary.rated);
 }

@@ -10,7 +10,7 @@ import { tradeFillRows } from '../../domain/tradeFills';
 import { barSizeLabel } from '../../domain/excursion';
 import { judgeProcess } from '../../domain/process';
 import { excursionDollars, rMultiple } from '../../domain/tradeRows';
-import type { ChecklistItem, Fill, Setup, Trade, TradeJournal } from '../../domain/types';
+import type { ChecklistItem, Fill, Playbook, Trade, TradeJournal } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
 import { createNamed } from '../../db/lists';
 import { Checklist } from '../components/Checklist';
@@ -34,11 +34,11 @@ export default function TradeDetailPage() {
   const data = useLiveQuery(async () => {
     const trade = await db.trades.get(id);
     if (!trade) return null;
-    const [journal, fills, spec, setups, grades] = await Promise.all([
+    const [journal, fills, spec, playbooks, grades] = await Promise.all([
       db.tradeJournals.get(id),
       db.fills.bulkGet(trade.allocations.map((a) => a.fillId)),
       db.contractSpecs.where('root').equals(trade.root).first(),
-      db.setups.toArray(),
+      db.playbooks.toArray(),
       db.grades.orderBy('sortOrder').toArray(),
     ]);
     const fillsById = new Map(fills.filter((f): f is Fill => !!f).map((f) => [f.id, f]));
@@ -47,7 +47,7 @@ export default function TradeDetailPage() {
       journal: journal && !journal.deleted ? journal : null,
       fillsById,
       pointValue: spec?.pointValue ?? 1,
-      setups: setups.filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)),
+      playbooks: playbooks.filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)),
       grades: grades.filter((g) => !g.deleted),
     };
   }, [id]);
@@ -72,7 +72,7 @@ export default function TradeDetailPage() {
   const fills = tradeFillRows(trade, data.fillsById);
   const dateTime = (iso: string | null) => (iso ? formatInZone(iso, tz, 'MM/dd/yyyy HH:mm:ss') : '—');
   const save = (patch: Parameters<typeof updateJournal>[2]) => updateJournal(db, trade.id, patch);
-  const playbook = data.setups.find((x) => x.id === journal.setupId) ?? null;
+  const playbook = data.playbooks.find((x) => x.id === journal.playbookId) ?? null;
 
   return (
     <div className="stack">
@@ -141,17 +141,17 @@ export default function TradeDetailPage() {
               Playbook
               <QuickAddSelect
                 // Archived playbooks are hidden, except the one this trade already uses.
-                options={data.setups
-                  .filter((x) => !x.archived || x.id === journal.setupId)
+                options={data.playbooks
+                  .filter((x) => !x.archived || x.id === journal.playbookId)
                   .map((x) => ({ value: x.id, label: x.archived ? `${x.name} (archived)` : x.name }))}
-                value={journal.setupId}
-                onChange={(setupId) => {
+                value={journal.playbookId}
+                onChange={(playbookId) => {
                   // The ticks belong to the old playbook's checklist, so they go with it.
                   const ticked = journal.checklist.length;
                   if (ticked > 0 && !confirm(`Change the playbook? The ${ticked} ticked checklist item(s) of the current one will be cleared.`)) return;
-                  void setTradePlaybook(db, trade.id, setupId);
+                  void setTradePlaybook(db, trade.id, playbookId);
                 }}
-                onCreate={(name) => createNamed(db, 'setups', name)}
+                onCreate={(name) => createNamed(db, 'playbooks', name)}
                 newLabel="+ New playbook…"
               />
             </label>
@@ -361,7 +361,7 @@ export function ReviewedBox({ reviewed, onChange }: { reviewed: boolean; onChang
 }
 
 /** Whether this trade counts as following its playbook (see domain/process.ts), in one line. */
-function ProcessVerdict({ journal, playbook }: { journal: TradeJournal | null; playbook: Setup | null }) {
+function ProcessVerdict({ journal, playbook }: { journal: TradeJournal | null; playbook: Playbook | null }) {
   const { process, skipped } = judgeProcess(journal, playbook ?? undefined);
   let text: ReactNode;
   if (!journal?.reviewedAt) text = <span className="muted">Process: rated when you tick Reviewed.</span>;
@@ -369,7 +369,7 @@ function ProcessVerdict({ journal, playbook }: { journal: TradeJournal | null; p
   else if (process === 'broken')
     text = (
       <span className="process-mark broken">
-        ✗ Didn't follow the playbook: {journal.setupId ? `${skipped.map((i) => i.label).join(', ')} not ticked` : 'no playbook chosen'}
+        ✗ Didn't follow the playbook: {journal.playbookId ? `${skipped.map((i) => i.label).join(', ')} not ticked` : 'no playbook chosen'}
       </span>
     );
   else text = <span className="muted">Process: not rated, because this playbook has no checklist.</span>;
@@ -377,7 +377,7 @@ function ProcessVerdict({ journal, playbook }: { journal: TradeJournal | null; p
 }
 
 /** The trade's playbook: its description and its checklist, ticked for this trade. */
-function PlaybookPanel({ playbook, ticked, onToggle }: { playbook: Setup; ticked: ChecklistItem[]; onToggle: (item: ChecklistItem, checked: boolean) => void }) {
+function PlaybookPanel({ playbook, ticked, onToggle }: { playbook: Playbook; ticked: ChecklistItem[]; onToggle: (item: ChecklistItem, checked: boolean) => void }) {
   return (
     <div className="playbook-panel stack-tight">
       {playbook.description?.trim() && <p className="playbook-description small">{playbook.description}</p>}

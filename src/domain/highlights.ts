@@ -1,9 +1,9 @@
 /**
- * Plain-language highlights for the Stats page: the best and worst setup, tag, hour… and
+ * Plain-language highlights for the Stats page: the best and worst playbook, tag, hour… and
  * the tag that shows up on losing trades much more than on winners. Pure.
  *
  * Only groups with at least `minTrades` closed trades count, so a lucky trade or two can't
- * become a "best setup".
+ * become a "best playbook".
  */
 import { NONE_KEY, type Breakdown } from './stats';
 import { pnlIn, type TradeRow, type Unit } from './tradeRows';
@@ -11,10 +11,10 @@ import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 /** Fewest closed trades a group needs before it is called best or worst. */
 export const HIGHLIGHT_MIN_TRADES = 10;
 
-/** A group of a dimension (setup, tag, hour…) that stands out. */
+/** A group of a dimension (playbook, tag, hour…) that stands out. */
 export interface GroupHighlight {
   kind: 'best' | 'worst';
-  /** Which dimension, e.g. 'setup' (the caller's name for it). */
+  /** Which dimension, e.g. 'playbook' (the caller's name for it). */
   dimension: string;
   key: string;
   net: number;

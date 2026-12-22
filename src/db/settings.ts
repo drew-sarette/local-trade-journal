@@ -62,7 +62,7 @@ export const SETTING_DEFAULTS: Settings = {
   amountUnit: 'points',
   lastBackupAt: null,
   lastImportAccount: '',
-  // A new user sees the summary, highlights, equity curve, tag pies and the setup and
+  // A new user sees the summary, highlights, equity curve, tag pies and the playbook and
   // time-of-day breakdowns; the rest is one tick away in "Choose stats".
   statsHidden: [
     'directionPie',

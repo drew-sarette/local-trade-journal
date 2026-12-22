@@ -50,8 +50,8 @@ const rows = buildTradeRows(
     trade('gone', { deleted: true }),
   ],
   [
-    journal('t1', { setupId: 'S1', gradeId: 'A', tagIds: ['fomo', 'trend'], levelNameIds: ['PDH'], stopPrice: 95, maePoints: 2, mfePoints: 12 }),
-    journal('t2', { setupId: 'S2', tagIds: ['fomo'], levelNameIds: ['VWAP'] }),
+    journal('t1', { playbookId: 'S1', gradeId: 'A', tagIds: ['fomo', 'trend'], levelNameIds: ['PDH'], stopPrice: 95, maePoints: 2, mfePoints: 12 }),
+    journal('t2', { playbookId: 'S2', tagIds: ['fomo'], levelNameIds: ['VWAP'] }),
   ],
   new Map([['NQ', 20], ['MNQ', 2]]),
 );
@@ -63,8 +63,8 @@ const ids = (f: Partial<TradeFilter>) => applyFilter(rows, { ...EMPTY_FILTER, ..
 describe('buildTradeRows', () => {
   it('skips deleted trades and joins journal data', () => {
     expect(rows.map((r) => r.trade.id)).toEqual(['t1', 't2', 't3', 't4']);
-    expect(rows[0]).toMatchObject({ setupId: 'S1', gradeId: 'A', levelNameIds: ['PDH'], pointValue: 20 });
-    expect(rows[2]).toMatchObject({ journal: null, setupId: null, tagIds: [], r: null });
+    expect(rows[0]).toMatchObject({ playbookId: 'S1', gradeId: 'A', levelNameIds: ['PDH'], pointValue: 20 });
+    expect(rows[2]).toMatchObject({ journal: null, playbookId: null, tagIds: [], r: null });
   });
 
   it('computes R and MAE/MFE dollars', () => {
@@ -89,7 +89,7 @@ describe('applyFilter', () => {
     expect(ids({ instruments: ['ES'] })).toEqual([]);
   });
   it('direction', () => expect(ids({ direction: 'short' })).toEqual(['t2']));
-  it('setup', () => expect(ids({ setupIds: ['S1', 'S2'] })).toEqual(['t1', 't2']));
+  it('playbook', () => expect(ids({ playbookIds: ['S1', 'S2'] })).toEqual(['t1', 't2']));
   it('grade', () => expect(ids({ gradeIds: ['A'] })).toEqual(['t1']));
   it('level name', () => expect(ids({ levelNameIds: ['VWAP'] })).toEqual(['t2']));
   it('tags: match any', () => expect(ids({ tagIds: ['fomo', 'trend'] })).toEqual(['t1', 't2']));
@@ -107,7 +107,7 @@ describe('filter ⇄ URL', () => {
       accounts: ['DEMO1', ''],
       instruments: ['NQ', 'ES'],
       direction: 'long',
-      setupIds: ['s'],
+      playbookIds: ['s'],
       gradeIds: ['g1', 'g2'],
       levelNameIds: ['l'],
       tagIds: ['a', 'b'],

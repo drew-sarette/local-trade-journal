@@ -4,7 +4,7 @@
  * Imported things (fills, trades, days) and seeded defaults get *deterministic* UUIDs
  * (UUID v5 = a hash of a name). Importing the same CSV on two devices therefore produces
  * the same IDs, so a future sync merges them instead of duplicating them.
- * Things the user creates by hand (tags, setups, ...) get random UUIDs (v4).
+ * Things the user creates by hand (tags, playbooks, ...) get random UUIDs (v4).
  */
 import { v4 as uuidv4, v5 as uuidv5 } from 'uuid';
 import type { BaseRecord } from './types';

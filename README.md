@@ -263,7 +263,7 @@ samples/    Your own Tradovate, IBKR and TradingView exports for the tests (git-
   - **Computed data and your data are separate:** trades are rebuilt from fills on every import or settings change, and your journal entries are stored separately under the same ID, so they are never overwritten.
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
   - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
-  - Version 3 is the first layout kept. Databases from earlier versions (sample data only) are emptied and reseeded once when opened. Backups and Drive sync data from earlier versions are refused: delete the Drive data in Settings → Danger zone and sync again.
+  - Version 4 is the first layout kept. Databases from earlier versions (sample data only) are emptied and reseeded once when opened. Backups and Drive sync data from earlier versions are refused: delete the Drive data in Settings → Danger zone and sync again.
   - Backups and sync data must come from the same schema version as the app.
 - **Broker format changes:** if Tradovate, IBKR or TradingView renames a column, fix it in `src/import/tradovateColumns.ts`, `src/import/ibkrColumns.ts` or `TRADINGVIEW_TRADES_COLUMNS` in `src/import/parseTradingViewTrades.ts`.
 

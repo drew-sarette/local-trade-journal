@@ -10,7 +10,7 @@ import type { JournalDB } from './schema';
 export type JournalFields = Omit<TradeJournal, 'id' | 'createdAt' | 'updatedAt' | 'deleted'>;
 
 export const EMPTY_JOURNAL: JournalFields = {
-  setupId: null,
+  playbookId: null,
   gradeId: null,
   levelNameIds: [],
   tagIds: [],
@@ -44,8 +44,8 @@ export async function updateJournal(db: JournalDB, tradeId: string, patch: Parti
  * checklist as it is now, or null when the trade has no playbook.
  */
 async function snapshotFor(db: JournalDB, journal: TradeJournal | undefined): Promise<ChecklistItem[] | null> {
-  if (!journal || journal.deleted || !journal.setupId) return null;
-  const playbook = await db.setups.get(journal.setupId);
+  if (!journal || journal.deleted || !journal.playbookId) return null;
+  const playbook = await db.playbooks.get(journal.playbookId);
   return playbook ? playbook.checklist.map(({ id, label }) => ({ id, label })) : null;
 }
 
@@ -55,7 +55,7 @@ async function snapshotFor(db: JournalDB, journal: TradeJournal | undefined): Pr
  * quick clicks can't undo each other.
  */
 export async function setTradeChecklistItem(db: JournalDB, tradeId: string, item: ChecklistItem, checked: boolean): Promise<void> {
-  await db.transaction('rw', db.tradeJournals, db.setups, async () => {
+  await db.transaction('rw', db.tradeJournals, db.playbooks, async () => {
     const existing = await db.tradeJournals.get(tradeId);
     const current = existing && !existing.deleted ? existing.checklist : [];
     const rest = current.filter((c) => c.id !== item.id);
@@ -68,15 +68,15 @@ export async function setTradeChecklistItem(db: JournalDB, tradeId: string, item
 
 /** Tick or untick a trade's Reviewed box; reviewing saves its playbook's checklist as the snapshot. */
 export async function setTradeReviewed(db: JournalDB, tradeId: string, reviewed: boolean): Promise<void> {
-  await db.transaction('rw', db.tradeJournals, db.setups, async () => {
+  await db.transaction('rw', db.tradeJournals, db.playbooks, async () => {
     const existing = await db.tradeJournals.get(tradeId);
     await updateJournal(db, tradeId, reviewed ? { reviewedAt: nowIso(), checklistSnapshot: await snapshotFor(db, existing) } : { reviewedAt: null });
   });
 }
 
 /** Change a trade's playbook. The ticks and snapshot belong to the old playbook, so they are cleared. */
-export async function setTradePlaybook(db: JournalDB, tradeId: string, setupId: string | null): Promise<void> {
-  await updateJournal(db, tradeId, { setupId, checklist: [], checklistSnapshot: null });
+export async function setTradePlaybook(db: JournalDB, tradeId: string, playbookId: string | null): Promise<void> {
+  await updateJournal(db, tradeId, { playbookId, checklist: [], checklistSnapshot: null });
 }
 
 /**

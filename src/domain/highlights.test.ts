@@ -10,15 +10,15 @@ const many = (n: number, pnl: number) => Array.from({ length: n }, () => pnl);
 
 describe('bestAndWorst', () => {
   it('names the best money-maker and the worst money-loser', () => {
-    const out = bestAndWorst('setup', [group('a', many(10, 5)), group('b', many(12, -3)), group('c', many(10, 1))], 10);
+    const out = bestAndWorst('playbook', [group('a', many(10, 5)), group('b', many(12, -3)), group('c', many(10, 1))], 10);
     expect(out).toEqual([
-      { kind: 'best', dimension: 'setup', key: 'a', net: 50, trades: 10 },
-      { kind: 'worst', dimension: 'setup', key: 'b', net: -36, trades: 12 },
+      { kind: 'best', dimension: 'playbook', key: 'a', net: 50, trades: 10 },
+      { kind: 'worst', dimension: 'playbook', key: 'b', net: -36, trades: 12 },
     ]);
   });
 
   it('ignores small groups and the "none" group', () => {
-    const out = bestAndWorst('setup', [group('a', many(10, 5)), group('tiny', many(3, 100)), group(NONE_KEY, many(20, -9))], 10);
+    const out = bestAndWorst('playbook', [group('a', many(10, 5)), group('tiny', many(3, 100)), group(NONE_KEY, many(20, -9))], 10);
     expect(out).toEqual([]); // only one group is big enough: nothing to compare
   });
 

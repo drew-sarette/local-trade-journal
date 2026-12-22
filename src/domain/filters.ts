@@ -12,7 +12,7 @@ export interface TradeFilter {
   accounts: string[]; // broker accounts ("" = trades without an account); empty = all
   instruments: string[]; // e.g. ["NQ"], which covers NQ, MNQ and NNQ (see instrumentOf); empty = all
   direction: Direction | null;
-  setupIds: string[];
+  playbookIds: string[];
   gradeIds: string[];
   levelNameIds: string[]; // trades taken at any of these level names
   tagIds: string[];
@@ -34,7 +34,7 @@ export const EMPTY_FILTER: TradeFilter = {
   accounts: [],
   instruments: [],
   direction: null,
-  setupIds: [],
+  playbookIds: [],
   gradeIds: [],
   levelNameIds: [],
   tagIds: [],
@@ -54,7 +54,7 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
     if (f.accounts.length && !f.accounts.includes(t.account)) return false;
     if (f.instruments.length && !f.instruments.includes(instrumentOf(t.root))) return false;
     if (f.direction && t.direction !== f.direction) return false;
-    if (f.setupIds.length && !(row.setupId && f.setupIds.includes(row.setupId))) return false;
+    if (f.playbookIds.length && !(row.playbookId && f.playbookIds.includes(row.playbookId))) return false;
     if (f.gradeIds.length && !(row.gradeId && f.gradeIds.includes(row.gradeId))) return false;
     if (f.levelNameIds.length && !f.levelNameIds.some((id) => row.levelNameIds.includes(id))) return false;
     if (f.tagIds.length) {
@@ -74,7 +74,7 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
 
 const LIST_PARAMS = {
   instruments: 'instrument',
-  setupIds: 'setup',
+  playbookIds: 'playbook',
   gradeIds: 'grade',
   levelNameIds: 'level',
   tagIds: 'tags',
@@ -109,7 +109,7 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
     accounts: list('account').map((a) => (a === NO_ACCOUNT_PARAM ? '' : a)),
     instruments: list(LIST_PARAMS.instruments),
     direction: oneOf('dir', ['long', 'short'] as const),
-    setupIds: list(LIST_PARAMS.setupIds),
+    playbookIds: list(LIST_PARAMS.playbookIds),
     gradeIds: list(LIST_PARAMS.gradeIds),
     levelNameIds: list(LIST_PARAMS.levelNameIds),
     tagIds: list(LIST_PARAMS.tagIds),

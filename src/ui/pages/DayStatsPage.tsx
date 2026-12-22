@@ -19,7 +19,7 @@ import { useDayIndex, useJournalData, useTradeFilter, useUnit } from '../hooks';
 import { amount, pct } from '../statFormat';
 
 /** Per-trade filters: a day is all its trades, so these are not offered on day stats. */
-const DAY_HIDDEN_FILTERS: HideableFilter[] = ['direction', 'outcome', 'review', 'process', 'setup', 'grade', 'level'];
+const DAY_HIDDEN_FILTERS: HideableFilter[] = ['direction', 'outcome', 'review', 'process', 'playbook', 'grade', 'level'];
 
 export default function DayStatsPage() {
   const data = useJournalData();
@@ -31,7 +31,7 @@ export default function DayStatsPage() {
   const calc = useMemo(() => {
     if (!data || !dayTags) return null;
     // Per-trade filters would count only part of a day's trades (and winners/losers would make every day green or red).
-    const dayFilter: TradeFilter = { ...filter, direction: null, outcome: null, review: null, process: null, setupIds: [], gradeIds: [], levelNameIds: [] };
+    const dayFilter: TradeFilter = { ...filter, direction: null, outcome: null, review: null, process: null, playbookIds: [], gradeIds: [], levelNameIds: [] };
     // Tags here pick days by their day-journal tags, so the trades are picked without them...
     const tradeFilter: TradeFilter = { ...dayFilter, tagIds: [], tagMode: 'any' };
     const rows = applyFilter(data.rows, tradeFilter, unit);

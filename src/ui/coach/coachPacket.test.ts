@@ -3,7 +3,7 @@ import { EMPTY_DAY } from '../../db/days';
 import { EMPTY_JOURNAL } from '../../db/journal';
 import { EMPTY_FILTER } from '../../domain/filters';
 import { buildTradeRows } from '../../domain/tradeRows';
-import type { Day, Setup, Tag, Trade, TradeJournal } from '../../domain/types';
+import type { Day, Playbook, Tag, Trade, TradeJournal } from '../../domain/types';
 import type { JournalData } from '../hooks';
 import { buildCoachPacket, COACH_INSTRUCTIONS, DEFAULT_COACH_OPTIONS, describeFilter, type CoachInput } from './coachPacket';
 
@@ -41,7 +41,7 @@ function trade(i: number, date: string, pnl: number, over: Partial<Trade> = {}):
 
 const journal = (id: string, over: Partial<TradeJournal>): TradeJournal => ({ ...base, id, ...EMPTY_JOURNAL, ...over });
 
-const setups: Setup[] = [{ ...base, id: 's1', name: 'Breakout', archived: false } as Setup];
+const playbooks: Playbook[] = [{ ...base, id: 's1', name: 'Breakout', archived: false } as Playbook];
 const tags: Tag[] = [{ ...base, id: 'fomo', name: 'fomo', color: '#f00', categoryId: null } as Tag];
 
 // 12 trades over 3 days: 12/01 green, 12/02 red (hits a $100 loss limit), 12/03 green.
@@ -52,20 +52,20 @@ const trades = [
 ];
 const longNote = 'x'.repeat(400);
 const journals = [
-  journal('t0', { setupId: 's1', notes: 'Clean | break\nheld well' }),
+  journal('t0', { playbookId: 's1', notes: 'Clean | break\nheld well' }),
   journal('t10', { tagIds: ['fomo'], notes: longNote }),
 ];
 const rows = buildTradeRows(trades, journals, new Map([['MNQ', 2]]));
 
 const data = {
   rows,
-  setups,
+  playbooks,
   tags,
   grades: [],
   tagCategories: [],
   levelNames: [],
   specs: [],
-  setupById: new Map(setups.map((s) => [s.id, s])),
+  playbookById: new Map(playbooks.map((s) => [s.id, s])),
   gradeById: new Map(),
   tagById: new Map(tags.map((t) => [t.id, t])),
   categoryById: new Map(),
@@ -96,8 +96,8 @@ describe('buildCoachPacket', () => {
   });
 
   it('puts a custom prompt in place of the default instructions', () => {
-    const custom = buildCoachPacket(input({ prompt: '  What are my best setups?  ' }));
-    expect(custom.text).toContain('# Trading journal export for coaching\n\nWhat are my best setups?\n\n---');
+    const custom = buildCoachPacket(input({ prompt: '  What are my best playbooks?  ' }));
+    expect(custom.text).toContain('# Trading journal export for coaching\n\nWhat are my best playbooks?\n\n---');
     expect(custom.text).not.toContain(COACH_INSTRUCTIONS);
     expect(custom.text).toContain('### By playbook');
   });

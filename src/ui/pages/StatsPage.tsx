@@ -201,11 +201,11 @@ function Breakdowns({ data, rows, unit, tz, shown, drill }: BreakdownsProps) {
 
   // Each tab is only computed when it is the one being shown.
   const tabs: Record<string, () => BreakdownTab> = {
-    bySetup: () => ({
-      id: 'bySetup',
-      groups: breakdown(rows, (r) => (r.setupId ? [r.setupId] : []), unit),
-      label: (key) => (key === NONE_KEY ? 'No playbook' : (data.setupById.get(key)?.name ?? '?')),
-      onOpen: (key) => drill({ setupIds: [key] }),
+    byPlaybook: () => ({
+      id: 'byPlaybook',
+      groups: breakdown(rows, (r) => (r.playbookId ? [r.playbookId] : []), unit),
+      label: (key) => (key === NONE_KEY ? 'No playbook' : (data.playbookById.get(key)?.name ?? '?')),
+      onOpen: (key) => drill({ playbookIds: [key] }),
     }),
     byGrade: () => ({
       id: 'byGrade',

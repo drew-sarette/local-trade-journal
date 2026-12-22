@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { judgeProcess, NO_PLAYBOOK_KEY, processByPlaybook, processByWeek, processSummary, skippedItems } from './process';
 import type { TradeRow } from './tradeRows';
-import type { ChecklistItem, Setup, TradeJournal } from './types';
+import type { ChecklistItem, Playbook, TradeJournal } from './types';
 
 const a: ChecklistItem = { id: 'a', label: 'Waited for the retest' };
 const b: ChecklistItem = { id: 'b', label: 'Stop under the range' };
-const orb = { id: 'orb', name: 'ORB', archived: false, checklist: [a, b] } as Setup;
-const empty = { id: 'empty', name: 'No checklist', archived: false, checklist: [] } as unknown as Setup;
+const orb = { id: 'orb', name: 'ORB', archived: false, checklist: [a, b] } as Playbook;
+const empty = { id: 'empty', name: 'No checklist', archived: false, checklist: [] } as unknown as Playbook;
 const playbooks = new Map([orb, empty].map((p) => [p.id, p]));
 
 const journal = (extra: Partial<TradeJournal> = {}) =>
-  ({ id: 't', setupId: 'orb', reviewedAt: '2026-12-01T00:00:00Z', checklist: [a, b], ...extra }) as TradeJournal;
+  ({ id: 't', playbookId: 'orb', reviewedAt: '2026-12-01T00:00:00Z', checklist: [a, b], ...extra }) as TradeJournal;
 
 describe('judgeProcess', () => {
   it('followed: reviewed, with a playbook and every item ticked', () => {
@@ -18,12 +18,12 @@ describe('judgeProcess', () => {
   });
   it('broken: an item not ticked, or no playbook', () => {
     expect(judgeProcess(journal({ checklist: [a] }), orb)).toEqual({ process: 'broken', skipped: [b] });
-    expect(judgeProcess(journal({ setupId: null }), undefined)).toEqual({ process: 'broken', skipped: [] });
+    expect(judgeProcess(journal({ playbookId: null }), undefined)).toEqual({ process: 'broken', skipped: [] });
   });
   it('not rated: not reviewed, or a playbook without a checklist', () => {
     expect(judgeProcess(journal({ reviewedAt: null }), orb).process).toBeNull();
     expect(judgeProcess(null, undefined).process).toBeNull();
-    expect(judgeProcess(journal({ setupId: 'empty', checklist: [] }), empty).process).toBeNull();
+    expect(judgeProcess(journal({ playbookId: 'empty', checklist: [] }), empty).process).toBeNull();
   });
   it('judges against the snapshot, so items added to the playbook later do not count', () => {
     const c: ChecklistItem = { id: 'c', label: 'Added later' };
@@ -37,11 +37,11 @@ describe('judgeProcess', () => {
 /** A closed trade with this net P&L, judged like the real rows are. */
 const row = (pnl: number, j: Partial<TradeJournal> | null, date = '2026-12-01'): TradeRow => {
   const jr = j === null ? null : journal(j);
-  const judged = judgeProcess(jr, jr?.setupId ? playbooks.get(jr.setupId) : undefined);
+  const judged = judgeProcess(jr, jr?.playbookId ? playbooks.get(jr.playbookId) : undefined);
   return {
     trade: { pnlNet: pnl, pnlPoints: pnl, fees: 0, status: 'closed', tradingDate: date },
     journal: jr,
-    setupId: jr?.setupId ?? null,
+    playbookId: jr?.playbookId ?? null,
     r: null,
     tagIds: [],
     process: judged.process,
@@ -55,7 +55,7 @@ const rows = [
   row(60, { checklist: [a] }), // bad win (skipped b)
   row(-80, { checklist: [a] }), // bad loss (skipped b)
   row(-30, { checklist: [] }), // bad loss (skipped a and b)
-  row(-20, { setupId: null, checklist: [] }), // bad loss (no playbook)
+  row(-20, { playbookId: null, checklist: [] }), // bad loss (no playbook)
   row(50, { reviewedAt: null }), // not rated
 ];
 
@@ -91,7 +91,7 @@ describe('skippedItems', () => {
 describe('processByPlaybook', () => {
   it('summarizes each playbook with rated trades', () => {
     const [p] = processByPlaybook(rows, 'dollars');
-    expect(p.setupId).toBe('orb');
+    expect(p.playbookId).toBe('orb');
     expect(p.summary).toMatchObject({ rated: 5, unrated: 1 });
   });
 });

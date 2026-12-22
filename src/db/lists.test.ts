@@ -20,22 +20,22 @@ beforeEach(async () => {
 });
 afterEach(() => db.delete());
 
-describe('setups / level names', () => {
+describe('playbooks / level names', () => {
   it('creating an existing name (any case) returns it and un-archives it', async () => {
-    const id = await createNamed(db, 'setups', 'Opening drive');
-    await setArchived(db, 'setups', id, true);
-    expect(await createNamed(db, 'setups', '  opening DRIVE ')).toBe(id);
-    expect(await db.setups.get(id)).toMatchObject({ name: 'Opening drive', archived: false });
-    expect(await db.setups.count()).toBe(1);
+    const id = await createNamed(db, 'playbooks', 'Opening drive');
+    await setArchived(db, 'playbooks', id, true);
+    expect(await createNamed(db, 'playbooks', '  opening DRIVE ')).toBe(id);
+    expect(await db.playbooks.get(id)).toMatchObject({ name: 'Opening drive', archived: false });
+    expect(await db.playbooks.count()).toBe(1);
   });
 
   it('rename refuses duplicates and empty names', async () => {
-    const a = await createNamed(db, 'setups', 'A');
-    await createNamed(db, 'setups', 'B');
-    await expect(renameNamed(db, 'setups', a, 'b')).rejects.toThrow('already exists');
-    await expect(renameNamed(db, 'setups', a, '  ')).rejects.toThrow();
-    await renameNamed(db, 'setups', a, 'A2');
-    expect((await db.setups.get(a))?.name).toBe('A2');
+    const a = await createNamed(db, 'playbooks', 'A');
+    await createNamed(db, 'playbooks', 'B');
+    await expect(renameNamed(db, 'playbooks', a, 'b')).rejects.toThrow('already exists');
+    await expect(renameNamed(db, 'playbooks', a, '  ')).rejects.toThrow();
+    await renameNamed(db, 'playbooks', a, 'A2');
+    expect((await db.playbooks.get(a))?.name).toBe('A2');
   });
 
   it('level names are seeded and can be extended', async () => {
@@ -48,13 +48,13 @@ describe('setups / level names', () => {
 
 describe('playbooks', () => {
   it('saves a description and a checklist, and two quick checklist edits both stick', async () => {
-    const id = await createNamed(db, 'setups', 'ORB');
+    const id = await createNamed(db, 'playbooks', 'ORB');
     await setPlaybookDescription(db, id, 'Break of the first 15 minutes.');
     await Promise.all([
       changePlaybookChecklist(db, id, (list) => [...list, { id: 'a', label: 'Volume on the break' }]),
       changePlaybookChecklist(db, id, (list) => [...list, { id: 'b', label: 'Stop under the range' }]),
     ]);
-    const playbook = await db.setups.get(id);
+    const playbook = await db.playbooks.get(id);
     expect(playbook?.description).toBe('Break of the first 15 minutes.');
     expect(playbook?.checklist?.map((x) => x.id).sort()).toEqual(['a', 'b']);
   });

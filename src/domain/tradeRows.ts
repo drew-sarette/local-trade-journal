@@ -3,7 +3,7 @@
  * dollars). Lists, filters and stats all work on TradeRows. Pure functions, no database.
  */
 import { judgeProcess, type Process } from './process';
-import type { ChecklistItem, Setup, Trade, TradeJournal } from './types';
+import type { ChecklistItem, Playbook, Trade, TradeJournal } from './types';
 
 /**
  * How P&L and excursions are shown and counted.
@@ -27,7 +27,7 @@ export interface TradeRow {
   trade: Trade;
   journal: TradeJournal | null;
   pointValue: number;
-  setupId: string | null;
+  playbookId: string | null;
   gradeId: string | null;
   tagIds: string[];
   /** Level *names* (e.g. "PDH") the trade was taken at. */
@@ -48,7 +48,7 @@ export function buildTradeRows(
   trades: Trade[],
   journals: TradeJournal[],
   pointValues: Map<string, number>,
-  playbookById: Map<string, Setup> = new Map(),
+  playbookById: Map<string, Playbook> = new Map(),
 ): TradeRow[] {
   const journalById = new Map(journals.filter((j) => !j.deleted).map((j) => [j.id, j]));
 
@@ -57,12 +57,12 @@ export function buildTradeRows(
     .map((trade) => {
       const journal = journalById.get(trade.id) ?? null;
       const pointValue = pointValues.get(trade.root) ?? 1;
-      const judged = judgeProcess(journal, journal?.setupId ? playbookById.get(journal.setupId) : undefined);
+      const judged = judgeProcess(journal, journal?.playbookId ? playbookById.get(journal.playbookId) : undefined);
       return {
         trade,
         journal,
         pointValue,
-        setupId: journal?.setupId ?? null,
+        playbookId: journal?.playbookId ?? null,
         gradeId: journal?.gradeId ?? null,
         tagIds: journal?.tagIds ?? [],
         levelNameIds: journal?.levelNameIds ?? [],

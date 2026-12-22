@@ -223,7 +223,7 @@ const TABLE_LABELS: Record<string, string> = {
   tradeJournals: 'Trade journal entries',
   days: 'Day notes/tags',
   levelNames: 'Level names',
-  setups: 'Playbooks',
+  playbooks: 'Playbooks',
   grades: 'Grades',
   tagCategories: 'Tag categories',
   tags: 'Tags',
