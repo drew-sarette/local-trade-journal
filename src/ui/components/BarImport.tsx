@@ -1,18 +1,23 @@
 /**
- * Compute MAE/MFE from a TradingView 1-minute CSV. The bars are used once and not stored.
+ * Compute MAE/MFE from a TradingView chart CSV of any bar size. The bars are used once and not stored.
  * Flow: drop/choose a file → preview (product root, which trades it covers) → Apply.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { applyBarPlan, clearBarExcursions, planBarExcursions, type BarApplyResult, type BarPlan } from '../../db/barExcursions';
+import { applyBarPlan, barSecondsOf, clearBarExcursions, planBarExcursions, type BarApplyResult, type BarPlan } from '../../db/barExcursions';
 import { db } from '../../db/schema';
+import { barSizeLabel } from '../../domain/excursion';
 import { formatInZone } from '../../domain/time';
 import { parseTradingViewBars, rootFromTradingViewFileName, type ParsedBar } from '../../import/parseTradingView';
 import { useSettings } from '../hooks';
 
+/** Bars bigger than this get a warning: their MAE/MFE can be much larger than the real one. */
+const COARSE_SECONDS = 300;
+
 interface Loaded {
   fileName: string;
   bars: ParsedBar[];
+  barSeconds: number;
   warnings: string[];
 }
 
@@ -40,7 +45,7 @@ export default function BarImport() {
     setPlan(null);
     if (!loaded || !root) return;
     let cancelled = false;
-    void planBarExcursions(db, root, loaded.bars).then((p) => !cancelled && setPlan(p));
+    void planBarExcursions(db, root, loaded.bars, loaded.barSeconds).then((p) => !cancelled && setPlan(p));
     return () => {
       cancelled = true;
     };
@@ -56,7 +61,7 @@ export default function BarImport() {
       setError(`${file.name}: ${parsed.error}`);
       return;
     }
-    setLoaded({ fileName: file.name, bars: parsed.bars, warnings: parsed.warnings });
+    setLoaded({ fileName: file.name, bars: parsed.bars, barSeconds: parsed.barSeconds!, warnings: parsed.warnings });
     setRoot(rootFromTradingViewFileName(file.name) ?? '');
   }
 
@@ -74,16 +79,19 @@ export default function BarImport() {
   }
 
   const manualCount = plan?.covered.filter((c) => c.journal?.excursionSource === 'manual').length ?? 0;
-  const willUpdate = plan ? plan.covered.length - (overwriteManual ? 0 : manualCount) : 0;
+  // Values from smaller bars are more exact and are kept (see applyBarPlan).
+  const finerCount = plan?.covered.filter((c) => (barSecondsOf(c.journal) ?? Infinity) < plan.barSeconds).length ?? 0;
+  const willUpdate = plan ? plan.covered.length - (overwriteManual ? 0 : manualCount) - finerCount : 0;
 
   return (
     <section className="stack">
-      <h2>MAE/MFE from price bars (TradingView, 1-minute)</h2>
+      <h2>MAE/MFE from price bars (TradingView)</h2>
       <p className="muted">
-        Import your fills first. Then, in TradingView, open a <strong>1-minute</strong> chart covering those trades and use
-        the chart menu → <strong>Export chart data…</strong> → CSV, and drop it here. MAE/MFE is computed for every trade
-        the bars cover; the bars themselves are not kept. Bars for NQ also cover MNQ and NNQ trades (likewise ES/MES,
-        YM/MYM, RTY/M2K, CL/MCL, GC/MGC).
+        Import your fills first. Then, in TradingView, open a chart covering those trades and use the chart menu →{' '}
+        <strong>Export chart data…</strong> → CSV, and drop it here. Any timeframe works, and the smaller the bars, the more
+        exact the result: 1-second or 10-second bars are close to exact, 1-minute bars are good, 5-minute bars or bigger can
+        overstate MAE/MFE a lot. MAE/MFE is computed for every trade the bars cover; the bars themselves are not kept. Bars for
+        NQ also cover MNQ and NNQ trades (likewise ES/MES, YM/MYM, RTY/M2K, CL/MCL, GC/MGC).
       </p>
 
       <label
@@ -117,7 +125,7 @@ export default function BarImport() {
         <div className="card stack-tight">
           <strong>{loaded.fileName}</strong>
           <span>
-            {loaded.bars.length} bars
+            {loaded.bars.length} {barSizeLabel(loaded.barSeconds)} bars
             {loaded.bars.length > 0 && ` · ${fmt(loaded.bars[0].time)} → ${fmt(loaded.bars[loaded.bars.length - 1].time)}`}
           </span>
           <label className="row">
@@ -133,14 +141,27 @@ export default function BarImport() {
             </select>
           </label>
 
+          {loaded.barSeconds > COARSE_SECONDS && (
+            <div className="warnings">
+              These are {barSizeLabel(loaded.barSeconds)} bars. A bar's high and low include prices from before your entry and
+              after your exit, so MAE/MFE from bars this big can be far larger than what your trades saw. Export 1-minute bars or
+              smaller if you can.
+            </div>
+          )}
           {plan && (
             <p>
               Covers <strong>{plan.covered.length}</strong> closed trade{plan.covered.length === 1 ? '' : 's'}
               {manualCount > 0 && ` (${manualCount} with MAE/MFE entered by hand)`}.
+              {finerCount > 0 && (
+                <span className="muted">
+                  {' '}
+                  {finerCount} of them already have MAE/MFE from smaller bars, which {finerCount === 1 ? 'is' : 'are'} kept.
+                </span>
+              )}
               {plan.notCovered > 0 && (
                 <span className="muted">
                   {' '}
-                  {plan.notCovered} more overlap these bars but miss their entry or exit minute.
+                  {plan.notCovered} more overlap these bars but start before them, end after them, or cross a break in the data.
                 </span>
               )}
             </p>
@@ -190,6 +211,7 @@ export default function BarImport() {
               [
                 ['Trades updated', result.computed],
                 ['Kept manual values', result.skippedManual],
+                ['Kept values from smaller bars', result.keptFiner],
                 ['Overlapping, not covered', result.notCovered],
               ] as const
             ).map(([label, value]) => (
@@ -220,10 +242,11 @@ export default function BarImport() {
       )}
 
       <p className="muted small">
-        A trade is covered when the file has bars for both its entry minute and its exit minute, and its fills traded
-        inside those bars (otherwise the bars are for another contract). 1-minute bars only
-        approximate the true extremes: a bar's high and low cover the whole minute, including the moments before your
-        entry and after your exit, so computed MAE/MFE can be slightly larger than what the trade actually experienced.
+        A trade is covered when the bars run from its entry to its exit without a break of more than 30 minutes (TradingView
+        leaves out bars in which nothing traded, so short gaps are fine), and its fills traded inside those bars (otherwise
+        the bars are for another contract). Bars only approximate the true extremes: a bar's high and low cover the whole bar,
+        including the moments before your entry and after your exit, so computed MAE/MFE can be larger than what the trade
+        actually experienced. Values from smaller bars are never replaced by values from bigger ones.
       </p>
     </section>
   );

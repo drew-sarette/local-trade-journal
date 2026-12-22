@@ -103,6 +103,8 @@ export interface TradeJournal extends BaseRecord {
   maePoints: number | null;
   mfePoints: number | null;
   excursionSource: 'manual' | 'bars' | null;
+  /** Size in seconds of the bars MAE/MFE came from (source "bars"); missing on older values = 60. */
+  excursionBarSeconds?: number | null;
   /** When the trade was marked reviewed (UTC ISO); null/missing = not reviewed. */
   reviewedAt?: string | null;
   /** The items of its playbook's checklist ticked on this trade, with their wording when ticked. */

@@ -7,6 +7,7 @@ import { EMPTY_JOURNAL, setManualExcursion, setTradeChecklistItem, setTradePlayb
 import { setTradeReviewed } from '../../db/review';
 import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
+import { barSizeLabel } from '../../domain/excursion';
 import { judgeProcess } from '../../domain/process';
 import { excursionDollars, rMultiple } from '../../domain/tradeRows';
 import type { ChecklistItem, Fill, Setup, Trade, TradeJournal } from '../../domain/types';
@@ -208,10 +209,12 @@ export default function TradeDetailPage() {
 
           <p className="muted small">
             MAE/MFE are measured per contract from the average entry price
-            {journal.excursionSource && <> · source: {journal.excursionSource === 'bars' ? 'computed (1-min bars)' : 'manual'}</>}
+            {journal.excursionSource && (
+              <> · source: {journal.excursionSource === 'bars' ? `computed (${barSizeLabel(journal.excursionBarSeconds ?? 60)} bars)` : 'manual'}</>
+            )}
             .
             {journal.excursionSource === 'bars' &&
-              ' 1-minute bars approximate the true extremes (the entry and exit minutes include prices from before entry and after exit). Typing a value makes it manual.'}
+              ' Bars approximate the true extremes (the entry and exit bars include prices from before entry and after exit). Typing a value makes it manual.'}
           </p>
 
           <label className="stack-tight">

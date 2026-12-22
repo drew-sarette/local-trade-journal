@@ -83,13 +83,17 @@ Click a preview to open the original in a new tab. Removing a screenshot from th
 
 ### 4. MAE / MFE from TradingView bars (optional)
 
-Import your fills first. Then, in TradingView, export a **1-minute** chart of the contract you traded (chart menu → *Export chart data…*) and drop the CSV on the Import page, under "MAE/MFE from price bars".
+Import your fills first. Then, in TradingView, export a chart of the contract you traded (chart menu → *Export chart data…*) and drop the CSV on the Import page, under "MAE/MFE from price bars".
+
+- **Any timeframe works; smaller bars are more exact.** The app reads the bar size from the file. 1-second or 10-second bars (TradingView Premium) are close to exact, because your Tradovate fills are timed to the millisecond. 1-minute bars are good. 5-minute bars or bigger can overstate MAE/MFE a lot, and the import warns about them.
+- **Smaller bars win.** Values from smaller bars are never replaced by values from bigger ones, so you can import 1-minute bars for everything and 10-second bars for the sessions you care about, in any order. The trade page shows which bar size a value came from.
+- **Skipped bars are fine.** TradingView leaves out bars in which nothing traded (common on second charts). A trade is covered when the bars run from its entry to its exit without a break longer than 30 minutes, like the daily close.
 
 - **Use the specific contract**, e.g. `NQZ2026`, not the continuous `NQ1!`. After the roll, `NQ1!` shows the next month's prices, and the import will warn that your fills are outside the bars.
 - **One file can cover several products.** NQ bars also cover MNQ and NNQ trades, and the same goes for ES/MES, YM/MYM, RTY/M2K, CL/MCL and GC/MGC.
 - **The bars are used once and not stored.**
 - **Values you typed by hand are kept** unless you choose to replace them.
-- **Values are approximate.** A 1-minute bar's high and low cover the whole minute, including the moments before your entry and after your exit, so computed values can be slightly larger than what the trade actually experienced.
+- **Values are approximate.** A bar's high and low cover the whole bar, including the moments before your entry and after your exit, so computed values can be larger than what the trade actually experienced. The smaller the bars, the smaller that error.
 
 ### 5. Review
 

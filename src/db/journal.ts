@@ -97,5 +97,6 @@ export async function setManualExcursion(
     maePoints: mae,
     mfePoints: mfe,
     excursionSource: mae === null && mfe === null ? null : 'manual',
+    excursionBarSeconds: null,
   });
 }

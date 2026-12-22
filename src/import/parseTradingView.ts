@@ -1,5 +1,7 @@
 /**
- * Parse a TradingView chart export ("Export chart data…" → CSV) into 1-minute bars.
+ * Parse a TradingView chart export ("Export chart data…" → CSV) into bars of any size:
+ * seconds, minutes, hours, days. The bar size is the most common gap between bars (some
+ * gaps are longer: market breaks, and second charts leave out bars where nothing traded).
  * No database access here.
  *
  * TradingView writes `time` either as a Unix timestamp in seconds (the default; always UTC)
@@ -28,14 +30,14 @@ export interface ParsedBar {
 
 export interface BarParseResult {
   bars: ParsedBar[];
+  /** Bar size in seconds (10, 60, 3600…), or null when there are too few bars to tell. */
+  barSeconds: number | null;
   warnings: string[];
   error: string | null;
 }
 
-const ONE_MINUTE_MS = 60_000;
-
 export function parseTradingViewBars(csvText: string): BarParseResult {
-  const result: BarParseResult = { bars: [], warnings: [], error: null };
+  const result: BarParseResult = { bars: [], barSeconds: null, warnings: [], error: null };
   const parsed = Papa.parse<Record<string, string>>(csvText, {
     header: true,
     skipEmptyLines: true,
@@ -62,10 +64,14 @@ export function parseTradingViewBars(csvText: string): BarParseResult {
   });
 
   result.bars.sort((a, b) => (a.time < b.time ? -1 : 1));
-  if (result.bars.length >= 2 && typicalSpacingMs(result.bars) !== ONE_MINUTE_MS) {
-    result.error = `These bars are not 1-minute bars (spacing is ${typicalSpacingMs(result.bars) / 1000}s). Export a 1-minute chart.`;
+  // Drop repeated bars (the same time twice), keeping the last.
+  result.bars = result.bars.filter((b, i, all) => i + 1 === all.length || all[i + 1].time !== b.time);
+  if (result.bars.length < 2) {
+    if (!result.error) result.error = 'The file needs at least 2 bars to tell their size.';
     result.bars = [];
+    return result;
   }
+  result.barSeconds = typicalSpacingMs(result.bars) / 1000;
   return result;
 }
 
