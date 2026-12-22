@@ -18,7 +18,7 @@ import { pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
 import type { Day } from '../../domain/types';
 import { formatAmount, formatMoney, pnlClass } from '../format';
 import type { JournalData } from '../hooks';
-import { ReviewedBox } from '../pages/TradeDetailPage';
+import ReviewedBox from './ReviewedBox';
 import DayJournalFields from './DayJournalFields';
 import { NumberField } from './fields';
 import ScreenshotsEditor from './ScreenshotsEditor';

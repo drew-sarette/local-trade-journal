@@ -9,37 +9,31 @@ import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
 import { barSizeLabel } from '../../domain/excursion';
 import { judgeProcess } from '../../domain/process';
-import { excursionDollars, rMultiple } from '../../domain/tradeRows';
-import type { ChecklistItem, Fill, Playbook, Trade, TradeJournal } from '../../domain/types';
+import type { Fill, Playbook, Trade, TradeJournal } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
-import { createNamed } from '../../db/lists';
-import { Checklist } from '../components/Checklist';
-import { AutoSaveTextarea, NumberField } from '../components/fields';
-import GradePicker from '../components/GradePicker';
-import QuickAddSelect from '../components/QuickAddSelect';
-import ScreenshotsEditor from '../components/ScreenshotsEditor';
-import LevelPicker from '../components/LevelPicker';
-import TagInput from '../components/TagInput';
-import { formatAmount, formatDate, formatMoney, formatPoints, formatPrice, formatR, pnlClass } from '../format';
-import { useSettings, useUnit } from '../hooks';
+import ConfirmDelete from '../components/ConfirmDelete';
+import ReviewedBox from '../components/ReviewedBox';
+import ScreenshotsEditor, { tradeFileNameHint } from '../components/ScreenshotsEditor';
+import TradeReviewFields from '../components/TradeReviewFields';
+import { formatAmount, formatDate, formatMoney, formatPrice, pnlClass } from '../format';
+import { useJournalData, useSettings, useUnit } from '../hooks';
 
 export default function TradeDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const settings = useSettings();
   const [unit] = useUnit();
+  const journalData = useJournalData(); // playbooks and grades, already loaded for the app
   const tz = settings.displayTimeZone;
 
   // Load the trade, its journal entry, its fills and its contract spec together.
   const data = useLiveQuery(async () => {
     const trade = await db.trades.get(id);
     if (!trade) return null;
-    const [journal, fills, spec, playbooks, grades] = await Promise.all([
+    const [journal, fills, spec] = await Promise.all([
       db.tradeJournals.get(id),
       db.fills.bulkGet(trade.allocations.map((a) => a.fillId)),
       db.contractSpecs.where('root').equals(trade.root).first(),
-      db.playbooks.toArray(),
-      db.grades.orderBy('sortOrder').toArray(),
     ]);
     const fillsById = new Map(fills.filter((f): f is Fill => !!f).map((f) => [f.id, f]));
     return {
@@ -47,14 +41,12 @@ export default function TradeDetailPage() {
       journal: journal && !journal.deleted ? journal : null,
       fillsById,
       pointValue: spec?.pointValue ?? 1,
-      playbooks: playbooks.filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)),
-      grades: grades.filter((g) => !g.deleted),
     };
   }, [id]);
 
   // Breadcrumbs back to the trades list as it was left (filters, sort).
   const crumbs = (here: string) => <Breadcrumbs items={[{ label: 'Trades', to: lastListUrl('/trades') }, { label: here }]} />;
-  if (data === undefined) return <p className="muted">Loading…</p>;
+  if (data === undefined || !journalData) return <p className="muted">Loading…</p>;
   if (data === null) {
     return (
       <div className="stack">
@@ -66,13 +58,10 @@ export default function TradeDetailPage() {
 
   const { trade, pointValue } = data;
   const journal = data.journal ?? { ...EMPTY_JOURNAL };
-  const r = rMultiple(trade, journal.stopPrice, pointValue);
-  // A plausible stop for the placeholder: 10 points on the losing side of the entry.
-  const exampleStop = trade.avgEntry + (trade.direction === 'long' ? -10 : 10);
   const fills = tradeFillRows(trade, data.fillsById);
   const dateTime = (iso: string | null) => (iso ? formatInZone(iso, tz, 'MM/dd/yyyy HH:mm:ss') : '—');
   const save = (patch: Parameters<typeof updateJournal>[2]) => updateJournal(db, trade.id, patch);
-  const playbook = data.playbooks.find((x) => x.id === journal.playbookId) ?? null;
+  const playbook = journalData.playbookById.get(journal.playbookId ?? '') ?? null;
 
   return (
     <div className="stack">
@@ -136,100 +125,37 @@ export default function TradeDetailPage() {
             <ReviewedBox reviewed={!!journal.reviewedAt} onChange={(v) => void setTradeReviewed(db, trade.id, v)} />
           </div>
 
-          <div className="field-grid">
-            <label>
-              Playbook
-              <QuickAddSelect
-                // Archived playbooks are hidden, except the one this trade already uses.
-                options={data.playbooks
-                  .filter((x) => !x.archived || x.id === journal.playbookId)
-                  .map((x) => ({ value: x.id, label: x.archived ? `${x.name} (archived)` : x.name }))}
-                value={journal.playbookId}
-                onChange={(playbookId) => {
-                  // The ticks belong to the old playbook's checklist, so they go with it.
-                  const ticked = journal.checklist.length;
-                  if (ticked > 0 && !confirm(`Change the playbook? The ${ticked} ticked checklist item(s) of the current one will be cleared.`)) return;
-                  void setTradePlaybook(db, trade.id, playbookId);
-                }}
-                onCreate={(name) => createNamed(db, 'playbooks', name)}
-                newLabel="+ New playbook…"
-              />
-            </label>
-            <div>
-              <div className="field-label">Grade</div>
-              <GradePicker grades={data.grades} value={journal.gradeId} onChange={(gradeId) => save({ gradeId })} />
-            </div>
-          </div>
-
-          {playbook && (
-            <PlaybookPanel playbook={playbook} ticked={journal.checklist} onToggle={(item, checked) => void setTradeChecklistItem(db, trade.id, item, checked)} />
-          )}
-          <ProcessVerdict journal={data.journal} playbook={playbook} />
-
-          <div className="field-grid risk-grid">
-            <label>
-              Initial stop (price)
-              <NumberField value={journal.stopPrice} onSave={(v) => save({ stopPrice: v })} placeholder={`price, e.g. ${formatPrice(exampleStop)}`} />
-              <span className="field-hint">The price your stop was at when you entered, not a distance in points.</span>
-            </label>
-            <div>
-              <div className="field-label">Risk and P&amp;L in R</div>
-              <RiskReadout trade={trade} stopPrice={journal.stopPrice} pointValue={pointValue} r={r} />
-            </div>
-
-            <label>
-              MAE (points)
-              <NumberField
-                value={journal.maePoints}
-                min={0}
-                onSave={(v) => setManualExcursion(db, trade.id, { maePoints: v })}
-                placeholder="points, e.g. 4.5"
-              />
-              <span className="field-hint">Most the trade went against you: points per contract from your average entry, not a price.</span>
-            </label>
-            <div>
-              <div className="field-label">MAE ($)</div>
-              <div>{formatMoney(excursionDollars(journal.maePoints, trade, pointValue)) || '—'}</div>
-            </div>
-
-            <label>
-              MFE (points)
-              <NumberField
-                value={journal.mfePoints}
-                min={0}
-                onSave={(v) => setManualExcursion(db, trade.id, { mfePoints: v })}
-                placeholder="points, e.g. 12"
-              />
-              <span className="field-hint">Most the trade went in your favor: points per contract from your average entry, not a price.</span>
-            </label>
-            <div>
-              <div className="field-label">MFE ($)</div>
-              <div>{formatMoney(excursionDollars(journal.mfePoints, trade, pointValue)) || '—'}</div>
-            </div>
-          </div>
-          <label className="stack-tight">
-            Tags
-            <TagInput value={journal.tagIds} onChange={(tagIds) => save({ tagIds })} />
-          </label>
-          <div className="stack-tight">
-            <span className="field-label">Levels the trade was taken at</span>
-            <LevelPicker value={journal.levelNameIds} onChange={(ids) => void setTradeLevels(db, trade.id, ids)} />
-          </div>
-
-          <p className="muted small">
-            MAE and MFE are in points per contract from the average entry price; the $ column is for the whole position
-            {journal.excursionSource && (
-              <> · source: {journal.excursionSource === 'manual' ? 'manual' : `computed from ${barSizeLabel(journal.excursionBarSeconds!)} bars`}</>
+          <TradeReviewFields
+            values={journal}
+            position={{ ...trade, pointValue }}
+            playbooks={journalData.playbooks}
+            grades={journalData.grades}
+            onChange={({ maePoints, mfePoints, levelNameIds, ...rest }) => {
+              if (maePoints !== undefined) void setManualExcursion(db, trade.id, { maePoints });
+              if (mfePoints !== undefined) void setManualExcursion(db, trade.id, { mfePoints });
+              if (levelNameIds !== undefined) void setTradeLevels(db, trade.id, levelNameIds);
+              if (Object.keys(rest).length) void save(rest);
+            }}
+            onPlaybook={(playbookId) => void setTradePlaybook(db, trade.id, playbookId)}
+            onTick={(item, checked) => void setTradeChecklistItem(db, trade.id, item, checked)}
+            playbookAction={(p) => (
+              <Link to={`/settings/playbooks#playbook-${p.id}`} className="small">
+                Edit playbook
+              </Link>
             )}
-            .
-            {journal.excursionSource === 'bars' &&
-              ' Bars approximate the true extremes (the entry and exit bars include prices from before entry and after exit). Typing a value makes it manual.'}
-          </p>
-
-          <label className="stack-tight">
-            Notes
-            <AutoSaveTextarea value={journal.notes} onSave={(notes) => save({ notes })} placeholder="What happened? What did you see?" />
-          </label>
+            afterPlaybook={<ProcessVerdict journal={data.journal} playbook={playbook} />}
+            afterLevels={
+              <p className="muted small">
+                MAE and MFE are in points per contract from the average entry price; the $ column is for the whole position
+                {journal.excursionSource && (
+                  <> · source: {journal.excursionSource === 'manual' ? 'manual' : `computed from ${barSizeLabel(journal.excursionBarSeconds!)} bars`}</>
+                )}
+                .
+                {journal.excursionSource === 'bars' &&
+                  ' Bars approximate the true extremes (the entry and exit bars include prices from before entry and after exit). Typing a value makes it manual.'}
+              </p>
+            }
+          />
         </section>
       </div>
 
@@ -237,7 +163,7 @@ export default function TradeDetailPage() {
         <h2>Screenshots</h2>
         <ScreenshotsEditor
           owner={{ tradeId: trade.id }}
-          fileNameHint={`${trade.tradingDate} ${formatInZone(trade.entryTime, tz, 'HH.mm')} ${trade.symbol} ${trade.direction}`}
+          fileNameHint={tradeFileNameHint(trade, tz)}
         />
       </section>
 
@@ -300,32 +226,19 @@ export default function TradeDetailPage() {
 
 /** "Delete trade…", then a confirmation that lists any trades deleted along with it. */
 function DeleteTrade({ trade, onDeleted }: { trade: Trade; onDeleted: () => void }) {
-  const [linked, setLinked] = useState<Trade[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [linked, setLinked] = useState<Trade[]>([]);
   const tz = useSettings().displayTimeZone;
-
-  async function doDelete() {
-    setBusy(true);
-    try {
-      await deleteTrades(db, [trade.id]);
-      onDeleted();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
-    }
-  }
-
-  if (!linked) {
-    return (
-      <button type="button" className="danger" onClick={() => void linkedTrades(db, [trade.id]).then(setLinked)}>
-        Delete trade…
-      </button>
-    );
-  }
   const others = linked.filter((t) => t.id !== trade.id);
   return (
-    <div className="card danger-zone stack-tight">
+    <ConfirmDelete
+      label="Delete trade…"
+      confirmLabel={others.length ? `Delete ${linked.length} trades` : 'Delete trade'}
+      onOpen={async () => setLinked(await linkedTrades(db, [trade.id]))}
+      onConfirm={async () => {
+        await deleteTrades(db, [trade.id]);
+        onDeleted();
+      }}
+    >
       <p className="small">
         Delete this trade with its fills, journal notes, tags and screenshot links? Importing a file that contains these fills again brings the trade
         back, without its journal.
@@ -337,26 +250,7 @@ function DeleteTrade({ trade, onDeleted }: { trade: Trade; onDeleted: () => void
           {others.map((t) => `${t.symbol} ${t.direction} ${formatInZone(t.entryTime, tz, 'MM/dd HH:mm:ss')}`).join(', ')}
         </p>
       )}
-      <div className="row">
-        <button type="button" className="danger" disabled={busy} onClick={() => void doDelete()}>
-          {busy ? 'Deleting…' : others.length ? `Delete ${linked.length} trades` : 'Delete trade'}
-        </button>
-        <button type="button" className="link" disabled={busy} onClick={() => setLinked(null)}>
-          Cancel
-        </button>
-      </div>
-      {error && <p className="small loss">{error}</p>}
-    </div>
-  );
-}
-
-/** The "Reviewed" checkbox (also used on the day page). */
-export function ReviewedBox({ reviewed, onChange }: { reviewed: boolean; onChange: (reviewed: boolean) => void }) {
-  return (
-    <label className={`row reviewed-box ${reviewed ? 'is-reviewed' : ''}`}>
-      <input type="checkbox" checked={reviewed} onChange={(e) => onChange(e.target.checked)} />
-      Reviewed
-    </label>
+    </ConfirmDelete>
   );
 }
 
@@ -376,76 +270,11 @@ function ProcessVerdict({ journal, playbook }: { journal: TradeJournal | null; p
   return <p className="small process-verdict">{text}</p>;
 }
 
-/** The trade's playbook: its description and its checklist, ticked for this trade. */
-function PlaybookPanel({ playbook, ticked, onToggle }: { playbook: Playbook; ticked: ChecklistItem[]; onToggle: (item: ChecklistItem, checked: boolean) => void }) {
-  return (
-    <div className="playbook-panel stack-tight">
-      {playbook.description?.trim() && <p className="playbook-description small">{playbook.description}</p>}
-      <Checklist
-        title={`${playbook.name} checklist`}
-        items={playbook.checklist}
-        ticked={ticked}
-        onToggle={onToggle}
-        emptyText="This playbook has no checklist yet."
-        action={
-          <Link to={`/settings/playbooks#playbook-${playbook.id}`} className="small">
-            Edit playbook
-          </Link>
-        }
-      />
-    </div>
-  );
-}
-
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </>
-  );
-}
-
-/**
- * What the stop means: the risk it set (points per contract, and dollars for the position)
- * and the trade's P&L in R. Warns when the stop can't be a stop price for this trade.
- */
-function RiskReadout({ trade, stopPrice, pointValue, r }: { trade: Trade; stopPrice: number | null; pointValue: number; r: number | null }) {
-  if (stopPrice === null) return <div className="muted small">Enter the stop price to see the risk it set and the P&amp;L in R (net P&amp;L ÷ risk).</div>;
-  const riskPoints = Math.abs(trade.avgEntry - stopPrice);
-  const riskDollars = riskPoints * pointValue * trade.totalQty;
-  const wrongSide = trade.direction === 'long' ? stopPrice >= trade.avgEntry : stopPrice <= trade.avgEntry;
-  // A stop more than 20% from the entry is almost certainly a distance typed as a price.
-  const looksLikeDistance = riskPoints > trade.avgEntry * 0.2;
-  if (looksLikeDistance)
-    return (
-      <span className="field-warning">
-        This looks like a distance, not a price. Enter the price of the stop: a {stopPrice}-point stop on this {trade.direction} is{' '}
-        {formatPrice(trade.avgEntry + (trade.direction === 'long' ? -stopPrice : stopPrice))}.
-      </span>
-    );
-  if (wrongSide)
-    return (
-      <span className="field-warning">
-        The stop is {trade.direction === 'long' ? 'at or above' : 'at or below'} your entry ({formatPrice(trade.avgEntry)}) on a {trade.direction}: enter
-        where the stop was when you entered.
-      </span>
-    );
-  return (
-    <div className="stack-tight">
-      <div>
-        Risk {formatPoints(riskPoints, false)} = {formatMoney(riskDollars)}
-        <span className="muted small"> ({trade.totalQty} contract{trade.totalQty === 1 ? '' : 's'})</span>
-        {r !== null && (
-          <>
-            {' '}
-            · P&amp;L <strong className={pnlClass(r)}>{r > 0 ? '+' : ''}{formatR(r)}</strong>
-          </>
-        )}
-      </div>
-      <span className="field-hint">
-        R = net P&amp;L ÷ risk.{r !== null && ` ${formatR(r)} means you ${r >= 0 ? 'made' : 'lost'} ${Math.abs(r).toFixed(2)} times what you risked.`}
-      </span>
-    </div>
   );
 }

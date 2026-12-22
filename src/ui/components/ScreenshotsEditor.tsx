@@ -7,11 +7,12 @@
  * Recognised links show a preview; clicking it opens the original in a new tab.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { db } from '../../db/schema';
 import { addScreenshot, deleteScreenshot, screenshotsFor, updateScreenshotCaption, type ScreenshotOwner } from '../../db/screenshots';
 import { describeScreenshotUrl, type ScreenshotKind } from '../../domain/screenshots';
-import type { Screenshot } from '../../domain/types';
+import { formatInZone } from '../../domain/time';
+import type { Screenshot, Trade } from '../../domain/types';
 import { drivePreview, uploadScreenshot } from '../../sync/syncManager';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import { InlineRename } from './ListManagers';
@@ -32,22 +33,46 @@ interface Props {
   fileNameHint: string;
 }
 
-export default function ScreenshotsEditor({ owner, fileNameHint }: Props) {
-  const key = 'tradeId' in owner ? `t:${owner.tradeId}` : `d:${owner.date}`;
-  const shots = useLiveQuery(() => screenshotsFor(db, owner), [key]);
+/** The start of a trade's screenshot file names, e.g. "2026-12-16 09.31 MNQZ6 long". */
+export function tradeFileNameHint(trade: Pick<Trade, 'tradingDate' | 'entryTime' | 'symbol' | 'direction'>, timeZone: string): string {
+  return `${trade.tradingDate} ${formatInZone(trade.entryTime, timeZone, 'HH.mm')} ${trade.symbol} ${trade.direction}`;
+}
+
+/** File name for an uploaded image: "<hint> - <caption>.<ext>". */
+export function screenshotFileName(hint: string, caption: string, file: File): string {
+  const ext = EXTENSIONS[file.type] ?? file.name.split('.').pop() ?? 'png';
+  return `${hint}${caption.trim() ? ` - ${caption.trim()}` : ''}.${ext}`.replace(/[/\\]/g, '-');
+}
+
+interface InputProps {
+  /** A pasted link and its caption. Throws (with a readable message) to refuse it. */
+  onLink: (url: string, caption: string) => Promise<void> | void;
+  /** An image chosen, dropped or pasted (already checked to be an image under 20 MB). */
+  onImage: (file: File, caption: string) => Promise<void>;
+  /** Shown while onImage runs, e.g. "Uploading…". */
+  busyLabel: string;
+  /** The screenshots so far, shown above the inputs. */
+  children: React.ReactNode;
+}
+
+/**
+ * The inputs for adding screenshots: a link + caption, and (with Google Drive connected)
+ * an image to choose, drop or paste. No <form> of its own, so it can sit inside another
+ * form (the Log a trade page): Enter in the link box adds the link.
+ */
+export function ScreenshotInput({ onLink, onImage, busyLabel, children }: InputProps) {
   const sync = useSyncStatus();
   const canUpload = sync.connected && !sync.needsSignIn;
   const [url, setUrl] = useState('');
   const [caption, setCaption] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
+  async function addLink() {
     if (!url.trim()) return;
     try {
-      await addScreenshot(db, owner, url, caption);
+      await onLink(url, caption);
       setUrl('');
       setCaption('');
       setError(null);
@@ -56,22 +81,19 @@ export default function ScreenshotsEditor({ owner, fileNameHint }: Props) {
     }
   }
 
-  async function upload(file: File | undefined) {
+  async function addImage(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith('image/')) return setError('Only images can be uploaded.');
     if (file.size > MAX_UPLOAD_BYTES) return setError('That image is larger than 20 MB.');
-    setUploading(true);
+    setBusy(true);
     setError(null);
     try {
-      const ext = EXTENSIONS[file.type] ?? file.name.split('.').pop() ?? 'png';
-      const name = `${fileNameHint}${caption.trim() ? ` - ${caption.trim()}` : ''}.${ext}`.replace(/[/\\]/g, '-');
-      const link = await uploadScreenshot(file, name);
-      await addScreenshot(db, owner, link, caption);
+      await onImage(file, caption);
       setCaption('');
     } catch (err) {
       setError(`Upload failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
-      setUploading(false);
+      setBusy(false);
     }
   }
 
@@ -80,7 +102,7 @@ export default function ScreenshotsEditor({ owner, fileNameHint }: Props) {
     const image = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
     if (!image) return; // normal text paste
     e.preventDefault();
-    if (canUpload) void upload(image);
+    if (canUpload) void addImage(image);
     else setError('Connect Google Drive (Settings) to upload images.');
   }
 
@@ -98,45 +120,57 @@ export default function ScreenshotsEditor({ owner, fileNameHint }: Props) {
         if (!canUpload) return;
         e.preventDefault();
         setDragOver(false);
-        void upload(e.dataTransfer.files[0]);
+        void addImage(e.dataTransfer.files[0]);
       }}
     >
-      {shots && shots.length === 0 && <p className="muted small">No screenshots yet.</p>}
-      {shots && shots.length > 0 && (
-        <div className="shot-grid">
-          {shots.map((s) => (
-            <ShotCard key={s.id} shot={s} />
-          ))}
-        </div>
-      )}
-      <form className="row shot-add" onSubmit={(e) => void add(e)}>
+      {children}
+      <div className="row shot-add">
         <input
-          type="url"
+          type="text"
+          inputMode="url"
+          className="shot-url"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault(); // don't submit a surrounding form
+            void addLink();
+          }}
           placeholder="Paste a TradingView or Google Drive link"
           aria-label="Screenshot link"
         />
-        <input type="text" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" aria-label="Caption" />
-        <button type="submit" disabled={!url.trim()}>
+        <input
+          type="text"
+          className="shot-caption"
+          value={caption}
+          onChange={(e) => setCaption(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            void addLink();
+          }}
+          placeholder="Caption (optional)"
+          aria-label="Caption"
+        />
+        <button type="button" disabled={!url.trim()} onClick={() => void addLink()}>
           Add
         </button>
         {canUpload && (
-          <label className={`button ${uploading ? 'disabled' : ''}`}>
-            {uploading ? 'Uploading…' : 'Upload image…'}
+          <label className={`button ${busy ? 'disabled' : ''}`}>
+            {busy ? busyLabel : 'Upload image…'}
             <input
               type="file"
               accept="image/*"
               hidden
-              disabled={uploading}
+              disabled={busy}
               onChange={(e) => {
-                void upload(e.target.files?.[0]);
+                void addImage(e.target.files?.[0]);
                 e.target.value = '';
               }}
             />
           </label>
         )}
-      </form>
+      </div>
       <p className="muted small">
         {canUpload
           ? 'Upload, drop or paste (Ctrl/Cmd+V) an image to save it to your Google Drive folder "Trade Journal Screenshots".'
@@ -146,6 +180,31 @@ export default function ScreenshotsEditor({ owner, fileNameHint }: Props) {
       </p>
       {error && <p className="loss small">{error}</p>}
     </div>
+  );
+}
+
+/** The screenshots of a saved trade or day: each one is saved as soon as it's added. */
+export default function ScreenshotsEditor({ owner, fileNameHint }: Props) {
+  const key = 'tradeId' in owner ? `t:${owner.tradeId}` : `d:${owner.date}`;
+  const shots = useLiveQuery(() => screenshotsFor(db, owner), [key]);
+  return (
+    <ScreenshotInput
+      onLink={async (url, caption) => void (await addScreenshot(db, owner, url, caption))}
+      onImage={async (file, caption) => {
+        const link = await uploadScreenshot(file, screenshotFileName(fileNameHint, caption, file));
+        await addScreenshot(db, owner, link, caption);
+      }}
+      busyLabel="Uploading…"
+    >
+      {shots && shots.length === 0 && <p className="muted small">No screenshots yet.</p>}
+      {shots && shots.length > 0 && (
+        <div className="shot-grid">
+          {shots.map((s) => (
+            <ShotCard key={s.id} shot={s} />
+          ))}
+        </div>
+      )}
+    </ScreenshotInput>
   );
 }
 
@@ -169,9 +228,16 @@ function ShotCard({ shot }: { shot: Screenshot }) {
   }, [link.driveFileId, link.imageUrl, signedIn]);
 
   return (
-    <figure className="shot">
-      <a href={link.url} target="_blank" rel="noopener noreferrer" className="shot-preview" title="Open in a new tab">
-        {src && !broken ? (
+    <ShotFrame
+      href={link.url}
+      caption={<InlineRename value={shot.caption} onSave={(c) => updateScreenshotCaption(db, shot.id, c)} />}
+      kind={KIND_LABEL[link.kind]}
+      onRemove={() => {
+        const driveNote = link.kind === 'google-drive' ? ' The file itself stays in your Google Drive.' : '';
+        if (confirm(`Remove this screenshot from the journal?${driveNote}`)) void deleteScreenshot(db, shot.id);
+      }}
+    >
+      {src && !broken ? (
           <img src={src} alt={shot.caption || 'Screenshot'} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
         ) : link.driveFileId && !src && !broken ? (
           <span className="muted small">Loading…</span>
@@ -188,19 +254,37 @@ function ShotCard({ shot }: { shot: Screenshot }) {
             Open link ↗
           </span>
         )}
-      </a>
+    </ShotFrame>
+  );
+}
+
+interface FrameProps {
+  /** The preview: an image or a short message. */
+  children: ReactNode;
+  /** Where clicking the preview goes (a new tab); none for a screenshot not saved yet. */
+  href?: string;
+  caption: ReactNode;
+  /** What it is, e.g. "TradingView". */
+  kind: string;
+  onRemove: () => void;
+}
+
+/** One screenshot card: preview, caption, kind and Remove (saved ones and ones waiting to be saved). */
+export function ShotFrame({ children, href, caption, kind, onRemove }: FrameProps) {
+  return (
+    <figure className="shot">
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="shot-preview" title="Open in a new tab">
+          {children}
+        </a>
+      ) : (
+        <span className="shot-preview">{children}</span>
+      )}
       <figcaption className="stack-tight">
-        <InlineRename value={shot.caption} onSave={(c) => updateScreenshotCaption(db, shot.id, c)} />
+        {caption}
         <span className="row small muted spread">
-          <span>{KIND_LABEL[link.kind]}</span>
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              const driveNote = link.kind === 'google-drive' ? ' The file itself stays in your Google Drive.' : '';
-              if (confirm(`Remove this screenshot from the journal?${driveNote}`)) void deleteScreenshot(db, shot.id);
-            }}
-          >
+          <span>{kind}</span>
+          <button type="button" className="link" onClick={onRemove}>
             Remove
           </button>
         </span>

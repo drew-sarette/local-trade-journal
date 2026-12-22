@@ -25,7 +25,7 @@ export default function TradesPage() {
       <div className="stack">
         <h1>Trades</h1>
         <p className="muted">
-          No trades yet. <Link to="/import">Import a Tradovate Fills CSV</Link> to get started.
+          No trades yet. <Link to="/import">Import your fills</Link> to get started, or <Link to="/trades/new">log a trade by hand</Link>.
         </p>
       </div>
     );
@@ -48,6 +48,9 @@ export default function TradesPage() {
             <strong className={pnlClass(total)}>{formatAmount(total, unit)}</strong>
           </span>
           <Link to={`/stats?${filterToParams(filter).toString()}`}>Stats for these trades →</Link>
+          <Link to="/trades/new" className="button">
+            + Log a trade
+          </Link>
         </div>
       </div>
 

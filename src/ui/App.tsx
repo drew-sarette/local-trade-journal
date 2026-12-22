@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { SyncIndicator } from './components/DriveSync';
 import { useUnit } from './hooks';
+import Segmented from './components/Segmented';
 import JournalDataProvider from './JournalDataProvider';
 import DashboardPage from './pages/DashboardPage';
 
@@ -9,6 +10,7 @@ import DashboardPage from './pages/DashboardPage';
 // Dashboard (the start page). The CSV importer, charts and settings come later, when needed.
 const TradesPage = lazy(() => import('./pages/TradesPage'));
 const TradeDetailPage = lazy(() => import('./pages/TradeDetailPage'));
+const LogTradePage = lazy(() => import('./pages/LogTradePage'));
 const DaysPage = lazy(() => import('./pages/DaysPage'));
 const DayPage = lazy(() => import('./pages/DayPage'));
 const DayStatsPage = lazy(() => import('./pages/DayStatsPage'));
@@ -32,14 +34,16 @@ export default function App() {
           <NavLink to="/settings">Settings</NavLink>
         </nav>
         {/* P&L and MAE/MFE unit for every page. Points = per contract, before fees. */}
-        <div className="segmented unit-toggle" title="Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net)">
-          <button type="button" className={unit === 'points' ? 'selected' : ''} onClick={() => setUnit('points')}>
-            Points
-          </button>
-          <button type="button" className={unit === 'dollars' ? 'selected' : ''} onClick={() => setUnit('dollars')}>
-            $
-          </button>
-        </div>
+        <Segmented
+          className="unit-toggle"
+          title="Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net)"
+          options={[
+            { value: 'points', label: 'Points' },
+            { value: 'dollars', label: '$' },
+          ]}
+          value={unit}
+          onChange={setUnit}
+        />
         <SyncIndicator />
       </header>
       <main className="page">
@@ -48,6 +52,7 @@ export default function App() {
             <Routes>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/trades" element={<TradesPage />} />
+              <Route path="/trades/new" element={<LogTradePage />} />
               <Route path="/trades/:id" element={<TradeDetailPage />} />
               <Route path="/days" element={<DaysPage />} />
               {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}

@@ -47,6 +47,8 @@ Drop CSV files on the **Import** page. You can drop several at once, from any of
 - Times are stored in UTC. The import summary shows the timezone offset detected in the export (e.g. `UTC-6`).
 - If you drop the wrong report (a Tradovate Performance, Orders or Position History report, or an IBKR Activity Statement), the app says which one to export instead.
 
+**Logging a trade by hand:** for a trade you can't import, use **+ Log a trade** on the Trades page. Required: the account, the contract (`MNQZ6`, or just `MNQ`), long or short, contracts, and the entry and exit (date, time and average price, in your display timezone). The total commission is optional (blank uses the default fee). Below that, an optional **Review** section has the same fields as the trade's page: playbook and its checklist, grade, initial stop (a price), MAE and MFE (points), tags, levels, notes, screenshots and *Reviewed*; anything left out can be added on the trade's page later. Screenshots wait in the form until you save: links are attached and images uploaded to Google Drive only then, so a form you abandon leaves nothing in Drive. The form shows the P&L as you type. The trade is saved as an entry fill and an exit fill, so it is grouped, priced, synced, journaled and deleted exactly like an imported one, and its page opens when it's saved. One entry and one exit only: no scale-ins. A trade that overlaps another on the same account and contract is refused, because the two would merge into one position.
+
 ### 2. How fills become trades
 
 A trade runs from flat → position → flat, per account and contract.

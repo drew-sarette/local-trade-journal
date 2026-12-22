@@ -6,6 +6,7 @@ import { adjacentDates, summarizeDays } from '../../domain/days';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
 import { useDayIndex, useJournalData, useSettings, useUnit } from '../hooks';
 import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
+import ConfirmDelete from '../components/ConfirmDelete';
 import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 
 /** One trading day: its journal entry (limits, tags, notes, screenshots), then its trades. */
@@ -70,52 +71,26 @@ export default function DayPage() {
 /** "Delete day…", then a confirmation with the option to delete the day's trades too. */
 function DeleteDay({ date, tradeCount }: { date: string; tradeCount: number }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [withTrades, setWithTrades] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function doDelete() {
-    setBusy(true);
-    try {
-      await deleteDay(db, date, withTrades);
-      setOpen(false);
-      setWithTrades(false);
-      if (withTrades || tradeCount === 0) navigate('/days', { replace: true });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!open) {
-    return (
-      <div>
-        <button type="button" className="danger" onClick={() => setOpen(true)}>
-          Delete day…
-        </button>
-      </div>
-    );
-  }
   return (
-    <section className="card danger-zone stack-tight">
-      <p className="small">Delete this day's notes, day tags and screenshot links?</p>
-      {tradeCount > 0 && (
-        <label className="row small">
-          <input type="checkbox" checked={withTrades} onChange={(e) => setWithTrades(e.target.checked)} />
-          Also delete its {tradeCount} trade{tradeCount === 1 ? '' : 's'} (fills, journal notes, tags and screenshot links). Otherwise the trades are kept.
-        </label>
-      )}
-      <div className="row">
-        <button type="button" className="danger" disabled={busy} onClick={() => void doDelete()}>
-          {busy ? 'Deleting…' : withTrades ? 'Delete day and trades' : 'Delete day journal'}
-        </button>
-        <button type="button" className="link" disabled={busy} onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-      </div>
-      {error && <p className="small loss">{error}</p>}
-    </section>
+    <div>
+      <ConfirmDelete
+        label="Delete day…"
+        confirmLabel={withTrades ? 'Delete day and trades' : 'Delete day journal'}
+        onConfirm={async () => {
+          await deleteDay(db, date, withTrades);
+          if (withTrades || tradeCount === 0) navigate('/days', { replace: true });
+        }}
+        onClose={() => setWithTrades(false)}
+      >
+        <p className="small">Delete this day's notes, day tags and screenshot links?</p>
+        {tradeCount > 0 && (
+          <label className="row small">
+            <input type="checkbox" checked={withTrades} onChange={(e) => setWithTrades(e.target.checked)} />
+            Also delete its {tradeCount} trade{tradeCount === 1 ? '' : 's'} (fills, journal notes, tags and screenshot links). Otherwise the trades are kept.
+          </label>
+        )}
+      </ConfirmDelete>
+    </div>
   );
 }

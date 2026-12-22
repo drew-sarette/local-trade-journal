@@ -734,10 +734,10 @@ button.danger:disabled {
 .shot-add {
   flex-wrap: wrap;
 }
-.shot-add input[type='url'] {
+.shot-add .shot-url {
   flex: 2 1 260px;
 }
-.shot-add input[type='text'] {
+.shot-add .shot-caption {
   flex: 1 1 160px;
 }
 
@@ -747,8 +747,11 @@ button.danger:disabled {
   white-space: nowrap;
 }
 
-/* A <label> that looks like a button (wraps a hidden file input). */
-label.button {
+/* A <label> (wrapping a hidden file input) or a link that looks like a button. */
+label.button,
+a.button {
+  color: inherit;
+  text-decoration: none;
   display: inline-block;
   padding: 2px 8px;
   border: 1px solid var(--border);

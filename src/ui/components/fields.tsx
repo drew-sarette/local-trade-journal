@@ -2,6 +2,7 @@
  * Form fields that save automatically.
  * - NumberField saves when you leave the field or press Enter (empty = no value).
  * - AutoSaveTextarea saves shortly after you stop typing, and when you leave the field.
+ * Both also work as plain inputs of a form that is saved later (onSave sets the form's state).
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -70,9 +71,11 @@ interface TextareaProps {
   rows?: number;
   /** Offer an "Insert template" button that adds this text (hidden once its first line is in the notes). */
   template?: string;
+  /** Show "Saving…/Saved" (default true); off where onSave only updates a form. */
+  showStatus?: boolean;
 }
 
-export function AutoSaveTextarea({ value, onSave, placeholder, rows = 6, template }: TextareaProps) {
+export function AutoSaveTextarea({ value, onSave, placeholder, rows = 6, template, showStatus = true }: TextareaProps) {
   const [text, setText] = useState(value);
   const [status, setStatus] = useState<'saved' | 'pending'>('saved');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -112,7 +115,7 @@ export function AutoSaveTextarea({ value, onSave, placeholder, rows = 6, templat
           void save();
         }}
       />
-      <span className="save-status muted">{status === 'pending' ? 'Saving…' : 'Saved'}</span>
+      {showStatus && <span className="save-status muted">{status === 'pending' ? 'Saving…' : 'Saved'}</span>}
       {template && !text.includes(template.split('\n')[0]) && (
         <button
           type="button"

@@ -9,6 +9,12 @@ import type { JournalDB } from './schema';
 /** The user-editable part of a journal entry. */
 export type JournalFields = Omit<TradeJournal, 'id' | 'createdAt' | 'updatedAt' | 'deleted'>;
 
+/** The fields typed or picked when reviewing a trade (the rest are set by the app). */
+export type ReviewFields = Pick<
+  JournalFields,
+  'playbookId' | 'gradeId' | 'checklist' | 'stopPrice' | 'maePoints' | 'mfePoints' | 'tagIds' | 'levelNameIds' | 'notes'
+>;
+
 export const EMPTY_JOURNAL: JournalFields = {
   playbookId: null,
   gradeId: null,

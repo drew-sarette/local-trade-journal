@@ -9,6 +9,7 @@ import { useUrlParams } from '../hooks';
 import { pct } from '../statFormat';
 import { PeriodChart, type PeriodBar } from './charts';
 import InfoTip from './InfoTip';
+import Segmented from './Segmented';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -61,13 +62,7 @@ export default function DayOverTime({ days, unit, filter }: { days: DayResult[];
         <h2 className="with-tip">
           Over time <InfoTip help={DAY_HELP.overTime} />
         </h2>
-        <div className="segmented">
-          {PERIODS.map((p) => (
-            <button key={p.id} type="button" className={period === p.id ? 'selected' : ''} onClick={() => setPeriod(p.id)}>
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <Segmented options={PERIODS.map((p) => ({ value: p.id, label: p.label }))} value={period} onChange={setPeriod} />
       </div>
       <div className="card">
         <PeriodChart bars={bars} unit={unit} onOpen={open} />

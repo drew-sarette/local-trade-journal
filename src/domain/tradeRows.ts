@@ -81,13 +81,13 @@ export function buildTradeRows(
  * R = net P&L ÷ initial risk, where initial risk = |avg entry − stop| × point value × contracts.
  * Null if there is no stop, the trade is open, or the stop equals the entry.
  */
-export function rMultiple(trade: Trade, stopPrice: number | null, pointValue: number): number | null {
+export function rMultiple(trade: Pick<Trade, 'avgEntry' | 'totalQty' | 'pnlNet'>, stopPrice: number | null, pointValue: number): number | null {
   if (stopPrice === null || trade.pnlNet === null) return null;
   const risk = Math.abs(trade.avgEntry - stopPrice) * pointValue * trade.totalQty;
   return risk > 0 ? Math.round((trade.pnlNet / risk) * 100) / 100 : null;
 }
 
 /** MAE/MFE points (per contract) → dollars for the whole trade (× point value × contracts). */
-export function excursionDollars(points: number | null, trade: Trade, pointValue: number): number | null {
+export function excursionDollars(points: number | null, trade: Pick<Trade, 'totalQty'>, pointValue: number): number | null {
   return points === null ? null : Math.round(points * pointValue * trade.totalQty * 100) / 100;
 }

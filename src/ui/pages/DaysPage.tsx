@@ -6,6 +6,7 @@ import type { TradeRow, Unit } from '../../domain/tradeRows';
 import { useRememberListUrl } from '../components/Breadcrumbs';
 import { dateInZone } from '../../domain/time';
 import MonthCalendar from '../components/MonthCalendar';
+import Segmented from '../components/Segmented';
 import TagChip from '../components/TagChip';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
@@ -37,14 +38,14 @@ export default function DaysPage() {
     <div className="stack">
       <div className="row spread">
         <h1>Days</h1>
-        <div className="segmented">
-          <button type="button" className={view === 'month' ? 'selected' : ''} onClick={() => setUrl({ view: null })}>
-            Month
-          </button>
-          <button type="button" className={view === 'list' ? 'selected' : ''} onClick={() => setUrl({ view: 'list' })}>
-            List
-          </button>
-        </div>
+        <Segmented
+          options={[
+            { value: 'month', label: 'Month' },
+            { value: 'list', label: 'List' },
+          ]}
+          value={view}
+          onChange={(v) => setUrl({ view: v === 'month' ? null : v })}
+        />
       </div>
       <DaysSummary rows={data.rows} unit={unit} />
       {view === 'month' && <MonthCalendar month={month} onMonthChange={(m) => setUrl({ month: m })} days={days} reviewed={index.reviewed} unit={unit} today={today} />}
