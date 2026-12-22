@@ -6,7 +6,7 @@
  * "P&L" below means the amount in the chosen unit: dollars net of fees, or points per
  * contract before fees (the Points | $ switch).
  */
-import { SCORE_HELP } from './scoreHelp';
+import { SCORECARD_HELP } from './scorecardHelp';
 
 export interface StatHelp {
   title: string;
@@ -71,9 +71,12 @@ export const STATS: StatItem[] = [
   {
     id: 'score',
     group: 'summary',
-    title: 'Trader score',
-    text: SCORE_HELP.text,
-    formula: SCORE_HELP.formula,
+    ...SCORECARD_HELP.card,
+  },
+  {
+    id: 'afterStreak',
+    group: 'summary',
+    ...SCORECARD_HELP.afterStreak,
   },
   {
     id: 'highlights',

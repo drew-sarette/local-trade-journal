@@ -1,6 +1,6 @@
 /**
  * The coach packet: one Markdown document with instructions for an AI coach and the trading
- * data to coach from (summary stats, trader score, highlights, breakdowns, days, and recent
+ * data to coach from (summary stats, trader scorecard, highlights, breakdowns, days, and recent
  * trades with their journal notes). Pasted into an AI chat (Claude, …) or, later, sent to the
  * API. Pure: everything it needs comes in through `CoachInput`.
  *
@@ -13,7 +13,8 @@ import type { TradeFilter } from '../../domain/filters';
 import { entryHour, equityCurve, maxDrawdown } from '../../domain/performance';
 import { processByPlaybook, processSummary, QUADRANTS, skippedItems } from '../../domain/process';
 import { DURATION_BUCKETS, durationBucket, weekdayOf, WEEKDAYS } from '../../domain/reports';
-import { lossLimitsByDate, traderScore, type ScorePartId } from '../../domain/score';
+import { buildScorecard } from '../../domain/scorecard';
+import { rText, STREAK_LABELS, STREAK_MIN_TRADES } from '../components/Scorecard';
 import { breakdown, breakevenWinRate, computeStats, NONE_KEY, payoffRatio, type Breakdown } from '../../domain/stats';
 import { formatInZone, formatDuration } from '../../domain/time';
 import { pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
@@ -117,17 +118,26 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
   if (s.rCount) line(`- Average R ${s.avgR?.toFixed(2)}R over ${s.rCount} trades with a stop`);
   line();
 
-  // ---------- score ----------
-  const score = traderScore(rows, unit, lossLimitsByDate(dayByDate.values()));
-  line('## Trader score');
-  if (score.overall === null) {
-    line(`Not enough trades for a score (needs 10, has ${score.trades}).`);
+  // ---------- scorecard ----------
+  const sc = buildScorecard(rows);
+  line('## Trader scorecard (in R)');
+  if (sc.trades === 0) {
+    line('No closed trades with a stop price, so nothing is measured in R.');
   } else {
-    line(`Overall ${score.overall}/100, the weighted average of six parts scored 0–100:`);
-    for (const p of score.parts) line(`- ${SCORE_PART_LABELS[p.id]}: ${p.weight ? `${p.score} (weight ${Math.round(p.weight * 100)}%)` : 'not counted (too little data)'}`);
-    line(
-      'Scales: win rate 60%+ → 100 (linear below); payoff 1.0 → 40, 1.5 → 60, 2.0 → 80, 3.0+ → 100; process = share of reviewed trades that followed their playbook; Sortino ratio of daily P&L (0 → 0, 1 → 40, 2 → 70, 3 → 90, 4+ → 100); drawdown loses 10 points per average loss of max drawdown; loss limit = share of days with a limit that kept it. Parts with too little data are left out and the others share their weight.',
-    );
+    line(`Measured from ${sc.trades} of ${sc.closedTrades} closed trades (those with a stop price). R = net P&L ÷ initial risk (|entry − stop| × point value × contracts).`);
+    line(`- Net expectancy: ${rText(sc.expectancyR)} per trade (average win ${rText(sc.avgWinR)}, average loss ${rText(sc.avgLossR)})`);
+    line(`- Win rate ${pct(sc.winRate)} vs break-even win rate ${pct(sc.breakevenWinRate)} for a payoff of ${pf(sc.payoff)}`);
+    const n = (c: number) => `${c} trade${c === 1 ? '' : 's'}`;
+    if (sc.winnersMfeR.count)
+      line(`- Winners: reached ${rText(sc.winnersMfeR.value, false)} MFE on average, kept ${rText(sc.winnersRealizedR.value, false)} (${pct(sc.capture)}) over ${n(sc.winnersMfeR.count)}`);
+    if (sc.winnersMaeR.count) line(`- Winners: average MAE ${rText(sc.winnersMaeR.value, false)} over ${n(sc.winnersMaeR.count)}`);
+    if (sc.losersMfeR.count) line(`- Losers: average MFE ${rText(sc.losersMfeR.value, false)} before turning, over ${n(sc.losersMfeR.count)}`);
+    line();
+    line('### Expectancy of the next trade after a streak (previous trades by entry time, across days)');
+    line('| Next trade | Trades | Win rate | Expectancy |');
+    line('|---|---:|---:|---:|');
+    for (const x of sc.afterStreak)
+      line(`| ${STREAK_LABELS[x.id]}${x.id !== 'all' && x.trades < STREAK_MIN_TRADES ? ' (small sample)' : ''} | ${x.trades} | ${pct(x.winRate)} | ${rText(x.expectancyR)} |`);
   }
   line();
 
@@ -303,15 +313,6 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
   }
 
   return { text: out.join('\n').trimEnd() + '\n', closedTrades: closed.length, tradesListed, days: days.length, daysListed };
-}
-
-const SCORE_PART_LABELS: Record<ScorePartId, string> = {
-  winRate: 'Win rate',
-  payoff: 'Payoff (average win ÷ average loss)',
-  process: 'Process (followed playbook)',
-  sortino: 'Sortino ratio (daily)',
-  drawdown: 'Drawdown',
-  lossLimit: 'Loss limit kept',
 }
 
 const LIMIT_WORDS: Record<string, string> = {

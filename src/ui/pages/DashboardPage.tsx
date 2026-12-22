@@ -20,7 +20,7 @@ import type { Day } from '../../domain/types';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 import { findHighlights, type HighlightLine } from '../components/Highlights';
-import ScoreCard from '../components/ScoreCard';
+import Scorecard from '../components/Scorecard';
 import StatTile from '../components/StatTile';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, pnlClass } from '../format';
@@ -147,15 +147,15 @@ export default function DashboardPage() {
   );
 }
 
-/** The trader score over the last SCORE_DAYS calendar days, linking to Trade stats for the same days. */
+/** The trader scorecard over the last SCORE_DAYS calendar days (without the streak table), linking to Trade stats for the same days. */
 const SCORE_DAYS = 30;
 function RecentScore({ rows, unit, today }: { rows: TradeRow[]; unit: Unit; today: string }) {
   const from = lastDaysStart(today, SCORE_DAYS);
   const recent = useMemo(() => applyFilter(rows, { ...EMPTY_FILTER, from, to: today }, unit), [rows, from, today, unit]);
   return (
-    <ScoreCard
+    <Scorecard
       rows={recent}
-      unit={unit}
+      streaks={false}
       caption={`Last ${SCORE_DAYS} days`}
       action={<Link to={`/stats?${filterToParams({ ...EMPTY_FILTER, from, to: today }).toString()}`}>Trade stats →</Link>}
     />

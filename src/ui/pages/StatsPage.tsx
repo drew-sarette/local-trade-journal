@@ -21,7 +21,7 @@ import Highlights from '../components/Highlights';
 import ProcessStats from '../components/ProcessStats';
 import StatsLayout from '../components/StatsLayout';
 import StatTile from '../components/StatTile';
-import ScoreCard from '../components/ScoreCard';
+import Scorecard from '../components/Scorecard';
 import CoachButton from '../components/CoachButton';
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -123,7 +123,7 @@ export default function StatsPage() {
         <>
           {/* How am I doing? */}
           {headline.length > 0 && <TileGrid tiles={headline} />}
-          {shown('score') && <ScoreCard rows={rows} unit={unit} />}
+          {(shown('score') || shown('afterStreak')) && <Scorecard rows={rows} measures={shown('score')} streaks={shown('afterStreak')} />}
           {shown('highlights') && <Highlights data={data} rows={rows} unit={unit} tz={tz} />}
           {shown('equity') && (
             <section className="stack-tight">

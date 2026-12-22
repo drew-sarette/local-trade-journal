@@ -118,9 +118,9 @@ describe('buildCoachPacket', () => {
     expect(p.text).not.toContain('SECRET-ACCOUNT-123');
   });
 
-  it('has the summary, score, breakdowns and the day against its limits', () => {
+  it('has the summary, scorecard, breakdowns and the day against its limits', () => {
     expect(p.text).toContain('- Net P&L: $10.00');
-    expect(p.text).toContain('Overall ');
+    expect(p.text).toContain('## Trader scorecard (in R)');
     expect(p.text).toContain('### By playbook');
     expect(p.text).toMatch(/\| 2026-12-02 \| Wed \| 4 \| -\$110\.00 \| -\$110\.00 \| \$100\.00 \| \$200\.00 \| LOSS LIMIT HIT \| fomo \|/);
     expect(p.text).toContain('Revenge traded after the first loss.');

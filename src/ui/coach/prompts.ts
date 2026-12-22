@@ -8,7 +8,7 @@ import type { CoachPrompt } from '../../db/settings';
 
 export type { CoachPrompt };
 
-export const COACH_INSTRUCTIONS = `You are my trading coach. After this prompt is an export from my trading journal: futures day trading, with stats, a trader score, breakdowns, my trading days and my recent trades with journal notes.
+export const COACH_INSTRUCTIONS = `You are my trading coach. After this prompt is an export from my trading journal: futures day trading, with stats, a trader scorecard in R, breakdowns, my trading days and my recent trades with journal notes.
 
 How to coach me:
 - Use only this data. Quote the numbers behind every point (for example "09:00–10:00: −$420 over 20 trades").

@@ -1738,105 +1738,67 @@ a.quiet-link:hover {
   text-decoration: underline;
 }
 
-/* ---------- Trader score: radar ("snowflake") beside its parts ---------- */
-.score-card {
+/* ---------- Trader scorecard: measures in R, and expectancy after a streak ---------- */
+.scorecard {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-.score-card h2 {
+.scorecard h2,
+.scorecard h3 {
   margin: 0;
 }
-.score-body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 32px;
-  align-items: center;
+.scorecard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
 }
-.score-chart {
-  flex: 0 1 380px;
-  min-width: 260px;
-}
-.radar-ring {
-  fill: none;
-}
-.radar {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-.radar-shape {
-  fill: color-mix(in srgb, var(--accent) 18%, transparent);
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-.radar-hit {
-  fill: transparent;
-  cursor: default;
-}
-.radar-label-active {
-  fill: var(--text);
-  font-weight: 600;
-}
-.score-side {
-  flex: 1 1 320px;
+.scorecard-item {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   min-width: 0;
 }
-.score-overall strong {
-  font-size: 2rem;
-  font-variant-numeric: tabular-nums;
-}
-.score-parts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: max-content minmax(60px, 140px) 2.5em 1fr;
-  gap: 6px 12px;
-  align-items: center;
-}
-.score-parts li {
-  display: contents;
-}
-.score-parts li > * {
-  padding: 2px 0;
-}
-.score-parts li.hover > * {
-  color: var(--text);
-}
-.score-parts li.hover .score-part-name {
+.scorecard-value {
+  font-size: 1.5rem;
   font-weight: 600;
-}
-.score-part-value {
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.score-bar {
+.scorecard-value .muted {
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+/* A 0–100% track: the filled part is the value, the tick is what it is compared with. */
+.scorecard-bar {
+  position: relative;
   display: block;
   height: 6px;
+  margin: 4px 0 2px;
   border-radius: 3px;
   background: var(--border);
-  overflow: hidden;
 }
-.score-bar > span {
+.scorecard-bar > span {
   display: block;
   height: 100%;
   border-radius: 3px;
   background: var(--accent);
 }
-@media (max-width: 560px) {
-  .score-parts {
-    grid-template-columns: max-content 1fr 2.5em;
-  }
-  .score-part-raw {
-    grid-column: 1 / -1;
-    margin-top: -4px;
-  }
+.scorecard-bar > span.win {
+  background: var(--win);
+}
+.scorecard-bar > span.loss {
+  background: var(--loss);
+}
+.scorecard-bar > i {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--text);
 }
 
 /* ---------- AI coach button (Trade stats) ---------- */
