@@ -348,6 +348,19 @@ h1 .badge {
   color: var(--muted);
   margin-bottom: 4px;
 }
+/* A one-line explanation under a field (what to enter, in which unit). */
+.field-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.field-warning {
+  color: var(--loss);
+  font-size: 0.8rem;
+}
+/* Hints under the inputs make rows uneven: line fields up at the top. */
+.field-grid.risk-grid {
+  align-items: start;
+}
 .small {
   font-size: 0.85rem;
 }

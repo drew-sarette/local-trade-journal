@@ -20,7 +20,7 @@ import GradePicker from '../components/GradePicker';
 import QuickAddSelect from '../components/QuickAddSelect';
 import ScreenshotsEditor from '../components/ScreenshotsEditor';
 import TagInput from '../components/TagInput';
-import { formatAmount, formatDate, formatMoney, formatPrice, formatR, pnlClass } from '../format';
+import { formatAmount, formatDate, formatMoney, formatPoints, formatPrice, formatR, pnlClass } from '../format';
 import { useSettings, useUnit } from '../hooks';
 
 export default function TradeDetailPage() {
@@ -67,6 +67,8 @@ export default function TradeDetailPage() {
   const { trade, pointValue } = data;
   const journal = data.journal ?? { ...EMPTY_JOURNAL };
   const r = rMultiple(trade, journal.stopPrice, pointValue);
+  // A plausible stop for the placeholder: 10 points on the losing side of the entry.
+  const exampleStop = trade.avgEntry + (trade.direction === 'long' ? -10 : 10);
   const fills = tradeFillRows(trade, data.fillsById);
   const dateTime = (iso: string | null) => (iso ? formatInZone(iso, tz, 'MM/dd/yyyy HH:mm:ss') : '—');
   const save = (patch: Parameters<typeof updateJournal>[2]) => updateJournal(db, trade.id, patch);
@@ -164,14 +166,15 @@ export default function TradeDetailPage() {
           )}
           <ProcessVerdict journal={data.journal} playbook={playbook} />
 
-          <div className="field-grid">
+          <div className="field-grid risk-grid">
             <label>
-              Initial stop
-              <NumberField value={journal.stopPrice} onSave={(v) => save({ stopPrice: v })} placeholder="price" />
+              Initial stop (price)
+              <NumberField value={journal.stopPrice} onSave={(v) => save({ stopPrice: v })} placeholder={`price, e.g. ${formatPrice(exampleStop)}`} />
+              <span className="field-hint">The price your stop was at when you entered, not a distance in points.</span>
             </label>
             <div>
-              <div className="field-label">R</div>
-              <div className={pnlClass(r)}>{formatR(r) || <span className="muted">set a stop</span>}</div>
+              <div className="field-label">Risk and P&amp;L in R</div>
+              <RiskReadout trade={trade} stopPrice={journal.stopPrice} pointValue={pointValue} r={r} />
             </div>
 
             <label>
@@ -180,8 +183,9 @@ export default function TradeDetailPage() {
                 value={journal.maePoints}
                 min={0}
                 onSave={(v) => setManualExcursion(db, trade.id, { maePoints: v })}
-                placeholder="adverse"
+                placeholder="points, e.g. 4.5"
               />
+              <span className="field-hint">Most the trade went against you: points per contract from your average entry, not a price.</span>
             </label>
             <div>
               <div className="field-label">MAE ($)</div>
@@ -194,8 +198,9 @@ export default function TradeDetailPage() {
                 value={journal.mfePoints}
                 min={0}
                 onSave={(v) => setManualExcursion(db, trade.id, { mfePoints: v })}
-                placeholder="favorable"
+                placeholder="points, e.g. 12"
               />
+              <span className="field-hint">Most the trade went in your favor: points per contract from your average entry, not a price.</span>
             </label>
             <div>
               <div className="field-label">MFE ($)</div>
@@ -208,7 +213,7 @@ export default function TradeDetailPage() {
           </label>
 
           <p className="muted small">
-            MAE/MFE are measured per contract from the average entry price
+            MAE and MFE are in points per contract from the average entry price; the $ column is for the whole position
             {journal.excursionSource && (
               <> · source: {journal.excursionSource === 'bars' ? `computed (${barSizeLabel(journal.excursionBarSeconds ?? 60)} bars)` : 'manual'}</>
             )}
@@ -406,5 +411,49 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dt>{label}</dt>
       <dd>{children}</dd>
     </>
+  );
+}
+
+/**
+ * What the stop means: the risk it set (points per contract, and dollars for the position)
+ * and the trade's P&L in R. Warns when the stop can't be a stop price for this trade.
+ */
+function RiskReadout({ trade, stopPrice, pointValue, r }: { trade: Trade; stopPrice: number | null; pointValue: number; r: number | null }) {
+  if (stopPrice === null) return <div className="muted small">Enter the stop price to see the risk it set and the P&amp;L in R (net P&amp;L ÷ risk).</div>;
+  const riskPoints = Math.abs(trade.avgEntry - stopPrice);
+  const riskDollars = riskPoints * pointValue * trade.totalQty;
+  const wrongSide = trade.direction === 'long' ? stopPrice >= trade.avgEntry : stopPrice <= trade.avgEntry;
+  // A stop more than 20% from the entry is almost certainly a distance typed as a price.
+  const looksLikeDistance = riskPoints > trade.avgEntry * 0.2;
+  if (looksLikeDistance)
+    return (
+      <span className="field-warning">
+        This looks like a distance, not a price. Enter the price of the stop: a {stopPrice}-point stop on this {trade.direction} is{' '}
+        {formatPrice(trade.avgEntry + (trade.direction === 'long' ? -stopPrice : stopPrice))}.
+      </span>
+    );
+  if (wrongSide)
+    return (
+      <span className="field-warning">
+        The stop is {trade.direction === 'long' ? 'at or above' : 'at or below'} your entry ({formatPrice(trade.avgEntry)}) on a {trade.direction}: enter
+        where the stop was when you entered.
+      </span>
+    );
+  return (
+    <div className="stack-tight">
+      <div>
+        Risk {formatPoints(riskPoints, false)} = {formatMoney(riskDollars)}
+        <span className="muted small"> ({trade.totalQty} contract{trade.totalQty === 1 ? '' : 's'})</span>
+        {r !== null && (
+          <>
+            {' '}
+            · P&amp;L <strong className={pnlClass(r)}>{r > 0 ? '+' : ''}{formatR(r)}</strong>
+          </>
+        )}
+      </div>
+      <span className="field-hint">
+        R = net P&amp;L ÷ risk.{r !== null && ` ${formatR(r)} means you ${r >= 0 ? 'made' : 'lost'} ${Math.abs(r).toFixed(2)} times what you risked.`}
+      </span>
+    </div>
   );
 }

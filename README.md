@@ -64,7 +64,7 @@ On a trade's page:
 - **Grade:** one click, A+ to F. The scale is editable in Settings.
 - **Levels:** levels are names (PDH, VWAP, POC…) attached to a **day** and shared by that day's trades. Add them and tick the ones the trade was taken at on the trade's page.
 - **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`).
-- **Notes**, **initial stop** (gives R), and **MAE / MFE** in points.
+- **Notes**, **initial stop** as a **price** (e.g. 21490.25, not "10 points"), and **MAE / MFE** in **points** per contract from the average entry (e.g. 4.5), not prices. Next to the stop, the page shows the risk it set (points, and dollars for the whole position) and the P&L in R (net P&L ÷ risk). It warns when the stop looks like a distance or is on the wrong side of the entry.
 - **Screenshots:** see below.
 
 Edits save automatically.
