@@ -7,16 +7,15 @@
  * array element, `[a+b]` = compound index.
  *
  * SCHEMA CHANGES: never edit an existing version. Add the next one, e.g.
- * `this.version(3).stores({...}).upgrade(...)`, below the others and bump SCHEMA_VERSION;
+ * `this.version(4).stores({...}).upgrade(...)`, below this one and bump SCHEMA_VERSION;
  * Dexie upgrades existing databases in place. Only list tables that change.
  */
 import Dexie, { type Table } from 'dexie';
 import { DEFAULT_CONTRACT_SPECS } from '../domain/contracts';
-import { newBase, nowIso, seedIdFor } from '../domain/ids';
+import { newBase, seedIdFor } from '../domain/ids';
 import type {
   ContractSpec,
   Day,
-  DayLevel,
   Fill,
   Grade,
   ImportBatch,
@@ -30,7 +29,7 @@ import type {
   TradeJournal,
 } from '../domain/types';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
 /** createdAt/updatedAt of records seeded on first run (older than any real edit). */
 export const SEED_TIME = '2000-01-01T00:00:00.000Z';
@@ -41,7 +40,6 @@ export class JournalDB extends Dexie {
   trades!: Table<Trade, string>;
   tradeJournals!: Table<TradeJournal, string>;
   days!: Table<Day, string>;
-  dayLevels!: Table<DayLevel, string>;
   levelNames!: Table<LevelName, string>;
   setups!: Table<Setup, string>;
   grades!: Table<Grade, string>;
@@ -55,34 +53,29 @@ export class JournalDB extends Dexie {
   constructor(name = 'trade-journal') {
     super(name);
 
-    this.version(1).stores({
-      fills: 'id, &externalId, [account+symbol], time, importBatchId',
-      trades: 'id, &key, entryTime, tradingDate, root, symbol, status',
-      tradeJournals: 'id, setupId, gradeId, *tagIds, *levelIds',
-      days: 'id, &date, *tagIds',
-      dayLevels: 'id, date, levelNameId',
-      levelNames: 'id, name',
-      setups: 'id, name',
-      grades: 'id, sortOrder',
-      tagCategories: 'id, name',
-      tags: 'id, name, categoryId',
-      contractSpecs: 'id, &root',
-      priceBars: 'id, [root+time]',
-      screenshots: 'id, tradeId, date',
-      importBatches: 'id, importedAt',
-      settings: 'id, &key',
-    });
-
-    // Version 2: price bars are no longer stored (they're used once to compute MAE/MFE and
-    // discarded). `null` tells Dexie to delete the table. Nothing else changes.
-    this.version(2)
-      .stores({ priceBars: null })
+    // Version 3 is the first and only layout: databases from before it (versions 1 and 2,
+    // which only ever held sample data) are emptied and reseeded once on upgrade.
+    this.version(SCHEMA_VERSION)
+      .stores({
+        fills: 'id, &externalId, [account+symbol], time, importBatchId',
+        trades: 'id, &key, entryTime, tradingDate, root, symbol, status',
+        tradeJournals: 'id, setupId, gradeId, *tagIds',
+        days: 'id, &date, *tagIds',
+        levelNames: 'id, name',
+        setups: 'id, name',
+        grades: 'id, sortOrder',
+        tagCategories: 'id, name',
+        tags: 'id, name, categoryId',
+        contractSpecs: 'id, &root',
+        screenshots: 'id, tradeId, date',
+        importBatches: 'id, importedAt',
+        settings: 'id, &key',
+        dayLevels: null,
+        priceBars: null,
+      })
       .upgrade(async (tx) => {
-        await tx
-          .table('settings')
-          .where('key')
-          .equals('schemaVersion')
-          .modify({ value: 2, updatedAt: nowIso() });
+        for (const t of tx.db.tables) await tx.table(t.name).clear();
+        await seedDefaults(tx.table.bind(tx));
       });
 
     // Runs once, when the database is first created: fill in sensible defaults.

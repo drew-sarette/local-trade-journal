@@ -48,7 +48,6 @@ describeWithSamples('backup', () => {
 
     const check = checkBackup(target, text);
     expect(check.counts.fills).toBe(279);
-    expect(check.ignoredTables).toEqual([]);
     await restoreBackup(target, check);
 
     expect(await snapshot(target)).toEqual(await snapshot(db));
@@ -71,12 +70,10 @@ describeWithSamples('backup', () => {
     expect(await tableCounts(db)).toEqual(before);
   });
 
-  it('skips tables this version does not have (e.g. priceBars from schema 1)', async () => {
-    const old = { ...(await exportDatabase(db)), schemaVersion: 1 };
-    old.tables.priceBars = [{ id: 'b1' }];
-    const check = checkBackup(db, JSON.stringify(old));
-    expect(check.ignoredTables).toEqual(['priceBars']);
-    await restoreBackup(db, check); // no error
+  it('refuses backups from older versions, and tables it does not know', async () => {
+    const good = await exportDatabase(db);
+    expect(() => checkBackup(db, JSON.stringify({ ...good, schemaVersion: 2 }))).toThrow('older version');
+    expect(() => checkBackup(db, JSON.stringify({ ...good, tables: { ...good.tables, priceBars: [{ id: 'b1' }] } }))).toThrow('priceBars');
   });
 
   it('round-trips binary data (screenshots)', async () => {

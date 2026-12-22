@@ -70,7 +70,7 @@ export function PlaybooksSection() {
 
 /** One playbook, folded to its name. */
 function PlaybookEditor({ playbook, open, onToggle }: { playbook: Setup; open: boolean; onToggle: (open: boolean) => void }) {
-  const items = playbook.checklist ?? [];
+  const items = playbook.checklist;
   return (
     <details id={anchor(playbook.id)} className="coach-prompt-editor" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary>
@@ -86,7 +86,7 @@ function PlaybookEditor({ playbook, open, onToggle }: { playbook: Setup; open: b
       <label className="stack-tight">
         Description
         <AutoSaveTextarea
-          value={playbook.description ?? ''}
+          value={playbook.description}
           onSave={(d) => setPlaybookDescription(db, playbook.id, d)}
           placeholder="When to take it: market context, entry trigger, stop, targets, what invalidates it…"
           rows={5}

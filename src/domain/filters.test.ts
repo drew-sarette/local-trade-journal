@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyFilter, EMPTY_FILTER, filterToParams, isFilterEmpty, paramsToFilter, sortRows, type TradeFilter } from './filters';
 import { buildTradeRows, rMultiple } from './tradeRows';
-import type { DayLevel, Trade, TradeJournal } from './types';
+import { EMPTY_JOURNAL } from '../db/journal';
+import type { Trade, TradeJournal } from './types';
 
 // ---------- fixtures ----------
 
@@ -37,26 +38,8 @@ function trade(id: string, over: Partial<Trade> = {}): Trade {
 }
 
 function journal(id: string, over: Partial<TradeJournal> = {}): TradeJournal {
-  return {
-    ...base,
-    id,
-    setupId: null,
-    gradeId: null,
-    levelIds: [],
-    tagIds: [],
-    notes: '',
-    stopPrice: null,
-    maePoints: null,
-    mfePoints: null,
-    excursionSource: null,
-    ...over,
-  };
+  return { ...base, id, ...EMPTY_JOURNAL, ...over };
 }
-
-const levels: DayLevel[] = [
-  { ...base, id: 'lvl-pdh-8', date: '2026-12-08', levelNameId: 'PDH' },
-  { ...base, id: 'lvl-vwap-9', date: '2026-12-09', levelNameId: 'VWAP' },
-];
 
 const rows = buildTradeRows(
   [
@@ -67,11 +50,10 @@ const rows = buildTradeRows(
     trade('gone', { deleted: true }),
   ],
   [
-    journal('t1', { setupId: 'S1', gradeId: 'A', tagIds: ['fomo', 'trend'], levelIds: ['lvl-pdh-8'], stopPrice: 95, maePoints: 2, mfePoints: 12 }),
-    journal('t2', { setupId: 'S2', tagIds: ['fomo'], levelIds: ['lvl-vwap-9'] }),
+    journal('t1', { setupId: 'S1', gradeId: 'A', tagIds: ['fomo', 'trend'], levelNameIds: ['PDH'], stopPrice: 95, maePoints: 2, mfePoints: 12 }),
+    journal('t2', { setupId: 'S2', tagIds: ['fomo'], levelNameIds: ['VWAP'] }),
   ],
   new Map([['NQ', 20], ['MNQ', 2]]),
-  levels,
 );
 
 const ids = (f: Partial<TradeFilter>) => applyFilter(rows, { ...EMPTY_FILTER, ...f }).map((r) => r.trade.id);
@@ -140,10 +122,6 @@ describe('filter ⇄ URL', () => {
   it('empty filter → empty query string', () => {
     expect(filterToParams(EMPTY_FILTER).toString()).toBe('');
     expect(isFilterEmpty(EMPTY_FILTER)).toBe(true);
-  });
-
-  it('reads old ?root= links as instruments', () => {
-    expect(paramsToFilter(new URLSearchParams('root=MNQ,NNQ,MES')).instruments).toEqual(['NQ', 'ES']);
   });
 
   it('ignores junk values', () => {

@@ -13,13 +13,13 @@ export const EMPTY_JOURNAL: JournalFields = {
   setupId: null,
   gradeId: null,
   levelNameIds: [],
-  levelIds: [],
   tagIds: [],
   notes: '',
   stopPrice: null,
   maePoints: null,
   mfePoints: null,
   excursionSource: null,
+  excursionBarSeconds: null,
   reviewedAt: null,
   checklist: [],
   checklistSnapshot: null,
@@ -46,7 +46,7 @@ export async function updateJournal(db: JournalDB, tradeId: string, patch: Parti
 async function snapshotFor(db: JournalDB, journal: TradeJournal | undefined): Promise<ChecklistItem[] | null> {
   if (!journal || journal.deleted || !journal.setupId) return null;
   const playbook = await db.setups.get(journal.setupId);
-  return playbook?.checklist ? playbook.checklist.map(({ id, label }) => ({ id, label })) : null;
+  return playbook ? playbook.checklist.map(({ id, label }) => ({ id, label })) : null;
 }
 
 /**
@@ -57,7 +57,7 @@ async function snapshotFor(db: JournalDB, journal: TradeJournal | undefined): Pr
 export async function setTradeChecklistItem(db: JournalDB, tradeId: string, item: ChecklistItem, checked: boolean): Promise<void> {
   await db.transaction('rw', db.tradeJournals, db.setups, async () => {
     const existing = await db.tradeJournals.get(tradeId);
-    const current = existing && !existing.deleted ? (existing.checklist ?? []) : [];
+    const current = existing && !existing.deleted ? existing.checklist : [];
     const rest = current.filter((c) => c.id !== item.id);
     await updateJournal(db, tradeId, {
       checklist: checked ? [...rest, { id: item.id, label: item.label }] : rest,
@@ -102,7 +102,7 @@ export async function setManualExcursion(
   });
 }
 
-/** Set the level names a trade was taken at (and drop the older day-level links). */
+/** Set the level names a trade was taken at. */
 export async function setTradeLevels(db: JournalDB, tradeId: string, levelNameIds: string[]): Promise<void> {
-  await updateJournal(db, tradeId, { levelNameIds: [...new Set(levelNameIds)], levelIds: [] });
+  await updateJournal(db, tradeId, { levelNameIds: [...new Set(levelNameIds)] });
 }

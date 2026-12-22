@@ -107,8 +107,7 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
     from: date('from'),
     to: date('to'),
     accounts: list('account').map((a) => (a === NO_ACCOUNT_PARAM ? '' : a)),
-    // Older links used ?root=MNQ: read those as its instrument.
-    instruments: [...new Set([...list(LIST_PARAMS.instruments), ...list('root').map(instrumentOf)])],
+    instruments: list(LIST_PARAMS.instruments),
     direction: oneOf('dir', ['long', 'short'] as const),
     setupIds: list(LIST_PARAMS.setupIds),
     gradeIds: list(LIST_PARAMS.gradeIds),

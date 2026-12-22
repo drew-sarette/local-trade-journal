@@ -75,13 +75,6 @@ const GROUPS: { label: string; topics: Topic[] }[] = [
 
 const TOPICS = GROUPS.flatMap((g) => g.topics);
 
-/** Where old links like /settings#coach-prompts now go. */
-function legacyTarget(hash: string): string | null {
-  if (hash.startsWith('#playbook-')) return `/settings/playbooks${hash}`;
-  const id = hash.slice(1);
-  return TOPICS.some((t) => t.id === id) ? `/settings/${id}` : null;
-}
-
 export default function SettingsPage() {
   const { topic: topicId } = useParams();
   const { hash } = useLocation();
@@ -93,7 +86,7 @@ export default function SettingsPage() {
     if (!hash) window.scrollTo({ top: 0 });
   }, [topicId]);
 
-  if (!topicId) return <Navigate to={legacyTarget(hash) ?? '/settings/general'} replace />;
+  if (!topicId) return <Navigate to="/settings/general" replace />;
   const topic = TOPICS.find((t) => t.id === topicId);
   if (!topic) return <Navigate to="/settings/general" replace />;
 

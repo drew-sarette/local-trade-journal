@@ -62,7 +62,7 @@ On a trade's page:
 - **Playbook:** pick from your list, or create one with "+ New playbook…". The playbook's description and **checklist** show under it: tick the items this trade met. Changing a trade's playbook clears its ticks (after asking). *Edit playbook* opens it in Settings.
 - **Process:** once you tick *Reviewed*, the trade is rated. It **followed its playbook** when it has one and every checklist item is ticked; otherwise it **didn't** (the line under the checklist says which items were missed). A playbook with an empty checklist leaves its trades unrated. The trade is judged against the checklist as it was when you last ticked or reviewed it, so adding an item to a playbook later doesn't change old trades.
 - **Grade:** one click, A+ to F. The scale is editable in Settings.
-- **Levels:** the key levels the trade was taken at (PDH, VWAP, POC…), picked on the trade's page like tags; *+ New level name…* adds one. Level names are managed in Settings → Level names. (Older versions attached levels to the day; trades linked that way keep their levels.)
+- **Levels:** the key levels the trade was taken at (PDH, VWAP, POC…), picked on the trade's page like tags; *+ New level name…* adds one. Level names are managed in Settings → Level names.
 - **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`).
 - **Notes**, **initial stop** as a **price** (e.g. 21490.25, not "10 points"), and **MAE / MFE** in **points** per contract from the average entry (e.g. 4.5), not prices. Next to the stop, the page shows the risk it set (points, and dollars for the whole position) and the P&L in R (net P&L ÷ risk). It warns when the stop looks like a distance or is on the wrong side of the entry.
 - **Screenshots:** see below.
@@ -263,7 +263,8 @@ samples/    Your own Tradovate, IBKR and TradingView exports for the tests (git-
   - **Computed data and your data are separate:** trades are rebuilt from fills on every import or settings change, and your journal entries are stored separately under the same ID, so they are never overwritten.
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
   - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
-  - Version 2 removed stored price bars, and `src/db/schema.test.ts` tests that upgrade.
+  - Version 3 is the first layout kept. Databases from earlier versions (sample data only) are emptied and reseeded once when opened. Backups and Drive sync data from earlier versions are refused: delete the Drive data in Settings → Danger zone and sync again.
+  - Backups and sync data must come from the same schema version as the app.
 - **Broker format changes:** if Tradovate, IBKR or TradingView renames a column, fix it in `src/import/tradovateColumns.ts`, `src/import/ibkrColumns.ts` or `TRADINGVIEW_TRADES_COLUMNS` in `src/import/parseTradingViewTrades.ts`.
 
 ## Not built yet

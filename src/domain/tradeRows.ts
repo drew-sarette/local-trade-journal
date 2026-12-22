@@ -3,7 +3,7 @@
  * dollars). Lists, filters and stats all work on TradeRows. Pure functions, no database.
  */
 import { judgeProcess, type Process } from './process';
-import type { ChecklistItem, DayLevel, Setup, Trade, TradeJournal } from './types';
+import type { ChecklistItem, Setup, Trade, TradeJournal } from './types';
 
 /**
  * How P&L and excursions are shown and counted.
@@ -48,18 +48,15 @@ export function buildTradeRows(
   trades: Trade[],
   journals: TradeJournal[],
   pointValues: Map<string, number>,
-  dayLevels: DayLevel[],
   playbookById: Map<string, Setup> = new Map(),
 ): TradeRow[] {
   const journalById = new Map(journals.filter((j) => !j.deleted).map((j) => [j.id, j]));
-  const levelNameByLevelId = levelNameIndex(dayLevels);
 
   return trades
     .filter((t) => !t.deleted)
     .map((trade) => {
       const journal = journalById.get(trade.id) ?? null;
       const pointValue = pointValues.get(trade.root) ?? 1;
-      const levelNameIds = tradeLevelNameIds(journal, levelNameByLevelId);
       const judged = judgeProcess(journal, journal?.setupId ? playbookById.get(journal.setupId) : undefined);
       return {
         trade,
@@ -68,7 +65,7 @@ export function buildTradeRows(
         setupId: journal?.setupId ?? null,
         gradeId: journal?.gradeId ?? null,
         tagIds: journal?.tagIds ?? [],
-        levelNameIds: [...new Set(levelNameIds)],
+        levelNameIds: journal?.levelNameIds ?? [],
         maePoints: journal?.maePoints ?? null,
         mfePoints: journal?.mfePoints ?? null,
         r: rMultiple(trade, journal?.stopPrice ?? null, pointValue),
@@ -78,21 +75,6 @@ export function buildTradeRows(
         skippedItems: judged.skipped,
       };
     });
-}
-
-/**
- * The level names a trade was taken at: its own list, or for older entries (and old
- * backups) the names of the day levels it was linked to.
- */
-export function tradeLevelNameIds(journal: TradeJournal | null | undefined, levelNameByLevelId: Map<string, string>): string[] {
-  if (!journal) return [];
-  if (journal.levelNameIds) return journal.levelNameIds;
-  return [...new Set(journal.levelIds.map((id) => levelNameByLevelId.get(id)).filter((id): id is string => id !== undefined))];
-}
-
-/** Level id → level name id, for tradeLevelNameIds. */
-export function levelNameIndex(dayLevels: DayLevel[]): Map<string, string> {
-  return new Map(dayLevels.filter((l) => !l.deleted).map((l) => [l.id, l.levelNameId]));
 }
 
 /**

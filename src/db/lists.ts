@@ -1,5 +1,5 @@
 /**
- * User-managed lists: setups (playbooks), level names, grades, and each day's key levels.
+ * User-managed lists: setups (playbooks), level names and grades.
  *
  * Trades refer to these by id, so renaming something updates every trade automatically.
  * Setups and level names are *archived* rather than deleted: old trades keep showing
@@ -23,9 +23,10 @@ export async function createNamed(db: JournalDB, table: NamedListTable, rawName:
     if (existing.archived) await db[table].update(existing.id, { archived: false, updatedAt: nowIso() });
     return existing.id;
   }
-  const record = { ...newBase(), name, archived: false };
-  await db[table].add(record);
-  return record.id;
+  const base = { ...newBase(), name, archived: false };
+  if (table === 'setups') await db.setups.add({ ...base, description: '', checklist: [] });
+  else await db.levelNames.add(base);
+  return base.id;
 }
 
 export async function renameNamed(db: JournalDB, table: NamedListTable, id: string, rawName: string): Promise<void> {
@@ -54,7 +55,7 @@ export async function changePlaybookChecklist(db: JournalDB, id: string, change:
   await db.transaction('rw', db.setups, async () => {
     const playbook = await db.setups.get(id);
     if (!playbook) return;
-    await db.setups.put({ ...playbook, checklist: change(playbook.checklist ?? []), updatedAt: nowIso() });
+    await db.setups.put({ ...playbook, checklist: change(playbook.checklist), updatedAt: nowIso() });
   });
 }
 

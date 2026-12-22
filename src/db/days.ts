@@ -6,14 +6,19 @@ import { dayIdFor, newBase, nowIso } from '../domain/ids';
 import type { ChecklistItem, Day, Screenshot } from '../domain/types';
 import type { JournalDB } from './schema';
 
-export async function updateDay(db: JournalDB, date: string, patch: Partial<Pick<Day, 'tagIds' | 'notes' | 'reviewedAt' | 'lossLimit' | 'profitTarget' | 'checklist'>>): Promise<void> {
+/** The user-editable part of a day. */
+export type DayFields = Pick<Day, 'tagIds' | 'notes' | 'reviewedAt' | 'lossLimit' | 'profitTarget' | 'checklist'>;
+
+export const EMPTY_DAY: DayFields = { tagIds: [], notes: '', reviewedAt: null, lossLimit: null, profitTarget: null, checklist: [] };
+
+export async function updateDay(db: JournalDB, date: string, patch: Partial<DayFields>): Promise<void> {
   const id = dayIdFor(date);
   await db.transaction('rw', db.days, async () => {
     const existing = await db.days.get(id);
     // A deleted day starts over empty.
-    const base = existing?.deleted ? { ...existing, tagIds: [], notes: '', reviewedAt: null, lossLimit: null, profitTarget: null, checklist: [] } : existing;
+    const base = existing?.deleted ? { ...existing, ...EMPTY_DAY } : existing;
     if (base) await db.days.put({ ...base, ...patch, deleted: false, updatedAt: nowIso() });
-    else await db.days.add({ ...newBase(id), date, tagIds: [], notes: '', ...patch });
+    else await db.days.add({ ...newBase(id), date, ...EMPTY_DAY, ...patch });
   });
 }
 
@@ -24,7 +29,7 @@ export async function updateDay(db: JournalDB, date: string, patch: Partial<Pick
 export async function setChecklistItem(db: JournalDB, date: string, item: ChecklistItem, checked: boolean): Promise<void> {
   await db.transaction('rw', db.days, async () => {
     const existing = await db.days.get(dayIdFor(date));
-    const current = existing && !existing.deleted ? (existing.checklist ?? []) : [];
+    const current = existing && !existing.deleted ? existing.checklist : [];
     const rest = current.filter((c) => c.id !== item.id);
     await updateDay(db, date, { checklist: checked ? [...rest, { id: item.id, label: item.label }] : rest });
   });
@@ -34,7 +39,7 @@ export async function setChecklistItem(db: JournalDB, date: string, item: Checkl
 export interface DayIndex {
   /** Live day records by date. */
   dayByDate: Map<string, Day>;
-  /** Dates with day notes/tags/limits, key levels or screenshots (so days without trades are listed too). */
+  /** Dates with day notes/tags/limits, a checklist or screenshots (so days without trades are listed too). */
   datesWithContent: Set<string>;
   /** Dates whose day is ticked Reviewed. */
   reviewed: Set<string>;
@@ -52,7 +57,7 @@ export function buildDayIndex(days: Day[], shots: Screenshot[]): DayIndex {
     dayByDate.set(d.date, d);
     tagsByDate.set(d.date, d.tagIds);
     if (d.reviewedAt) reviewed.add(d.date);
-    if (d.notes.trim() || d.tagIds.length || d.lossLimit != null || d.profitTarget != null || d.checklist?.length) datesWithContent.add(d.date);
+    if (d.notes.trim() || d.tagIds.length || d.lossLimit !== null || d.profitTarget !== null || d.checklist.length) datesWithContent.add(d.date);
   }
   for (const s of shots) if (!s.deleted && s.date) datesWithContent.add(s.date);
   return { dayByDate, datesWithContent, reviewed, tagsByDate };

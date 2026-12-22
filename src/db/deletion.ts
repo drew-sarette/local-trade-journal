@@ -62,14 +62,13 @@ export async function tradesOnDate(db: JournalDB, date: string): Promise<Trade[]
 }
 
 /**
- * Delete a day's journal: notes, tags, screenshots (and day levels from older versions). With `withTrades`,
+ * Delete a day's journal: notes, tags and screenshots. With `withTrades`,
  * also the trades of that day (and any trades linked to them).
  */
 export async function deleteDay(db: JournalDB, date: string, withTrades: boolean): Promise<void> {
   const gone = { deleted: true, updatedAt: nowIso() };
-  await db.transaction('rw', [db.days, db.dayLevels, db.screenshots], async () => {
+  await db.transaction('rw', [db.days, db.screenshots], async () => {
     await db.days.where('date').equals(date).modify(gone);
-    await db.dayLevels.where('date').equals(date).modify(gone);
     await db.screenshots.where('date').equals(date).modify(gone);
   });
   if (withTrades) await deleteTrades(db, (await tradesOnDate(db, date)).map((t) => t.id));

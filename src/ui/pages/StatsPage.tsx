@@ -123,7 +123,7 @@ export default function StatsPage() {
         <>
           {/* How am I doing? */}
           {headline.length > 0 && <TileGrid tiles={headline} />}
-          {(shown('score') || shown('afterStreak')) && <Scorecard rows={rows} measures={shown('score')} streaks={shown('afterStreak')} />}
+          {(shown('scorecard') || shown('afterStreak')) && <Scorecard rows={rows} measures={shown('scorecard')} streaks={shown('afterStreak')} />}
           {shown('highlights') && <Highlights data={data} rows={rows} unit={unit} tz={tz} />}
           {shown('equity') && (
             <section className="stack-tight">

@@ -87,13 +87,11 @@ describeWithSamples('deleteDay', () => {
     const date = (await aliveTrades())[0].tradingDate;
     const tradeCount = (await tradesOnDate(db, date)).length;
     await updateDay(db, date, { notes: 'choppy', tagIds: ['t'] });
-    await db.dayLevels.add({ id: 'lvl', createdAt: '', updatedAt: '', deleted: false, date, levelNameId: 'n' });
     await addScreenshot(db, { date }, 'https://www.tradingview.com/x/abc123/');
 
     await deleteDay(db, date, false);
 
     expect((await db.days.where('date').equals(date).first())?.deleted).toBe(true);
-    expect((await db.dayLevels.get('lvl'))?.deleted).toBe(true);
     expect((await db.screenshots.where('date').equals(date).toArray()).every((s) => s.deleted)).toBe(true);
     expect(await tradesOnDate(db, date)).toHaveLength(tradeCount);
 

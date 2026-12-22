@@ -69,7 +69,7 @@ export const STATS: StatItem[] = [
     formula: 'max over time of (highest running P&L so far − running P&L)',
   },
   {
-    id: 'score',
+    id: 'scorecard',
     group: 'summary',
     ...SCORECARD_HELP.card,
   },

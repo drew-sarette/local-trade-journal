@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { colorForName, parseTagInput } from '../domain/tags';
 import { dayIdFor, newBase } from '../domain/ids';
+import { EMPTY_DAY } from './days';
 import { updateJournal } from './journal';
 import { JournalDB } from './schema';
 import {
@@ -40,7 +41,7 @@ beforeEach(async () => {
 afterEach(() => db.delete());
 
 const tagsOf = async (tradeId: string) => (await db.tradeJournals.get(tradeId))?.tagIds;
-const addDay = (date: string, tagIds: string[]) => db.days.put({ ...newBase(dayIdFor(date)), date, tagIds, notes: '' });
+const addDay = (date: string, tagIds: string[]) => db.days.put({ ...newBase(dayIdFor(date)), date, ...EMPTY_DAY, tagIds });
 
 describe('findOrCreateTag', () => {
   it('creates category + tag once, matching names in any case', async () => {

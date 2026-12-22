@@ -9,8 +9,8 @@ import { db } from '../../db/schema';
 import { tradeFillRows } from '../../domain/tradeFills';
 import { barSizeLabel } from '../../domain/excursion';
 import { judgeProcess } from '../../domain/process';
-import { excursionDollars, levelNameIndex, rMultiple, tradeLevelNameIds } from '../../domain/tradeRows';
-import type { ChecklistItem, DayLevel, Fill, Setup, Trade, TradeJournal } from '../../domain/types';
+import { excursionDollars, rMultiple } from '../../domain/tradeRows';
+import type { ChecklistItem, Fill, Setup, Trade, TradeJournal } from '../../domain/types';
 import { formatDuration, formatInZone } from '../../domain/time';
 import { createNamed } from '../../db/lists';
 import { Checklist } from '../components/Checklist';
@@ -42,13 +42,9 @@ export default function TradeDetailPage() {
       db.grades.orderBy('sortOrder').toArray(),
     ]);
     const fillsById = new Map(fills.filter((f): f is Fill => !!f).map((f) => [f.id, f]));
-    // Older entries link to day levels instead of naming their levels: look those up.
-    const legacyLevels = journal && !journal.levelNameIds && journal.levelIds.length ? await db.dayLevels.bulkGet(journal.levelIds) : [];
-    const live = journal && !journal.deleted ? journal : null;
     return {
       trade,
-      journal: live,
-      levelNameIds: tradeLevelNameIds(live, levelNameIndex(legacyLevels.filter((l): l is DayLevel => !!l))),
+      journal: journal && !journal.deleted ? journal : null,
       fillsById,
       pointValue: spec?.pointValue ?? 1,
       setups: setups.filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)),
@@ -68,7 +64,7 @@ export default function TradeDetailPage() {
     );
   }
 
-  const { trade, pointValue, levelNameIds } = data;
+  const { trade, pointValue } = data;
   const journal = data.journal ?? { ...EMPTY_JOURNAL };
   const r = rMultiple(trade, journal.stopPrice, pointValue);
   // A plausible stop for the placeholder: 10 points on the losing side of the entry.
@@ -151,7 +147,7 @@ export default function TradeDetailPage() {
                 value={journal.setupId}
                 onChange={(setupId) => {
                   // The ticks belong to the old playbook's checklist, so they go with it.
-                  const ticked = journal.checklist?.length ?? 0;
+                  const ticked = journal.checklist.length;
                   if (ticked > 0 && !confirm(`Change the playbook? The ${ticked} ticked checklist item(s) of the current one will be cleared.`)) return;
                   void setTradePlaybook(db, trade.id, setupId);
                 }}
@@ -166,7 +162,7 @@ export default function TradeDetailPage() {
           </div>
 
           {playbook && (
-            <PlaybookPanel playbook={playbook} ticked={journal.checklist ?? []} onToggle={(item, checked) => void setTradeChecklistItem(db, trade.id, item, checked)} />
+            <PlaybookPanel playbook={playbook} ticked={journal.checklist} onToggle={(item, checked) => void setTradeChecklistItem(db, trade.id, item, checked)} />
           )}
           <ProcessVerdict journal={data.journal} playbook={playbook} />
 
@@ -217,13 +213,13 @@ export default function TradeDetailPage() {
           </label>
           <div className="stack-tight">
             <span className="field-label">Levels the trade was taken at</span>
-            <LevelPicker value={levelNameIds} onChange={(ids) => void setTradeLevels(db, trade.id, ids)} />
+            <LevelPicker value={journal.levelNameIds} onChange={(ids) => void setTradeLevels(db, trade.id, ids)} />
           </div>
 
           <p className="muted small">
             MAE and MFE are in points per contract from the average entry price; the $ column is for the whole position
             {journal.excursionSource && (
-              <> · source: {journal.excursionSource === 'bars' ? `computed (${barSizeLabel(journal.excursionBarSeconds ?? 60)} bars)` : 'manual'}</>
+              <> · source: {journal.excursionSource === 'manual' ? 'manual' : `computed from ${barSizeLabel(journal.excursionBarSeconds!)} bars`}</>
             )}
             .
             {journal.excursionSource === 'bars' &&
@@ -387,7 +383,7 @@ function PlaybookPanel({ playbook, ticked, onToggle }: { playbook: Setup; ticked
       {playbook.description?.trim() && <p className="playbook-description small">{playbook.description}</p>}
       <Checklist
         title={`${playbook.name} checklist`}
-        items={playbook.checklist ?? []}
+        items={playbook.checklist}
         ticked={ticked}
         onToggle={onToggle}
         emptyText="This playbook has no checklist yet."

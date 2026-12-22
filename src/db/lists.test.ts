@@ -83,12 +83,11 @@ describe('grades', () => {
 });
 
 describe('trade levels', () => {
-  it('a trade names its levels directly, and drops older day-level links', async () => {
+  it('a trade names its levels, each once', async () => {
     const names = await db.levelNames.toArray();
     const pdh = names.find((l) => l.name === 'PDH')!.id;
     const vwap = names.find((l) => l.name === 'VWAP')!.id;
-    await updateJournal(db, 't', { levelIds: ['old-day-level'] });
     await setTradeLevels(db, 't', [pdh, vwap, pdh]);
-    expect(await db.tradeJournals.get('t')).toMatchObject({ levelNameIds: [pdh, vwap], levelIds: [] });
+    expect(await db.tradeJournals.get('t')).toMatchObject({ levelNameIds: [pdh, vwap] });
   });
 });

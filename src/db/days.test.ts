@@ -44,11 +44,11 @@ describe('day checklist', () => {
 });
 
 describe('datesWithDayContent', () => {
-  it('includes days with notes or tags, not empty ones (older day levels no longer count)', async () => {
+  it('includes days with notes, tags or limits, not empty ones', async () => {
     await updateDay(db, '2026-12-01', { notes: 'x' });
     await updateDay(db, '2026-12-02', { tagIds: ['t'] });
     await updateDay(db, '2026-12-03', { notes: '  ' });
-    await db.dayLevels.add({ id: 'old', createdAt: '', updatedAt: '', deleted: false, date: '2026-12-04', levelNameId: 'n' });
-    expect([...(await datesWithDayContent(db))].sort()).toEqual(['2026-12-01', '2026-12-02']);
+    await updateDay(db, '2026-12-04', { lossLimit: 500 });
+    expect([...(await datesWithDayContent(db))].sort()).toEqual(['2026-12-01', '2026-12-02', '2026-12-04']);
   });
 });

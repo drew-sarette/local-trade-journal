@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { EMPTY_DAY } from '../../db/days';
+import { EMPTY_JOURNAL } from '../../db/journal';
 import { EMPTY_FILTER } from '../../domain/filters';
 import { buildTradeRows } from '../../domain/tradeRows';
 import type { Day, Setup, Tag, Trade, TradeJournal } from '../../domain/types';
@@ -37,20 +39,7 @@ function trade(i: number, date: string, pnl: number, over: Partial<Trade> = {}):
   } as Trade;
 }
 
-const journal = (id: string, over: Partial<TradeJournal>): TradeJournal => ({
-  ...base,
-  id,
-  setupId: null,
-  gradeId: null,
-  levelIds: [],
-  tagIds: [],
-  notes: '',
-  stopPrice: null,
-  maePoints: null,
-  mfePoints: null,
-  excursionSource: null,
-  ...over,
-});
+const journal = (id: string, over: Partial<TradeJournal>): TradeJournal => ({ ...base, id, ...EMPTY_JOURNAL, ...over });
 
 const setups: Setup[] = [{ ...base, id: 's1', name: 'Breakout', archived: false } as Setup];
 const tags: Tag[] = [{ ...base, id: 'fomo', name: 'fomo', color: '#f00', categoryId: null } as Tag];
@@ -66,7 +55,7 @@ const journals = [
   journal('t0', { setupId: 's1', notes: 'Clean | break\nheld well' }),
   journal('t10', { tagIds: ['fomo'], notes: longNote }),
 ];
-const rows = buildTradeRows(trades, journals, new Map([['MNQ', 2]]), []);
+const rows = buildTradeRows(trades, journals, new Map([['MNQ', 2]]));
 
 const data = {
   rows,
@@ -75,7 +64,6 @@ const data = {
   grades: [],
   tagCategories: [],
   levelNames: [],
-  dayLevels: [],
   specs: [],
   setupById: new Map(setups.map((s) => [s.id, s])),
   gradeById: new Map(),
@@ -84,7 +72,7 @@ const data = {
   levelNameById: new Map(),
 } as unknown as JournalData;
 
-const day2: Day = { ...base, id: 'd2', date: '2026-12-02', tagIds: ['fomo'], notes: 'Revenge traded after the first loss.', lossLimit: 100, profitTarget: 200 };
+const day2: Day = { ...base, id: 'd2', date: '2026-12-02', ...EMPTY_DAY, tagIds: ['fomo'], notes: 'Revenge traded after the first loss.', lossLimit: 100, profitTarget: 200 };
 
 const input = (over: Partial<CoachInput> = {}): CoachInput => ({
   data,

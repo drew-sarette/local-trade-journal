@@ -21,7 +21,7 @@ const alive = <T extends { deleted: boolean }>(items: T[]) => items.filter((i) =
 const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((i) => [i.id, i]));
 
 async function loadJournalData(): Promise<JournalData> {
-  const [trades, journals, specs, setups, grades, tags, tagCategories, levelNames, dayLevels] = await Promise.all([
+  const [trades, journals, specs, setups, grades, tags, tagCategories, levelNames] = await Promise.all([
     db.trades.toArray(),
     db.tradeJournals.toArray(),
     db.contractSpecs.toArray().then(alive),
@@ -30,19 +30,17 @@ async function loadJournalData(): Promise<JournalData> {
     db.tags.toArray().then(alive),
     db.tagCategories.toArray().then(alive),
     db.levelNames.toArray().then(alive),
-    db.dayLevels.toArray().then(alive),
   ]);
   const pointValues = new Map(specs.map((s) => [s.root, s.pointValue]));
   const setupById = byId(setups);
   return {
-    rows: buildTradeRows(trades, journals, pointValues, dayLevels, setupById),
+    rows: buildTradeRows(trades, journals, pointValues, setupById),
     specs,
     setups,
     grades,
     tags,
     tagCategories,
     levelNames,
-    dayLevels,
     setupById,
     gradeById: byId(grades),
     tagById: byId(tags),

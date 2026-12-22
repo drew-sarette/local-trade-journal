@@ -40,7 +40,7 @@ export function judgeProcess(journal: TradeJournal | null, playbook: Setup | und
   if (!journal.setupId) return { process: 'broken', skipped: [] };
   const items = checklistFor(journal, playbook);
   if (!items.length) return NOT_RATED;
-  const ticked = new Set((journal.checklist ?? []).map((c) => c.id));
+  const ticked = new Set(journal.checklist.map((c) => c.id));
   const skipped = items.filter((i) => !ticked.has(i.id));
   return { process: skipped.length ? 'broken' : 'followed', skipped };
 }
@@ -126,7 +126,7 @@ export function skippedItems(rows: TradeRow[], unit: Unit, playbookById: Map<str
   const noPlaybook = groups.get(NO_PLAYBOOK_KEY);
   if (noPlaybook) noPlaybook.applicable = rated.length;
   // Name each item as its playbook calls it now, if it still has it.
-  const currentLabel = new Map([...playbookById.values()].flatMap((p) => (p.checklist ?? []).map((i) => [i.id, i.label] as const)));
+  const currentLabel = new Map([...playbookById.values()].flatMap((p) => p.checklist.map((i) => [i.id, i.label] as const)));
   return [...groups.entries()]
     .filter(([, g]) => g.skippedOn.length > 0)
     .map(([id, g]) => ({ id, label: currentLabel.get(id) ?? g.label, applicable: g.applicable, stats: computeStats(g.skippedOn, unit) }))

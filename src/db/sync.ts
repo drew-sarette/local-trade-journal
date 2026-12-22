@@ -190,6 +190,11 @@ function readSyncFile(text: string): { tables: Snapshot; wipeId: string | null }
   if (typeof data.schemaVersion !== 'number' || data.schemaVersion > SCHEMA_VERSION) {
     throw new Error('The data in Google Drive was saved by a newer version of the app. Update the app (reload the page) first.');
   }
+  if (data.schemaVersion < SCHEMA_VERSION) {
+    throw new Error(
+      'The data in Google Drive was saved by an older version of the app, which this one can’t read. Delete it (Settings → Danger zone, with “Also delete the data in Google Drive”), then sync again.',
+    );
+  }
   const out: Snapshot = {};
   for (const [name, rows] of Object.entries(data.tables)) {
     if (Array.isArray(rows)) out[name] = (rows as SyncRow[]).filter((r) => typeof r?.id === 'string' && isSyncedRow(name, r));

@@ -93,13 +93,8 @@ export interface Trade extends BaseRecord {
 export interface TradeJournal extends BaseRecord {
   setupId: string | null;
   gradeId: string | null;
-  /** IDs of the level names ("PDH", "VWAP"…) the trade was taken at. Missing on older entries: see levelIds. */
-  levelNameIds?: string[];
-  /**
-   * Older versions: IDs of DayLevel records the trade was taken at. Read only when
-   * levelNameIds is missing (entries from before levels moved to the trade, and old backups).
-   */
-  levelIds: string[];
+  /** IDs of the level names ("PDH", "VWAP"…) the trade was taken at. */
+  levelNameIds: string[];
   tagIds: string[];
   notes: string;
   /** Initial stop price; when set, R = net P&L / initial risk. */
@@ -108,18 +103,18 @@ export interface TradeJournal extends BaseRecord {
   maePoints: number | null;
   mfePoints: number | null;
   excursionSource: 'manual' | 'bars' | null;
-  /** Size in seconds of the bars MAE/MFE came from (source "bars"); missing on older values = 60. */
-  excursionBarSeconds?: number | null;
-  /** When the trade was marked reviewed (UTC ISO); null/missing = not reviewed. */
-  reviewedAt?: string | null;
+  /** Size in seconds of the bars MAE/MFE came from (source "bars"), else null. */
+  excursionBarSeconds: number | null;
+  /** When the trade was marked reviewed (UTC ISO); null = not reviewed. */
+  reviewedAt: string | null;
   /** The items of its playbook's checklist ticked on this trade, with their wording when ticked. */
-  checklist?: ChecklistItem[];
+  checklist: ChecklistItem[];
   /**
    * The playbook's checklist when the trade was last ticked or reviewed: the trade is judged
    * against this (see domain/process.ts), so items added to the playbook later don't count.
-   * null/missing = use the playbook's checklist as it is now.
+   * null = not ticked or reviewed yet: use the playbook's checklist as it is now.
    */
-  checklistSnapshot?: ChecklistItem[] | null;
+  checklistSnapshot: ChecklistItem[] | null;
 }
 
 /** A trading day (calendar date in the display timezone). */
@@ -127,32 +122,23 @@ export interface Day extends BaseRecord {
   date: string; // "YYYY-MM-DD"
   tagIds: string[];
   notes: string;
-  /** When the day was marked reviewed (UTC ISO); null/missing = not reviewed. */
-  reviewedAt?: string | null;
-  /** Daily loss limit in dollars, as a positive amount (net of fees); null/missing = none. */
-  lossLimit?: number | null;
-  /** Daily profit target in dollars (net of fees); null/missing = none. */
-  profitTarget?: number | null;
+  /** When the day was marked reviewed (UTC ISO); null = not reviewed. */
+  reviewedAt: string | null;
+  /** Daily loss limit in dollars, as a positive amount (net of fees); null = none. */
+  lossLimit: number | null;
+  /** Daily profit target in dollars (net of fees); null = none. */
+  profitTarget: number | null;
   /**
    * The day-checklist items ticked on this day, each with its wording at the time, so a past
    * day still shows what was ticked after the item is renamed or removed from the checklist.
    */
-  checklist?: ChecklistItem[];
+  checklist: ChecklistItem[];
 }
 
 /** An item of a checklist: the day checklist, or a playbook's. */
 export interface ChecklistItem {
   id: string;
   label: string;
-}
-
-/**
- * Older versions: a key level on a given day, e.g. "PDH" or "VWAP" (name only, no price).
- * No longer created; kept so older trade entries and backups still resolve their levels.
- */
-export interface DayLevel extends BaseRecord {
-  date: string;
-  levelNameId: string;
 }
 
 /** Reusable level name ("PDH", "VWAP", "POC", ...). */
@@ -169,10 +155,10 @@ export interface LevelName extends BaseRecord {
 export interface Setup extends BaseRecord {
   name: string;
   archived: boolean;
-  /** What the playbook is: when to take it, entry, stop, targets. Missing = none. */
-  description?: string;
-  /** The checklist ticked on each trade that uses this playbook. Missing = none. */
-  checklist?: ChecklistItem[];
+  /** What the playbook is: when to take it, entry, stop, targets ('' = none). */
+  description: string;
+  /** The checklist ticked on each trade that uses this playbook. */
+  checklist: ChecklistItem[];
 }
 
 export interface Grade extends BaseRecord {

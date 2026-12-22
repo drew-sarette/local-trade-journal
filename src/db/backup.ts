@@ -79,10 +79,8 @@ export function backupFileName(date: string): string {
 
 export interface BackupCheck {
   backup: BackupFile;
-  /** Rows per table in the file (tables this app knows). */
+  /** Rows per table in the file. */
   counts: Record<string, number>;
-  /** Tables in the file this version of the app doesn't have (skipped on import). */
-  ignoredTables: string[];
 }
 
 /** Parse and validate a backup file's text. Throws an Error with a readable message if it's not usable. */
@@ -99,22 +97,19 @@ export function checkBackup(db: JournalDB, text: string): BackupCheck {
   if (typeof b.schemaVersion !== 'number' || b.schemaVersion > SCHEMA_VERSION) {
     throw new Error('This backup was made by a newer version of the app. Update the app first, then import it.');
   }
+  if (b.schemaVersion < SCHEMA_VERSION) throw new Error('This backup was made by an older version of the app, which this one can’t read.');
   if (typeof b.tables !== 'object' || b.tables === null) throw new Error('The backup has no tables.');
 
   const known = new Set(db.tables.map((t) => t.name));
   const counts: Record<string, number> = {};
-  const ignoredTables: string[] = [];
   for (const [name, rows] of Object.entries(b.tables)) {
-    if (!known.has(name)) {
-      ignoredTables.push(name); // e.g. "priceBars" from a schema-1 backup
-      continue;
-    }
+    if (!known.has(name)) throw new Error(`The backup has a table this app doesn’t know ("${name}").`);
     if (!Array.isArray(rows) || rows.some((r) => typeof r !== 'object' || r === null || typeof (r as { id?: unknown }).id !== 'string')) {
       throw new Error(`Table "${name}" in the backup is damaged (every row needs an id).`);
     }
     counts[name] = rows.length;
   }
-  return { backup: b as BackupFile, counts, ignoredTables };
+  return { backup: b as BackupFile, counts };
 }
 
 /**

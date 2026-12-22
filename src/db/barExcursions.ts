@@ -16,8 +16,8 @@ import type { ParsedBar } from '../import/parseTradingView';
 import { updateJournal } from './journal';
 import type { JournalDB } from './schema';
 
-/** Bar size of a bar-computed value; older values were all from 1-minute bars. */
-export const barSecondsOf = (j: TradeJournal | undefined) => (j?.excursionSource === 'bars' ? (j.excursionBarSeconds ?? 60) : null);
+/** Bar size of a bar-computed value, else null. */
+export const barSecondsOf = (j: TradeJournal | undefined) => (j?.excursionSource === 'bars' ? j.excursionBarSeconds : null);
 
 export interface BarPlan {
   barsRead: number;
