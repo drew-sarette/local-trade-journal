@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { SyncIndicator } from './components/DriveSync';
+import { QuickActionsProvider } from './components/QuickActions';
 import { useUnit } from './hooks';
 import Segmented from './components/Segmented';
 import JournalDataProvider from './JournalDataProvider';
@@ -48,25 +49,27 @@ export default function App() {
       </header>
       <main className="page">
         <JournalDataProvider>
-          <Suspense fallback={<p className="muted">Loading…</p>}>
-            <Routes>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/trades" element={<TradesPage />} />
-              <Route path="/trades/new" element={<LogTradePage />} />
-              <Route path="/trades/:id" element={<TradeDetailPage />} />
-              <Route path="/days" element={<DaysPage />} />
-              {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}
-              <Route path="/days/stats" element={<DayStatsPage />} />
-              <Route path="/days/:date" element={<DayPage />} />
-              <Route path="/stats" element={<StatsPage />} />
-            <Route path="/stats/coach" element={<Navigate to="/stats" replace />} />
-              <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
-              <Route path="/import" element={<ImportPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/settings/:topic" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </Suspense>
+          <QuickActionsProvider>
+            <Suspense fallback={<p className="muted">Loading…</p>}>
+              <Routes>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/trades" element={<TradesPage />} />
+                <Route path="/trades/new" element={<LogTradePage />} />
+                <Route path="/trades/:id" element={<TradeDetailPage />} />
+                <Route path="/days" element={<DaysPage />} />
+                {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}
+                <Route path="/days/stats" element={<DayStatsPage />} />
+                <Route path="/days/:date" element={<DayPage />} />
+                <Route path="/stats" element={<StatsPage />} />
+                <Route path="/stats/coach" element={<Navigate to="/stats" replace />} />
+                <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
+                <Route path="/import" element={<ImportPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/settings/:topic" element={<SettingsPage />} />
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+            </Suspense>
+          </QuickActionsProvider>
         </JournalDataProvider>
       </main>
     </div>

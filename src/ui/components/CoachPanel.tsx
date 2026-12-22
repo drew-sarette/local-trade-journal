@@ -1,10 +1,10 @@
 /**
- * The AI coach button: floats in the lower right corner of Trade stats. It opens a list of
+ * The AI coach panel, opened from the quick actions button on Trade stats. It lists the
  * coach prompts (Settings → AI coach prompts); picking one copies that prompt plus the trades
  * on the page (the current filters) as one document, to paste into Claude or another AI chat.
  * Nothing is sent anywhere from here, and account names are never included (coach/coachPacket.ts).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { setSetting } from '../../db/settings';
 import { db } from '../../db/schema';
@@ -24,16 +24,16 @@ interface Props {
   filter: TradeFilter;
   unit: Unit;
   tz: string;
+  /** Close the panel (when following the Edit prompts link). */
+  onClose: () => void;
 }
 
 type Status = { kind: 'copied' | 'downloaded'; name: string; trades: number; tokens: number } | { kind: 'failed'; name: string };
 
-export default function CoachButton({ data, rows, filter, unit, tz }: Props) {
+export default function CoachPanel({ data, rows, filter, unit, tz, onClose }: Props) {
   const settings = useSettings();
   const index = useDayIndex();
-  const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
 
   const prompts = settings.coachPrompts ?? DEFAULT_COACH_PROMPTS;
   const options: CoachOptions = { ...DEFAULT_COACH_OPTIONS, ...settings.coachOptions };
@@ -42,21 +42,6 @@ export default function CoachButton({ data, rows, filter, unit, tz }: Props) {
     void setSetting(db, 'coachOptions', { includeNotes, includeTrades, maxTrades });
   };
   const closedCount = rows.filter((r) => r.trade.status === 'closed').length;
-
-  // Close on Escape or a click outside the panel.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-    };
-  }, [open]);
 
   // Built on click, not on every render: the document is only needed when you pick a prompt.
   function build(prompt: CoachPrompt) {
@@ -88,15 +73,7 @@ export default function CoachButton({ data, rows, filter, unit, tz }: Props) {
   }
 
   return (
-    <div className="coach-fab-wrap" ref={wrapRef}>
-      {open && (
-        <div className="coach-panel card" role="dialog" aria-label="AI coach">
-          <div className="coach-panel-head">
-            <strong>AI coach</strong>
-            <button type="button" className="link" title="Close" onClick={() => setOpen(false)}>
-              ✕
-            </button>
-          </div>
+    <>
           {closedCount === 0 ? (
             <p className="muted small">No closed trades on this page. Change the filters to pick some.</p>
           ) : (
@@ -152,22 +129,9 @@ export default function CoachButton({ data, rows, filter, unit, tz }: Props) {
             <p className="muted small">Account names are never included.</p>
           </details>
 
-          <Link className="small" to="/settings/coach-prompts" onClick={() => setOpen(false)}>
+          <Link className="small" to="/settings/coach-prompts" onClick={onClose}>
             Edit prompts…
           </Link>
-        </div>
-      )}
-      <button
-        type="button"
-        className="coach-fab"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-          setStatus(null);
-        }}
-      >
-        <span aria-hidden="true">✦</span> AI coach
-      </button>
-    </div>
+    </>
   );
 }

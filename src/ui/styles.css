@@ -1817,31 +1817,108 @@ a.quiet-link:hover {
   background: var(--text);
 }
 
-/* ---------- AI coach button (Trade stats) ---------- */
-.coach-fab-wrap {
+/* ---------- Quick actions (lower right corner of every page) ---------- */
+.quick-actions {
   position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 50;
+  z-index: 100; /* above everything else that floats, so it's never covered */
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse; /* the button is first in the page, shown at the bottom */
   align-items: flex-end;
   gap: 10px;
 }
-.coach-fab {
+.quick-fab {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
   background: var(--accent);
   color: #fff;
-  border: none;
-  border-radius: 999px;
-  padding: 12px 20px;
-  font-weight: 600;
+  font-size: 28px;
+  line-height: 1;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
-.coach-fab:hover {
+.quick-fab span {
+  display: inline-block;
+  transition: transform 0.15s;
+}
+.quick-fab:hover {
   filter: brightness(1.08);
 }
-.coach-panel {
+/* Open: on hover, on keyboard focus inside it, or after a tap (.open); turn + into ×. */
+.quick-actions:hover .quick-fab span,
+.quick-actions:focus-within .quick-fab span,
+.quick-actions.open .quick-fab span,
+.quick-actions.has-panel .quick-fab span {
+  transform: rotate(45deg);
+}
+.quick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: none;
+  flex-direction: column-reverse; /* the first item sits next to the button */
+  align-items: flex-end;
+  gap: 8px;
+}
+.quick-actions:hover .quick-list,
+.quick-actions:focus-within .quick-list,
+.quick-actions.open .quick-list {
+  display: flex;
+}
+.quick-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+.quick-item:not(.disabled):hover,
+.quick-item:not(.disabled):focus-visible {
+  border-color: var(--accent);
+}
+/* Can't be used on this page: greyed out, the reason in its second line. */
+.quick-item.disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  box-shadow: none;
+}
+.quick-item.disabled .quick-icon {
+  background: var(--bg);
+  border-color: var(--border);
+  color: inherit;
+}
+.quick-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+.quick-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.quick-item.page-action .quick-icon {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.quick-panel {
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100vh - 140px);
   overflow-y: auto;
@@ -1850,10 +1927,10 @@ a.quiet-link:hover {
   gap: 10px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
 }
-.coach-panel p {
+.quick-panel p {
   margin: 0;
 }
-.coach-panel-head {
+.quick-panel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1934,13 +2011,13 @@ a.quiet-link:hover {
   font-size: 0.85rem;
 }
 @media (max-width: 700px) {
-  .coach-fab-wrap {
+  .quick-actions {
     right: 16px;
     bottom: 16px;
   }
 }
-/* Room at the bottom so the floating button never covers the last line of the page. */
-main:has(.coach-fab-wrap) {
+/* Room at the bottom so the quick actions button never covers the last line of the page. */
+main.page {
   padding-bottom: 88px;
 }
 

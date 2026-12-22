@@ -22,7 +22,8 @@ import ProcessStats from '../components/ProcessStats';
 import StatsLayout from '../components/StatsLayout';
 import StatTile from '../components/StatTile';
 import Scorecard from '../components/Scorecard';
-import CoachButton from '../components/CoachButton';
+import CoachPanel from '../components/CoachPanel';
+import { usePageQuickAction } from '../components/QuickActions';
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** "1 win", "7 wins", "1 loss", "4 losses". */
@@ -60,6 +61,17 @@ export default function StatsPage() {
       streak: streaks(curve),
     };
   }, [data, filter, unit]);
+
+  // The AI coach, in the quick actions button: it gets the trades on this page.
+  usePageQuickAction(
+    data && calc
+      ? {
+          icon: '✦',
+          label: 'AI coach',
+          panel: (close) => <CoachPanel data={data} rows={calc.rows} filter={filter} unit={unit} tz={tz} onClose={close} />,
+        }
+      : null,
+  );
 
   if (!data || !calc) return <p className="muted">Loading…</p>;
   const { rows, s, curve, drawdown, runup, risk, streak } = calc;
@@ -164,7 +176,6 @@ export default function StatsPage() {
           )}
         </>
       )}
-      <CoachButton data={data} rows={rows} filter={filter} unit={unit} tz={tz} />
     </StatsLayout>
   );
 }

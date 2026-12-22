@@ -43,7 +43,7 @@ export function CoachPromptsSection() {
     <section className="card stack-tight" id="coach-prompts">
       <h2>AI coach prompts</h2>
       <p className="muted small">
-        Listed by the <strong>✦ AI coach</strong> button on Trade stats. Picking one copies the prompt followed by the trades on the page, to paste
+        Listed by <strong>✦ AI coach</strong> in the quick actions button (lower right) on Trade stats. Picking one copies the prompt followed by the trades on the page, to paste
         into Claude or another AI chat. Write what you want the AI to do with your data.
       </p>
       <div className="coach-prompt-editors">
