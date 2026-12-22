@@ -45,7 +45,7 @@ export default function TradeDetailPage() {
   }, [id]);
 
   // Breadcrumbs back to the trades list as it was left (filters, sort).
-  const crumbs = (here: string) => <Breadcrumbs items={[{ label: 'Trades', to: lastListUrl('/trades') }, { label: here }]} />;
+  const crumbs = (here: string) => <Breadcrumbs parent={lastListUrl('/trades')} items={[{ label: here }]} />;
   if (data === undefined || !journalData) return <p className="muted">Loading…</p>;
   if (data === null) {
     return (

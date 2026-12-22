@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { instrumentOf } from '../../domain/contracts';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
 import { dailyPnl, entryHour, equityCurve, maxDrawdown, maxRunup, riskRatios, streaks } from '../../domain/performance';
@@ -20,6 +20,8 @@ import { amount, hourLabel, pct, pf, ratio } from '../statFormat';
 import Highlights from '../components/Highlights';
 import ProcessStats from '../components/ProcessStats';
 import StatsLayout from '../components/StatsLayout';
+import Breadcrumbs from '../components/Breadcrumbs';
+import MenuLink from '../components/MenuLink';
 import StatTile from '../components/StatTile';
 import Scorecard from '../components/Scorecard';
 import CoachPanel from '../components/CoachPanel';
@@ -109,11 +111,12 @@ export default function StatsPage() {
     <StatsLayout
       title="Trade stats"
       unit={unit}
+      above={<Breadcrumbs />}
       links={
         <>
           {/* Tags mean trade tags here and day tags on Day stats, so they don't carry over. */}
-          <Link to={`/days/stats?${filterToParams({ ...filter, tagIds: [], tagMode: 'any' }).toString()}`}>Day stats →</Link>
-          <Link to={`/trades${search}`}>View these trades →</Link>
+          <MenuLink to={`/days/stats?${filterToParams({ ...filter, tagIds: [], tagMode: 'any' }).toString()}`} sameFilters />
+          <MenuLink to={`/trades${search}`} sameFilters />
         </>
       }
       sidebar={

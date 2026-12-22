@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { dailyResults, daySummary, dayStreaks } from '../../domain/dayStats';
 import { summarizeDays } from '../../domain/days';
 import type { TradeRow, Unit } from '../../domain/tradeRows';
@@ -7,6 +7,7 @@ import { useRememberListUrl } from '../components/Breadcrumbs';
 import { dateInZone } from '../../domain/time';
 import MonthCalendar from '../components/MonthCalendar';
 import Segmented from '../components/Segmented';
+import MenuLink from '../components/MenuLink';
 import TagChip from '../components/TagChip';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
@@ -125,9 +126,9 @@ function DaysSummary({ rows, unit }: { rows: TradeRow[]; unit: Unit }) {
           Now: <span className={streak.current > 0 ? 'win' : 'loss'}>{Math.abs(streak.current)} {streak.current > 0 ? 'green' : 'red'} in a row</span>
         </span>
       )}
-      <Link className="push" to="/days/stats">
-        Day stats →
-      </Link>
+      <span className="push">
+        <MenuLink to="/days/stats" />
+      </span>
     </div>
   );
 }

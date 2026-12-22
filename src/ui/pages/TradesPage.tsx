@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { applyFilter, filterToParams } from '../../domain/filters';
-import { useRememberListUrl } from '../components/Breadcrumbs';
+import Breadcrumbs, { useRememberListUrl } from '../components/Breadcrumbs';
+import MenuLink from '../components/MenuLink';
 import FilterBar from '../components/FilterBar';
 import TradesTable, { type SortState } from '../components/TradesTable';
 import { pnlIn } from '../../domain/tradeRows';
@@ -23,6 +24,7 @@ export default function TradesPage() {
   if (data.rows.length === 0) {
     return (
       <div className="stack">
+        <Breadcrumbs />
         <h1>Trades</h1>
         <p className="muted">
           No trades yet. <Link to="/import">Import your fills</Link> to get started, or <Link to="/trades/new">log a trade by hand</Link>.
@@ -40,14 +42,15 @@ export default function TradesPage() {
 
   return (
     <div className="stack">
+      <Breadcrumbs />
       <div className="row spread">
-        <h1>Trades</h1>
+        <h1>{filter.review === 'unreviewed' ? 'To review' : 'All trades'}</h1>
         <div className="row">
           <span className="muted">
             {filtered.length} of {data.rows.length} trades · {unit === 'points' ? 'P&L' : 'Net'}{' '}
             <strong className={pnlClass(total)}>{formatAmount(total, unit)}</strong>
           </span>
-          <Link to={`/stats?${filterToParams(filter).toString()}`}>Stats for these trades →</Link>
+          <MenuLink to={`/stats?${filterToParams(filter).toString()}`} sameFilters />
           <Link to="/trades/new" className="button">
             + Log a trade
           </Link>

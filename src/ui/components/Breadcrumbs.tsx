@@ -1,23 +1,45 @@
 /**
- * Breadcrumbs: "Days › December 2026 › Wed, Dec 10" at the top of pages below a top-level page.
- * Every crumb but the last is a link; the last one names the page you are on.
+ * Breadcrumbs: where the page is in the menu, then the page's own crumbs, e.g.
+ * "Stats › Day stats", "Trades › To review › MNQZ6 Long · 12/10 09:31",
+ * "Days › December 2026 › Wed, Dec 10". The menu part comes from menu.ts, so it always
+ * matches the top bar. A submenu's name (Stats) is plain text, as it isn't a page; the
+ * other crumbs but the last are links, and the last one names the page you are on.
  */
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
+import { findInMenu, hereOf } from '../menu';
 
 export interface Crumb {
   label: string;
-  /** Leave out for the current page (the last crumb). */
+  /** Leave out for the current page (the last crumb), or for a submenu's name. */
   to?: string;
 }
 
-export default function Breadcrumbs({ items }: { items: Crumb[] }) {
+interface Props {
+  /** Crumbs below the menu page, e.g. a month and a day. */
+  items?: Crumb[];
+  /**
+   * The URL of the menu page this page belongs to, when it isn't the current URL: a
+   * trade's page belongs to the list it was opened from (lastListUrl('/trades')).
+   */
+  parent?: string;
+}
+
+export default function Breadcrumbs({ items = [], parent }: Props) {
+  const { pathname, search } = useLocation();
+  const found = findInMenu(hereOf(parent ?? pathname + search));
+  const crumbs: Crumb[] = [];
+  if (found?.group) crumbs.push({ label: found.group.label });
+  // The menu page links back, unless it is the page you are on.
+  if (found) crumbs.push({ label: found.page.label, to: items.length ? (parent ?? found.page.to) : undefined });
+  crumbs.push(...items);
+
   return (
     <nav className="breadcrumbs" aria-label="Breadcrumb">
       <ol>
-        {items.map((c, i) => (
+        {crumbs.map((c, i) => (
           <li key={i}>
-            {c.to ? <Link to={c.to}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
+            {i === crumbs.length - 1 ? <span aria-current="page">{c.label}</span> : c.to ? <Link to={c.to}>{c.label}</Link> : <span>{c.label}</span>}
           </li>
         ))}
       </ol>

@@ -85,7 +85,7 @@ Click a preview to open the original in a new tab. Removing a screenshot from th
 
 ### 4. MAE / MFE from TradingView bars (optional)
 
-Import your fills first. Then, in TradingView, export a chart of the contract you traded (chart menu → *Export chart data…*) and drop the CSV on the Import page, under "MAE/MFE from price bars".
+Import your fills first. Then, in TradingView, export a chart of the contract you traded (chart menu → *Export chart data…*) and drop the CSV on **Import › Price bars (MAE/MFE)**.
 
 - **Any timeframe works; smaller bars are more exact.** The app reads the bar size from the file. 1-second or 10-second bars (TradingView Premium) are close to exact, because your Tradovate fills are timed to the millisecond. 1-minute bars are good. 5-minute bars or bigger can overstate MAE/MFE a lot, and the import warns about them.
 - **Smaller bars win.** Values from smaller bars are never replaced by values from bigger ones, so you can import 1-minute bars for everything and 10-second bars for the sessions you care about, in any order. The trade page shows which bar size a value came from.
@@ -122,7 +122,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 
   Above the calendar, one line sums up all your trading days: green and red days, the average day, the longest green and red streaks and the current one.
 
-  **Day stats** (Days › Day stats, or *Day stats →* in the summary): statistics per trading day (a day with at least one closed trade; green when its trades add up to a profit, red for a loss, flat at 0), filtered by date, account, instrument and **day tags** (the tags on a day journal, not on its trades; match any or all). Filters that pick trades within a day (direction, winners/losers, reviewed, playbook, grade, level) are left out: a day counts all its trades. Tags mean trade tags on Trade stats and day tags here, so the links between the two pages leave the tag filter behind.
+  **Day stats** (menu: Stats › Day stats, or *Open in Day stats* in the Days summary): statistics per trading day (a day with at least one closed trade; green when its trades add up to a profit, red for a loss, flat at 0), filtered by date, account, instrument and **day tags** (the tags on a day journal, not on its trades; match any or all). Filters that pick trades within a day (direction, winners/losers, reviewed, playbook, grade, level) are left out: a day counts all its trades. Tags mean trade tags on Trade stats and day tags here, so the links between the two pages leave the tag filter behind.
   - Trading days, share of green days, the average day (and average green and red day), best and worst day, the **longest green streak** and **longest red streak** (with their dates), and the current streak. Streaks count trading days only: a weekend or a day off doesn't break one, a flat day does.
   - **Over time:** net P&L per **week**, **month** (the default) or **year**, as a column chart and a table with days, green and red days, average, best and worst day. Click a column or row to see its trades.
   - **Tags on green and red days**, for all tags or one tag group: for each tag, on how many green and red days it appears, the share of all green days and of all red days that have it, and the net P&L of those days, plus the tags most tilted toward green days and toward red days (with 3+ days). A day has a tag when its day journal or any of its trades has it.

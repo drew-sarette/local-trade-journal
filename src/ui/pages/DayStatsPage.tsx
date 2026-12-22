@@ -7,7 +7,8 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { dailyResults, daySummary, dayStreaks, filterByDayTags } from '../../domain/dayStats';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
-import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
+import Breadcrumbs from '../components/Breadcrumbs';
+import MenuLink from '../components/MenuLink';
 import DayOverTime from '../components/DayOverTime';
 import DayTagsOnDays from '../components/DayTagsOnDays';
 import FilterBar, { type HideableFilter } from '../components/FilterBar';
@@ -50,8 +51,8 @@ export default function DayStatsPage() {
     <StatsLayout
       title="Day stats"
       unit={unit}
-      above={<Breadcrumbs items={[{ label: 'Days', to: lastListUrl('/days') }, { label: 'Day stats' }]} />}
-      links={<Link to={`/stats?${filterToParams(tradeFilter).toString()}`}>Trade stats →</Link>}
+      above={<Breadcrumbs />}
+      links={<MenuLink to={`/stats?${filterToParams(tradeFilter).toString()}`} sameFilters />}
       sidebar={<FilterBar data={data} filter={dayFilter} onChange={setFilter} hide={DAY_HIDDEN_FILTERS} tagsLabel="Day tags" tagOptions={dayTagOptions} />}
       footnote="Only closed trades are counted. Hover or tap ⓘ for what a number means."
     >

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { SyncIndicator } from './components/DriveSync';
+import NavMenu from './components/NavMenu';
 import { QuickActionsProvider } from './components/QuickActions';
 import { useUnit } from './hooks';
 import Segmented from './components/Segmented';
@@ -17,6 +18,7 @@ const DayPage = lazy(() => import('./pages/DayPage'));
 const DayStatsPage = lazy(() => import('./pages/DayStatsPage'));
 const StatsPage = lazy(() => import('./pages/StatsPage'));
 const ImportPage = lazy(() => import('./pages/ImportPage'));
+const BarImportPage = lazy(() => import('./pages/BarImportPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 /** App shell: top navigation + the page for the current URL. */
@@ -26,14 +28,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <span className="brand">Trade Journal</span>
-        <nav>
-          <NavLink to="/dashboard">Dashboard</NavLink>
-          <NavLink to="/trades">Trades</NavLink>
-          <NavLink to="/days">Days</NavLink>
-          <NavLink to="/stats">Trade stats</NavLink>
-          <NavLink to="/import">Import</NavLink>
-          <NavLink to="/settings">Settings</NavLink>
-        </nav>
+        <NavMenu />
         {/* P&L and MAE/MFE unit for every page. Points = per contract, before fees. */}
         <Segmented
           className="unit-toggle"
@@ -64,6 +59,7 @@ export default function App() {
                 <Route path="/stats/coach" element={<Navigate to="/stats" replace />} />
                 <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
                 <Route path="/import" element={<ImportPage />} />
+                <Route path="/import/bars" element={<BarImportPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/:topic" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />

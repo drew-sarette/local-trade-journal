@@ -42,6 +42,11 @@
 body {
   margin: 0;
 }
+/* Links keep the accent color once visited (no browser purple). :where() gives this no
+   weight, so any other rule that colors a link (menu, buttons, cards) still wins. */
+:where(a, a:visited) {
+  color: var(--accent);
+}
 h1 {
   font-size: 1.5rem;
   margin: 0;
@@ -94,6 +99,66 @@ textarea {
   color: var(--text);
   background: var(--bg);
   font-weight: 600;
+}
+/* A submenu (Stats ▾): a button that looks like the links, and a list below it. */
+.nav-group {
+  position: relative;
+}
+.topbar .nav-group-button {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.topbar .nav-group-button.active {
+  color: var(--text);
+  background: var(--bg);
+  font-weight: 600;
+}
+.nav-submenu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 60;
+  min-width: 260px;
+  margin: 0;
+  padding: 6px;
+  /* No gap above it, so moving the mouse from the button down doesn't close it. */
+  border-top: 4px solid transparent;
+  background-clip: padding-box;
+  list-style: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-submenu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.nav-group:hover .nav-submenu,
+.nav-group:focus-within .nav-submenu,
+.nav-group.open .nav-submenu {
+  display: flex;
+}
+.topbar .nav-submenu a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  color: var(--text);
+}
+.topbar .nav-submenu a:hover,
+.topbar .nav-submenu a:focus-visible {
+  background: var(--bg);
 }
 .page {
   padding: 24px;

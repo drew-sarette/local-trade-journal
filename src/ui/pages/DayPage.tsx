@@ -37,8 +37,8 @@ export default function DayPage() {
   return (
     <div className="stack">
       <Breadcrumbs
+        parent={lastListUrl('/days')}
         items={[
-          { label: 'Days', to: lastListUrl('/days') },
           { label: monthName, to: `/days?month=${month}` },
           { label: formatDate(date) },
         ]}

@@ -1,5 +1,5 @@
 /**
- * Compute MAE/MFE from a TradingView chart CSV of any bar size. The bars are used once and not stored.
+ * The Import › Price bars page (/import/bars): compute MAE/MFE from a TradingView chart CSV of any bar size. The bars are used once and not stored.
  * Flow: drop/choose a file → preview (product root, which trades it covers) → Apply.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -10,6 +10,7 @@ import { barSizeLabel } from '../../domain/excursion';
 import { formatInZone } from '../../domain/time';
 import { parseTradingViewBars, rootFromTradingViewFileName, type ParsedBar } from '../../import/parseTradingView';
 import { useSettings } from '../hooks';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 /** Bars bigger than this get a warning: their MAE/MFE can be much larger than the real one. */
 const COARSE_SECONDS = 300;
@@ -21,7 +22,7 @@ interface Loaded {
   warnings: string[];
 }
 
-export default function BarImport() {
+export default function BarImportPage() {
   const settings = useSettings();
   const fmt = (iso: string) => formatInZone(iso, settings.displayTimeZone, 'MM/dd/yyyy HH:mm');
   const roots = useLiveQuery(async () => (await db.contractSpecs.toArray()).filter((s) => !s.deleted).map((s) => s.root).sort(), []);
@@ -85,7 +86,8 @@ export default function BarImport() {
 
   return (
     <section className="stack">
-      <h2>MAE/MFE from price bars (TradingView)</h2>
+      <Breadcrumbs />
+      <h1>MAE/MFE from price bars (TradingView)</h1>
       <p className="muted">
         Import your fills first. Then, in TradingView, open a chart covering those trades and use the chart menu →{' '}
         <strong>Export chart data…</strong> → CSV, and drop it here. Any timeframe works, and the smaller the bars, the more

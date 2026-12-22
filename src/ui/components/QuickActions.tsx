@@ -18,6 +18,7 @@ import { dateInZone } from '../../domain/time';
 import { syncNow } from '../../sync/syncManager';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import { useJournalData, useSettings } from '../hooks';
+import { useDismiss } from '../useDismiss';
 
 /** A page's own quick action: a button that opens a panel above the quick actions button. */
 export interface PageQuickAction {
@@ -78,22 +79,10 @@ function QuickActions({ pageAction }: { pageAction: PageQuickAction | null }) {
     setPanelOpen(false);
   }, [pathname]);
 
-  // Close on Escape or a click outside.
-  useEffect(() => {
-    if (!open && !panelOpen) return;
-    const close = () => {
-      setOpen(false);
-      setPanelOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    const onDown = (e: MouseEvent) => wrapRef.current && !wrapRef.current.contains(e.target as Node) && close();
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-    };
-  }, [open, panelOpen]);
+  useDismiss(wrapRef, open || panelOpen, () => {
+    setOpen(false);
+    setPanelOpen(false);
+  });
 
   const today = dateInZone(new Date().toISOString(), settings.displayTimeZone);
   const currentTradeId = pathname.match(/^\/trades\/([^/]+)$/)?.[1];

@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { importFiles } from '../../db/importService';
 import { db } from '../../db/schema';
 import type { ImportSummary } from '../../domain/types';
 import { formatInZone } from '../../domain/time';
 import { useSettings } from '../hooks';
-import BarImport from '../components/BarImport';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 export default function ImportPage() {
   const settings = useSettings();
@@ -47,6 +48,7 @@ export default function ImportPage() {
 
   return (
     <div className="stack">
+      <Breadcrumbs />
       <h1>Import</h1>
       <h2>Fills from Tradovate, Interactive Brokers or TradingView</h2>
       <p className="muted">
@@ -156,7 +158,9 @@ export default function ImportPage() {
       )}
 
       <hr />
-      <BarImport />
+      <p className="muted">
+        MAE/MFE for your trades can be computed from TradingView price bars: <Link to="/import/bars">Import › Price bars</Link>.
+      </p>
     </div>
   );
 }

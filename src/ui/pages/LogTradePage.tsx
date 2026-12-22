@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import Breadcrumbs, { lastListUrl } from '../components/Breadcrumbs';
+import Breadcrumbs from '../components/Breadcrumbs';
 import ReviewedBox from '../components/ReviewedBox';
 import { ScreenshotInput, ShotFrame, screenshotFileName, tradeFileNameHint } from '../components/ScreenshotsEditor';
 import Segmented from '../components/Segmented';
@@ -147,7 +147,7 @@ export default function LogTradePage() {
 
   return (
     <div className="stack log-trade">
-      <Breadcrumbs items={[{ label: 'Trades', to: lastListUrl('/trades') }, { label: 'Log a trade' }]} />
+      <Breadcrumbs />
       <h1>Log a trade</h1>
       <p className="muted">
         For a trade you can't import. It's saved like an imported trade: P&amp;L, stats and the journal work the same, and you can delete it
