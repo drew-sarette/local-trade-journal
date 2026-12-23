@@ -37,6 +37,8 @@ let db: JournalDB;
 beforeEach(async () => {
   db = new JournalDB(`test-${Math.random()}`);
   await db.open();
+  // These tests count and name tags: start without the starter tags.
+  await Promise.all([db.tags.clear(), db.tagCategories.clear()]);
 });
 afterEach(() => db.delete());
 

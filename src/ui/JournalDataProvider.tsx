@@ -25,7 +25,7 @@ const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((i) => 
 type LoadedData = Omit<JournalData, 'allRows' | 'accounts' | 'accountFilter'>;
 
 async function loadJournalData(): Promise<LoadedData> {
-  const [trades, journals, specs, playbooks, grades, tags, tagCategories, levelNames] = await Promise.all([
+  const [trades, journals, specs, playbooks, grades, tags, tagCategories, levelNames, levelGroups] = await Promise.all([
     db.trades.toArray(),
     db.tradeJournals.toArray(),
     db.contractSpecs.toArray().then(alive),
@@ -34,6 +34,7 @@ async function loadJournalData(): Promise<LoadedData> {
     db.tags.toArray().then(alive),
     db.tagCategories.toArray().then(alive),
     db.levelNames.toArray().then(alive),
+    db.levelGroups.toArray().then(alive),
   ]);
   const pointValues = new Map(specs.map((s) => [s.root, s.pointValue]));
   const playbookById = byId(playbooks);
@@ -45,6 +46,7 @@ async function loadJournalData(): Promise<LoadedData> {
     tags,
     tagCategories,
     levelNames,
+    levelGroups,
     playbookById,
     gradeById: byId(grades),
     tagById: byId(tags),

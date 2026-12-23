@@ -6,6 +6,7 @@
  * them, but they're hidden from pickers.
  */
 import { newBase, nowIso } from '../domain/ids';
+import { UNGROUPED_LEVEL_COLOR } from '../domain/levelGroups';
 import type { ChecklistItem } from '../domain/types';
 import type { JournalDB } from './schema';
 
@@ -25,6 +26,7 @@ export async function createNamed(db: JournalDB, table: NamedListTable, rawName:
   }
   const base = { ...newBase(), name, archived: false };
   if (table === 'playbooks') await db.playbooks.add({ ...base, description: '', checklist: [] });
+  else if (table === 'levelNames') await db.levelNames.add({ ...base, groupId: null, color: UNGROUPED_LEVEL_COLOR });
   else await db[table].add(base);
   return base.id;
 }

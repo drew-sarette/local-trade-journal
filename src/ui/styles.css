@@ -595,23 +595,9 @@ input[type='color'] {
 .level-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-}
-.level {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
 }
-.level.selected {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  font-weight: 600;
-}
-
 /* ---------- Stats ---------- */
 .tiles {
   display: grid;

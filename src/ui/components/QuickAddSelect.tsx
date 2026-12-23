@@ -1,13 +1,14 @@
 /**
  * A dropdown with a "+ New…" option at the bottom. Choosing it swaps the dropdown for a
  * text box: type a name, press Enter, and the new item is created and selected.
+ * Options with a `group` are listed under its heading (list them group by group).
  */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 const NEW = '__new__';
 
 interface Props {
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; group?: string }[];
   value: string | null;
   onChange: (value: string | null) => void;
   /** Create a new item and return its id. */
@@ -68,12 +69,32 @@ export default function QuickAddSelect({ options, value, onChange, onCreate, emp
       }}
     >
       <option value="">{emptyLabel}</option>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
+      {groupRuns(options).map((run, i) => {
+        const items = run.options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ));
+        return run.group ? (
+          <optgroup key={`${run.group}-${i}`} label={run.group}>
+            {items}
+          </optgroup>
+        ) : (
+          <Fragment key={`none-${i}`}>{items}</Fragment>
+        );
+      })}
       <option value={NEW}>{newLabel}</option>
     </select>
   );
+}
+
+/** Consecutive options of the same group, in order. */
+function groupRuns<T extends { group?: string }>(options: T[]): { group?: string; options: T[] }[] {
+  const runs: { group?: string; options: T[] }[] = [];
+  for (const o of options) {
+    const last = runs[runs.length - 1];
+    if (last && last.group === o.group) last.options.push(o);
+    else runs.push({ group: o.group, options: [o] });
+  }
+  return runs;
 }

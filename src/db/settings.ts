@@ -50,18 +50,20 @@ export interface Settings {
 
 /** The starter day checklist of a new journal. */
 export const DEFAULT_DAY_CHECKLIST: ChecklistItem[] = [
-  { id: 'default-calendar', label: 'Checked the economic calendar' },
-  { id: 'default-levels', label: 'Marked key levels' },
-  { id: 'default-limits', label: 'Set loss limit and profit target' },
-  { id: 'default-plan', label: 'Followed my plan' },
-  { id: 'default-review', label: 'Reviewed my trades' },
+  { id: 'default-alarm', label: 'Set alarm to stop trading' },
+  { id: 'default-calendar', label: 'Check economic calendar' },
+  { id: 'default-news', label: 'Check news' },
+  { id: 'default-levels', label: 'Mark levels' },
+  { id: 'default-scenarios', label: 'Write out three scenario plan' },
+  { id: 'default-good-loss', label: 'Mentally rehearse a good loss' },
+  { id: 'default-sim-open', label: 'Trade in simulator for opening' },
 ];
 
 export const SETTING_DEFAULTS: Settings = {
   displayTimeZone: browserTimeZone(),
-  defaultFeePerContract: 0,
+  defaultFeePerContract: 1.9,
   storagePersisted: null,
-  amountUnit: 'points',
+  amountUnit: 'dollars',
   lastBackupAt: null,
   lastImportAccount: '',
   accountFilter: [],

@@ -102,7 +102,7 @@ describe('importFiles', () => {
 
   it('seeds default specs, grades and level names on first run', async () => {
     expect(await db.contractSpecs.where('root').equals('NNQ').first()).toMatchObject({ pointValue: 0.2, tickSize: 0.5 });
-    expect((await db.grades.orderBy('sortOrder').toArray()).map((g) => g.label)).toEqual(['A+', 'A', 'B', 'C', 'D', 'F']);
+    expect((await db.grades.orderBy('sortOrder').toArray()).map((g) => g.label)).toEqual(['A+', 'A', 'B+', 'B', 'C+', 'C', 'F']);
     expect(await db.levelNames.count()).toBeGreaterThan(0);
   });
 });

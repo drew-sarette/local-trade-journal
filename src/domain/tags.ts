@@ -25,3 +25,12 @@ export function colorForName(name: string): string {
 
 /** Case-insensitive name comparison. */
 export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** The starter tag categories of a new journal, each with its color, the kind of its tags, and its tags. */
+export const DEFAULT_TAG_CATEGORIES: { name: string; color: string; kind: 'trade' | 'day'; tags: string[] }[] = [
+  { name: 'emotion', color: '#26ed32', kind: 'trade', tags: ['FOMO', 'desperate', 'shame', 'unstoppable'] },
+  { name: 'entry', color: '#2e2cc4', kind: 'trade', tags: ['confirmation', 'front-run', 'touch'] },
+  { name: 'sleep', color: '#2bffe2', kind: 'day', tags: ['good', 'bad'] },
+  { name: 'open', color: '#4e5a58', kind: 'day', tags: ['apdv', 'bpdv', 'ipdv'] },
+  { name: 'gex', color: '#7c3aed', kind: 'day', tags: ['positive', 'negative'] },
+];

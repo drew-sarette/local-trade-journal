@@ -2,8 +2,9 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { upgradeFileTables } from './fileUpgrade';
-import { DEFAULT_EXPENSE_CATEGORIES, JournalDB, SCHEMA_VERSION } from './schema';
-import { dayTagIdFor } from '../domain/ids';
+import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_GRADES, JournalDB, SCHEMA_VERSION } from './schema';
+import { dayTagIdFor, seedIdFor } from '../domain/ids';
+import { DEFAULT_LEVEL_GROUPS } from '../domain/levelGroups';
 import { checkBackup, exportDatabase } from './backup';
 import { getSetting } from './settings';
 
@@ -29,7 +30,7 @@ describe('schema', () => {
     expect(db.verno).toBe(SCHEMA_VERSION);
     expect(db.tables.map((t) => t.name)).not.toContain('dayLevels');
     expect(await db.fills.count()).toBe(0);
-    expect(await db.grades.count()).toBe(6); // the defaults are back
+    expect(await db.grades.count()).toBe(DEFAULT_GRADES.length); // the defaults are back
     expect(await getSetting(db, 'schemaVersion')).toBe(SCHEMA_VERSION);
     await db.delete();
   });
@@ -100,5 +101,24 @@ describe('schema', () => {
     expect(out.expenseCategories).toHaveLength(DEFAULT_EXPENSE_CATEGORIES.length);
     const own = [{ id: 'mine', name: 'Mine' }];
     expect(upgradeFileTables({ expenseCategories: own }, 6).expenseCategories).toBe(own);
+  });
+  it('a version 6 database gets level groups, its levels sorted into them', async () => {
+    const name = `upgrade-v6-${Math.random()}`;
+    const v6 = new Dexie(name);
+    v6.version(6).stores({ levelNames: 'id, name', settings: 'id, &key' });
+    const base = { createdAt: 'c', updatedAt: 'u', deleted: false, archived: false };
+    await v6.table('levelNames').bulkAdd([
+      { ...base, id: 'l1', name: 'PDH' },
+      { ...base, id: 'l2', name: 'Round number' },
+    ]);
+    v6.close();
+
+    const db = new JournalDB(name);
+    await db.open();
+    expect(await db.levelGroups.count()).toBe(DEFAULT_LEVEL_GROUPS.length);
+    expect((await db.levelNames.get('l1'))?.groupId).toBe(seedIdFor('levelGroups', 'Prior day'));
+    expect((await db.levelNames.get('l2'))?.groupId).toBeNull();
+    expect((await db.levelNames.where('groupId').equals(seedIdFor('levelGroups', 'Initial balance')).toArray()).map((l) => l.name).sort()).toEqual(['IB-1.5', 'IB-2', 'IB1.5', 'IB2', 'IBH', 'IBL', 'IBM']);
+    await db.delete();
   });
 });

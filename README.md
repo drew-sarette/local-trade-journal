@@ -64,7 +64,7 @@ On a trade's page:
 - **Playbook:** pick from your list, or create one with "+ New playbook…". The playbook's description and **checklist** show under it: tick the items this trade met. Changing a trade's playbook clears its ticks (after asking). *Edit playbook* opens it in Settings.
 - **Process:** once you tick *Reviewed*, the trade is rated. It **followed its playbook** when it has one and every checklist item is ticked; otherwise it **didn't** (the line under the checklist says which items were missed). A playbook with an empty checklist leaves its trades unrated. The trade is judged against the checklist as it was when you last ticked or reviewed it, so adding an item to a playbook later doesn't change old trades.
 - **Grade:** one click, A+ to F. The scale is editable in Settings.
-- **Levels:** the key levels the trade was taken at (PDH, VWAP, POC…), picked on the trade's page like tags; *+ New level name…* adds one. Level names are managed in Settings → Level names.
+- **Levels:** the key levels the trade was taken at (PDH, VWAP, POC…), picked on the trade's page like tags and shown in their group's color; *+ New level name…* adds one. Level names and their groups are managed in Settings → Level names.
 - **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`). A trade also has its day's **day tags** (set in the day journal): they show faded next to its own tags and are changed on the day.
 - **Notes**, **initial stop** as a **price** (e.g. 21490.25, not "10 points"), and **MAE / MFE** in **points** per contract from the average entry (e.g. 4.5), not prices. Next to the stop, the page shows the risk it set (points, and dollars for the whole position) and the P&L in R (net P&L ÷ risk). It warns when the stop looks like a distance or is on the wrong side of the entry.
 - **Screenshots:** see below.
@@ -163,7 +163,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 
 The **Account** switch in the top bar (right side, next to *Points | $*; always shown) picks which accounts' trades every page shows: Dashboard, trades, days, calendar, both stats pages and the quick actions. *All* (nothing ticked) shows every account. Tick one or more to see, say, only your live account. While some accounts are hidden, the switch is highlighted. The choice is saved on this device only, so each computer or browser can watch its own accounts. Day journal entries (notes, checklist, limits) belong to the date, not an account, so they show whichever accounts are picked.
 
-The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown and counted:
+The **Points | $** switch in the top bar (it starts on $) changes how P&L and MAE/MFE are shown and counted:
 
 | | Points (default) | $ |
 |---|---|---|
@@ -187,12 +187,13 @@ Settings has a sidebar of topics grouped into Trading, Journal, Stats and Data; 
 
 - **General**
   - **Display timezone** for times, and for which calendar day a trade belongs to (by its entry time).
-  - **Default fee per contract**, used only when the export has no commission.
+  - **Default fee per contract**, used only when the export has no commission. It starts at $1.90.
 - **Contracts:** point value and tick size per product root. Changing a point value recalculates P&L.
 - **Expense categories:** the categories of the Expenses page. Rename, add or archive (archived ones are hidden when adding an expense; expenses that have one keep it).
 - **Playbooks:** each has a name, a description (when to take it, entry, stop, targets) and a checklist ticked on every trade that uses it. Add, rename, reorder and remove checklist items; items already ticked on past trades stay there. Archive a playbook to hide it from the picker without touching old trades.
-- **Grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day. Tags are listed as **trade tags** and **day tags**: a tag is one or the other, so the same name can exist as both (merging works only within a kind). Categories are shared by both kinds.
-- **Day checklist:** the items ticked on each day's journal entry, e.g. your pre-market routine. It starts with five common items. Removing an item keeps it on the past days where it was ticked.
+- **Level names:** levels by **group**, each group with a color for its levels. It starts with Initial balance (IBH, IBL, IBM, IB1.5, IB-1.5, IB2, IB-2) in red, Globex VWAP (gVWAP, gUB, gLB) in green, RTH VWAP (rthVWAP, rthUB, rthLB) in black, Weekly VWAP (wVWAP, wUB, wLB) in purple, Prior day (pdH, pdL, pdPOC, pdVAH, pdVAL) in gray, Volume profile (POC, VAH, VAL) in blue, Overnight (onH, onL) in amber and GEX (P1, C1) in purple, plus CLVN without a group. Changing a group's color recolors all its levels, and a level moved into a group (or added in it) takes its color; a level can still get a color of its own. Groups are only for display: each level name is unique across all groups, so adding one that already exists in another group is refused (move it with its group menu instead). Rename, add, archive and delete groups (deleting one keeps its levels, without a group). The level picker and the Level filter list levels by group.
+- **Grades, tags:** rename, archive, reorder, recolor or merge. Grades start as A+, A, B+, B, C+, C, F. Tags start with trade tags *emotion* (FOMO, desperate, shame, unstoppable) and *entry* (confirmation, front-run, touch), and day tags *sleep* (good, bad), *open* (apdv, bpdv, ipdv) and *gex* (positive, negative). Renaming or merging a tag updates every trade and day. Tags are listed as **trade tags** and **day tags**: a tag is one or the other, so the same name can exist as both (merging works only within a kind). Categories are shared by both kinds.
+- **Day checklist:** the items ticked on each day's journal entry, e.g. your pre-market routine. It starts with seven: Set alarm to stop trading, Check economic calendar, Check news, Mark levels, Write out three scenario plan, Mentally rehearse a good loss, Trade in simulator for opening. Removing an item keeps it on the past days where it was ticked.
 - **Storage:** whether the browser granted persistent storage.
 - **Backup:** see below.
 - **AI coach prompts:** the prompts listed by ✦ AI coach in the quick actions button on Trade stats. Four come built in (Coach review, Find my leaks, Plan next week, Review my notes). Edit them, add your own (a name and what you want the AI to do with your data), reorder or delete them; *Restore built-in prompts* puts the built-in ones back as they were and keeps yours. Prompts sync like other settings.
@@ -289,8 +290,9 @@ samples/    Your own Tradovate, IBKR and TradingView exports for the tests (git-
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
   - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
   - Version 4 is the first layout kept. Databases from earlier versions (sample data only) are emptied and reseeded once when opened. Backups and Drive sync data from earlier versions are refused: delete the Drive data in Settings → Danger zone and sync again.
+  - Version 7 adds level groups, with a group and a color on every level name: a starter level (by name) goes in its starter group, others are ungrouped, and missing starter levels are added.
   - Version 6 adds expenses and expense categories (seeded with the defaults).
-  - Version 5 makes every tag a trade tag or a day tag (`src/domain/tagKinds.ts`): a tag used only on days becomes a day tag, any other a trade tag, and a tag used on both trades and days stays a trade tag while its days get a day tag of the same name. Version 4 and 5 databases, backups and Drive sync data are converted to the current version when opened or read (`src/db/fileUpgrade.ts`).
+  - Version 5 makes every tag a trade tag or a day tag (`src/domain/tagKinds.ts`): a tag used only on days becomes a day tag, any other a trade tag, and a tag used on both trades and days stays a trade tag while its days get a day tag of the same name. Databases, backups and Drive sync data from version 4 on are converted to the current version when opened or read (`src/db/fileUpgrade.ts`).
   - Backups and sync data from a newer version than the app are refused.
 - **Broker format changes:** if Tradovate, IBKR or TradingView renames a column, fix it in `src/import/tradovateColumns.ts`, `src/import/ibkrColumns.ts` or `TRADINGVIEW_TRADES_COLUMNS` in `src/import/parseTradingViewTrades.ts`.
 

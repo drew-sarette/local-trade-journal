@@ -224,6 +224,7 @@ const TABLE_LABELS: Record<string, string> = {
   tradeJournals: 'Trade journal entries',
   days: 'Day notes/tags',
   levelNames: 'Level names',
+  levelGroups: 'Level groups',
   playbooks: 'Playbooks',
   grades: 'Grades',
   tagCategories: 'Tag categories',
@@ -232,6 +233,8 @@ const TABLE_LABELS: Record<string, string> = {
   screenshots: 'Screenshots',
   importBatches: 'Import history',
   settings: 'Settings',
+  expenses: 'Expenses',
+  expenseCategories: 'Expense categories',
 };
 
 export function BackupSection() {

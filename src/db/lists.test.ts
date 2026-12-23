@@ -39,8 +39,8 @@ describe('playbooks / level names', () => {
   });
 
   it('level names are seeded and can be extended', async () => {
-    const pdh = (await db.levelNames.toArray()).find((l) => l.name === 'PDH')!;
-    expect(await createNamed(db, 'levelNames', 'pdh')).toBe(pdh.id);
+    const pdh = (await db.levelNames.toArray()).find((l) => l.name === 'pdH')!;
+    expect(await createNamed(db, 'levelNames', 'PDH')).toBe(pdh.id);
     await createNamed(db, 'levelNames', 'IB high');
     expect((await db.levelNames.toArray()).map((l) => l.name)).toContain('IB high');
   });
@@ -65,28 +65,28 @@ describe('grades', () => {
 
   it('adds at the end and reorders', async () => {
     await addGrade(db, 'A++');
-    expect(await labels()).toEqual(['A+', 'A', 'B', 'C', 'D', 'F', 'A++']);
+    expect(await labels()).toEqual(['A+', 'A', 'B+', 'B', 'C+', 'C', 'F', 'A++']);
     const app = (await db.grades.toArray()).find((g) => g.label === 'A++')!;
-    for (let i = 0; i < 6; i++) await moveGrade(db, app.id, -1);
+    for (let i = 0; i < 7; i++) await moveGrade(db, app.id, -1);
     await moveGrade(db, app.id, -1); // already first: no-op
-    expect(await labels()).toEqual(['A++', 'A+', 'A', 'B', 'C', 'D', 'F']);
+    expect(await labels()).toEqual(['A++', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'F']);
   });
 
   it('cannot delete a grade that is in use', async () => {
-    const d = (await db.grades.toArray()).find((g) => g.label === 'D')!;
+    const d = (await db.grades.toArray()).find((g) => g.label === 'C+')!;
     await updateJournal(db, 'trade-1', { gradeId: d.id });
     await expect(deleteGrade(db, d.id)).rejects.toThrow('used by 1 trade');
     await updateJournal(db, 'trade-1', { gradeId: null });
     await deleteGrade(db, d.id);
-    expect(await labels()).toEqual(['A+', 'A', 'B', 'C', 'F']);
+    expect(await labels()).toEqual(['A+', 'A', 'B+', 'B', 'C', 'F']);
   });
 });
 
 describe('trade levels', () => {
   it('a trade names its levels, each once', async () => {
     const names = await db.levelNames.toArray();
-    const pdh = names.find((l) => l.name === 'PDH')!.id;
-    const vwap = names.find((l) => l.name === 'VWAP')!.id;
+    const pdh = names.find((l) => l.name === 'pdH')!.id;
+    const vwap = names.find((l) => l.name === 'gVWAP')!.id;
     await setTradeLevels(db, 't', [pdh, vwap, pdh]);
     expect(await db.tradeJournals.get('t')).toMatchObject({ levelNameIds: [pdh, vwap] });
   });

@@ -1,6 +1,7 @@
 /** The trade filter controls. Used by the trades list and the stats page. */
 import { instrumentOf } from '../../domain/contracts';
 import { EMPTY_FILTER, isFilterEmpty, type TradeFilter } from '../../domain/filters';
+import { levelsByGroup } from '../../domain/levelOrder';
 import type { Tag } from '../../domain/types';
 import type { JournalData } from '../hooks';
 import MultiSelect, { type Option } from './MultiSelect';
@@ -112,7 +113,7 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagOption
       {!hide.includes('level') && (
         <MultiSelect
           label="Level"
-          options={data.levelNames.map((l) => ({ value: l.id, label: l.name }))}
+          options={levelsByGroup(data.levelNames, data.levelGroups).map(({ level, group }) => ({ value: level.id, label: level.name, group: group?.name ?? 'No group' }))}
           selected={filter.levelNameIds}
           onChange={(v) => set('levelNameIds', v)}
         />

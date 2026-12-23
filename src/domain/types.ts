@@ -145,6 +145,16 @@ export interface ChecklistItem {
 export interface LevelName extends BaseRecord {
   name: string;
   archived: boolean;
+  /** Its group ("Prior day"…), or null. */
+  groupId: string | null;
+  /** Shown on the level's chips. Set from its group's color, and can be changed per level. */
+  color: string;
+}
+
+/** A family of levels ("Initial balance", "Volume profile"…) with one color for all of them. */
+export interface LevelGroup extends BaseRecord {
+  name: string;
+  color: string;
 }
 
 /** A playbook: a named setup with a description and a checklist ticked on each trade that uses it. */

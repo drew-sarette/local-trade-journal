@@ -58,6 +58,8 @@ beforeEach(async () => {
   a = new JournalDB(`a-${Math.random()}`);
   b = new JournalDB(`b-${Math.random()}`);
   await Promise.all([a.open(), b.open()]);
+  // These tests count and compare tags: start without the starter tags.
+  await Promise.all([a, b].flatMap((d) => [d.tags.clear(), d.tagCategories.clear()]));
   drive = new FakeDrive();
   memA = empty;
   memB = empty;
@@ -192,7 +194,7 @@ describe('syncWithDrive', () => {
       expect(r.wiped).toBe(true);
       expect(await b.fills.count()).toBe(0);
       expect(await b.trades.count()).toBe(0);
-      expect(await b.tags.count()).toBe(0);
+      expect((await b.tags.toArray()).map((t) => t.name)).not.toContain('fomo');
       expect(await b.grades.count()).toBeGreaterThan(0); // defaults are back
 
       // New data after the wipe syncs normally and is not wiped again.
@@ -202,7 +204,9 @@ describe('syncWithDrive', () => {
       memB = r1.memory;
       const r2 = await syncWithDrive(a, drive, memA, false);
       expect(r2.wiped).toBe(false);
-      expect((await a.tags.toArray()).map((t) => t.name)).toEqual(['after']);
+      // The wipe reseeded the starter tags on both devices; the new tag came across.
+      expect((await a.tags.toArray()).map((t) => t.name)).toContain('after');
+      expect((await a.tags.toArray()).map((t) => t.name)).not.toContain('fomo');
     });
 
     it('a device connecting for the first time after a wipe keeps its data', async () => {

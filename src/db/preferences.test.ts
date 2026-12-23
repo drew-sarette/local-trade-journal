@@ -41,7 +41,7 @@ describe('settings that regroup trades', () => {
   });
 
   it('default fee applies to fills without commission', async () => {
-    expect((await trade()).fees).toBe(0);
+    expect((await trade()).fees).toBe(3.8); // the starter fee, $1.90 per contract per side
     await setDefaultFee(db, 0.35);
     expect(await trade()).toMatchObject({ fees: 0.7, pnlNet: -21.95, feesEstimated: true });
     await expect(setDefaultFee(db, -1)).rejects.toThrow();

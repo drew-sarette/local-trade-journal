@@ -2,8 +2,9 @@
  * Backups and Drive sync files from older schema versions (4 and up) are read as the current
  * one, by the same steps as the database upgrades in schema.ts.
  */
+import { addLevelGroups } from '../domain/levelGroups';
 import { sortTagKinds } from '../domain/tagKinds';
-import { defaultExpenseCategories } from './schema';
+import { defaultExpenseCategories, SEED_TIME } from './schema';
 
 type Tables = Record<string, Record<string, unknown>[]>;
 
@@ -17,6 +18,11 @@ export function upgradeFileTables<T extends Tables>(tables: T, fromVersion: numb
   if (fromVersion < 6) {
     // Version 6: expenses, and the default expense categories.
     out = { ...out, expenses: out.expenses ?? [], expenseCategories: out.expenseCategories ?? (defaultExpenseCategories() as unknown as Tables[string]) };
+  }
+  if (fromVersion < 7) {
+    // Version 7: level groups, and a group and color on every level name.
+    const sorted = addLevelGroups(out.levelNames ?? [], SEED_TIME);
+    out = { ...out, levelNames: sorted.levelNames, levelGroups: out.levelGroups ?? (sorted.levelGroups as unknown as Tables[string]) };
   }
   return out as T;
 }

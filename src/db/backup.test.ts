@@ -5,7 +5,7 @@ import { backupFileName, checkBackup, decodeRow, deleteAllData, encodeRow, expor
 import { updateDay } from './days';
 import { importFiles } from './importService';
 import { updateJournal } from './journal';
-import { JournalDB } from './schema';
+import { DEFAULT_GRADES, JournalDB } from './schema';
 import { setSetting } from './settings';
 import { findOrCreateTag } from './tags';
 
@@ -88,6 +88,6 @@ describeWithSamples('backup', () => {
     expect(backupFileName('2026-12-16')).toBe('trade-journal-backup-2026-12-16.json');
     await deleteAllData(db);
     expect(await db.fills.count()).toBe(0);
-    expect(await db.grades.count()).toBe(6); // defaults seeded again
+    expect(await db.grades.count()).toBe(DEFAULT_GRADES.length); // defaults seeded again
   });
 });

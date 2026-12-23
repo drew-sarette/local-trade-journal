@@ -12,7 +12,7 @@ import { DayIndexContext, JournalDataContext } from './JournalDataProvider';
 import { getAllSettings, setSetting, SETTING_DEFAULTS, type Settings } from '../db/settings';
 import { filterToParams, paramsToFilter, type TradeFilter } from '../domain/filters';
 import type { TradeRow, Unit } from '../domain/tradeRows';
-import type { ContractSpec, Grade, LevelName, Playbook, Tag, TagCategory } from '../domain/types';
+import type { ContractSpec, Grade, LevelGroup, LevelName, Playbook, Tag, TagCategory } from '../domain/types';
 
 export function useSettings(): Settings {
   return useLiveQuery(() => getAllSettings(db), [], SETTING_DEFAULTS);
@@ -46,6 +46,7 @@ export interface JournalData {
   tags: Tag[];
   tagCategories: TagCategory[];
   levelNames: LevelName[];
+  levelGroups: LevelGroup[];
   playbookById: Map<string, Playbook>;
   gradeById: Map<string, Grade>;
   tagById: Map<string, Tag>;

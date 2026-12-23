@@ -13,6 +13,7 @@ import { GradeManager, NamedListManager } from '../components/ListManagers';
 import { PlaybooksSection } from '../components/PlaybooksSettings';
 import { BackupSection, ContractSpecsManager, GeneralSettings, StorageStatus } from '../components/SettingsSections';
 import { StatsDisplaySection } from '../components/StatsDisplaySettings';
+import LevelManager from '../components/LevelManager';
 import TagManager from '../components/TagManager';
 
 interface Topic {
@@ -51,8 +52,8 @@ const GROUPS: { label: string; topics: Topic[] }[] = [
       {
         id: 'levels',
         label: 'Level names',
-        keywords: 'key levels pdh vwap poc',
-        render: () => <NamedListManager table="levelNames" title="Level names" help='Names of the key levels you trade at, e.g. "PDH", "VWAP", "ONL". Pick them on a trade to say which level(s) it was taken at.' />,
+        keywords: 'key levels pdh vwap poc groups colors',
+        render: () => <LevelManager />,
       },
       { id: 'tags', label: 'Tags', keywords: 'tag groups categories mistake emotion color merge', render: () => <TagManager /> },
       { id: 'day-checklist', label: 'Day checklist', keywords: 'routine pre-market review day', render: () => <DayChecklistSection /> },

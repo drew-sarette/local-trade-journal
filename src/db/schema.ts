@@ -13,7 +13,9 @@
 import Dexie, { type Table } from 'dexie';
 import { DEFAULT_CONTRACT_SPECS } from '../domain/contracts';
 import { newBase, seedIdFor } from '../domain/ids';
+import { addLevelGroups, defaultLevelGroups, defaultLevelNames } from '../domain/levelGroups';
 import { sortTagKinds } from '../domain/tagKinds';
+import { DEFAULT_TAG_CATEGORIES } from '../domain/tags';
 import type {
   ContractSpec,
   Day,
@@ -22,6 +24,7 @@ import type {
   Fill,
   Grade,
   ImportBatch,
+  LevelGroup,
   LevelName,
   Screenshot,
   Setting,
@@ -32,11 +35,10 @@ import type {
   TradeJournal,
 } from '../domain/types';
 
-export const SCHEMA_VERSION = 6;
-export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
+export const SCHEMA_VERSION = 7;
+export const DEFAULT_GRADES = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'F'];
 /** createdAt/updatedAt of records seeded on first run (older than any real edit). */
 export const SEED_TIME = '2000-01-01T00:00:00.000Z';
-export const DEFAULT_LEVEL_NAMES = ['PDH', 'PDL', 'PDC', 'ONH', 'ONL', 'VWAP', 'POC', 'VAH', 'VAL'];
 export const DEFAULT_EXPENSE_CATEGORIES = ['Subscriptions', 'Market data', 'Platform & software', 'Broker fees', 'Prop firm fees', 'Education', 'Hardware', 'Other'];
 
 /** The seeded expense categories (fixed ids and timestamp, like the other defaults). */
@@ -69,6 +71,7 @@ export class JournalDB extends Dexie {
   tradeJournals!: Table<TradeJournal, string>;
   days!: Table<Day, string>;
   levelNames!: Table<LevelName, string>;
+  levelGroups!: Table<LevelGroup, string>;
   playbooks!: Table<Playbook, string>;
   grades!: Table<Grade, string>;
   tagCategories!: Table<TagCategory, string>;
@@ -113,6 +116,16 @@ export class JournalDB extends Dexie {
         await tx.table('settings').where('key').equals('schemaVersion').modify({ value: 6 });
       });
 
+    // Version 7: level groups, each with a color for its levels (see domain/levelGroups.ts).
+    this.version(7)
+      .stores({ levelGroups: 'id, name', levelNames: 'id, name, groupId' })
+      .upgrade(async (tx) => {
+        const sorted = addLevelGroups(await tx.table('levelNames').toArray(), SEED_TIME);
+        await tx.table('levelNames').bulkPut(sorted.levelNames);
+        await tx.table('levelGroups').bulkPut(sorted.levelGroups);
+        await tx.table('settings').where('key').equals('schemaVersion').modify({ value: 7 });
+      });
+
     // Runs once, when the database is first created: fill in sensible defaults.
     // Seeded records get deterministic IDs and a fixed old timestamp, so every device
     // seeds identical records, and when syncing any real edit (newer) beats a fresh default.
@@ -132,8 +145,22 @@ export function seedDefaults(table: (name: string) => Table, has: (name: string)
     table('grades').bulkAdd(
       DEFAULT_GRADES.map((label, i) => ({ ...newBase(seedIdFor('grades', label), SEED_TIME), label, sortOrder: i })),
     ),
-    table('levelNames').bulkAdd(
-      DEFAULT_LEVEL_NAMES.map((name) => ({ ...newBase(seedIdFor('levelNames', name), SEED_TIME), name, archived: false })),
+    // A database upgraded from before version 4 gets them from the version 7 step.
+    has('levelGroups') && table('levelNames').bulkAdd(defaultLevelNames(SEED_TIME)),
+    has('levelGroups') && table('levelGroups').bulkAdd(defaultLevelGroups(SEED_TIME)),
+    table('tagCategories').bulkAdd(
+      DEFAULT_TAG_CATEGORIES.map((c) => ({ ...newBase(seedIdFor('tagCategories', c.name), SEED_TIME), name: c.name, color: c.color })),
+    ),
+    table('tags').bulkAdd(
+      DEFAULT_TAG_CATEGORIES.flatMap((c) =>
+        c.tags.map((name) => ({
+          ...newBase(seedIdFor('tags', `${c.kind}|${c.name}|${name}`), SEED_TIME),
+          name,
+          kind: c.kind,
+          categoryId: seedIdFor('tagCategories', c.name),
+          color: c.color,
+        })),
+      ),
     ),
     table('settings').add({ ...newBase(seedIdFor('settings', 'schemaVersion')), key: 'schemaVersion', value: SCHEMA_VERSION }),
   ]);
