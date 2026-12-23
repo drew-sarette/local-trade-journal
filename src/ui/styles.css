@@ -935,6 +935,56 @@ label.button.disabled {
   stroke: var(--muted);
   stroke-dasharray: 4 4;
 }
+/* Scatter plots: translucent dots (so dense areas look darker), the fit line, and its SD bands. */
+.chart-scatter circle {
+  fill: var(--accent);
+  fill-opacity: 0.6;
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.chart-fit {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.chart-band {
+  fill: var(--text);
+  opacity: 0.1;
+}
+.chart-band-2 {
+  fill: var(--text);
+  opacity: 0.05;
+}
+.chart-axis .chart-axis-title {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.scatter-controls {
+  gap: 8px 12px;
+}
+.scatter-legend {
+  display: grid;
+  gap: 4px;
+}
+.scatter-legend p {
+  margin: 0;
+}
+.scatter-key-line {
+  display: inline-block;
+  width: 18px;
+  height: 2px;
+  background: var(--text);
+}
+.scatter-key-band,
+.scatter-key-band-2 {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.scatter-key-band-2 {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
 .chart-tooltip {
   position: absolute;
   pointer-events: none;

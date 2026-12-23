@@ -12,6 +12,7 @@ import InfoTip from '../components/InfoTip';
 import StatsDisplaySettings from '../components/StatsDisplaySettings';
 import { DirectionBreakdown, OutcomeBreakdown } from '../components/FixedPies';
 import TagBreakdowns from '../components/TagBreakdown';
+import ScatterPlots from '../components/ScatterPlots';
 import type { Unit } from '../../domain/tradeRows';
 import { formatAmount, formatMoney, pnlClass } from '../format';
 import { useJournalData, useSettings, useTradeFilter, useUnit, type JournalData } from '../hooks';
@@ -166,6 +167,16 @@ export default function StatsPage() {
                 </div>
               )}
               <Breakdowns data={data} rows={rows} unit={unit} tz={tz} shown={shown} drill={drill} />
+            </section>
+          )}
+
+          {/* How do two things go together? */}
+          {shown('scatter') && (
+            <section className="stack">
+              <h2 className="section-title">Scatter plots</h2>
+              <div className="pie-grid">
+                <ScatterPlots rows={rows} unit={unit} timeZone={tz} configs={settings.scatterPlots} />
+              </div>
             </section>
           )}
 

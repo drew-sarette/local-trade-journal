@@ -172,7 +172,9 @@ export default function HelpPage() {
               <Link to="/stats">Trade stats</Link>:
             </strong>{' '}
             P&L, win rate, payoff and expectancy, the trader scorecard (your edge in R; trades need a stop), your process numbers,
-            highlights, the equity curve, and breakdowns by playbook, tag, time of day and more. <em>Choose stats</em> picks what's shown.
+            highlights, the equity curve, breakdowns by playbook, tag, time of day and more, and scatter plots: pick any two things (MAE and
+            P&L, entry time and R…) to see whether they go together, with an optional line of best fit. <em>Choose stats</em> picks
+            what's shown.
           </li>
           <li>
             <strong>

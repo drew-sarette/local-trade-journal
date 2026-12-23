@@ -3,7 +3,7 @@
  * Colors come from the app's CSS variables, so light and dark mode both work.
  * Green/red is never the only signal: bars go up or down from zero and every number is signed.
  */
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { EquityPoint, Excursion } from '../../domain/performance';
 import type { HistogramBucket } from '../../domain/reports';
@@ -11,6 +11,8 @@ import type { Stats } from '../../domain/stats';
 import { formatInZone } from '../../domain/time';
 import type { Unit } from '../../domain/tradeRows';
 import { formatAmount } from '../format';
+import type { LinearFit, ScatterAxis, ScatterPoint } from '../../domain/scatter';
+import { scatterTick, scatterTicks, scatterValue } from '../scatterFormat';
 
 // ---------- shared pieces ----------
 
@@ -574,6 +576,163 @@ export function RateChart({ bars, onOpen, target, height = 220 }: { bars: RateBa
           {hovered.lines.map((l) => (
             <div key={l}>{l}</div>
           ))}
+        </Tooltip>
+      )}
+    </div>
+  );
+}
+
+// ---------- scatter ----------
+
+const SCATTER_PAD = { top: 12, right: 16, bottom: 46, left: 76 };
+/** How close (px) the pointer must be to a point to pick it: well over the dot, so it's easy to hit. */
+const PICK_RADIUS = 28;
+
+interface ScatterProps {
+  points: ScatterPoint[];
+  x: ScatterAxis;
+  y: ScatterAxis;
+  unit: Unit;
+  timeZone: string;
+  fit: LinearFit | null;
+  /** The line of best fit, and bands at ±1 SD (1) or ±1 and ±2 SD (2). */
+  showFit: boolean;
+  bands: 0 | 1 | 2;
+  height?: number;
+}
+
+/**
+ * One dot per trade. Hover for the trade (the nearest dot to the pointer), click to open it.
+ * Optionally the least-squares line, with bands one and two residual SDs above and below it.
+ */
+export function ScatterChart({ points, x: xAxis, y: yAxis, unit, timeZone, fit, showFit, bands, height = 340 }: ScatterProps) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  const navigate = useNavigate();
+  const plotW = Math.max(0, width - SCATTER_PAD.left - SCATTER_PAD.right);
+  const plotH = height - SCATTER_PAD.top - SCATTER_PAD.bottom;
+
+  const { xTicks, yTicks, px, py } = useMemo(() => {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const p of points) {
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      y0 = Math.min(y0, p.y);
+      y1 = Math.max(y1, p.y);
+    }
+    const xTicks = scatterTicks(xAxis.kind, x0, x1);
+    const yTicks = scatterTicks(yAxis.kind, y0, y1);
+    const xs = (v: number) => SCATTER_PAD.left + ((v - xTicks[0]) / (xTicks[xTicks.length - 1] - xTicks[0])) * plotW;
+    const ys = (v: number) => SCATTER_PAD.top + ((yTicks[yTicks.length - 1] - v) / (yTicks[yTicks.length - 1] - yTicks[0])) * plotH;
+    return { xTicks, yTicks, px: points.map((p) => xs(p.x)), py: points.map((p) => ys(p.y)) };
+  }, [points, xAxis.kind, yAxis.kind, plotW, plotH]);
+
+  const xMin = xTicks[0];
+  const xMax = xTicks[xTicks.length - 1];
+  const yMin = yTicks[0];
+  const yMax = yTicks[yTicks.length - 1];
+  const xs = (v: number) => SCATTER_PAD.left + ((v - xMin) / (xMax - xMin)) * plotW;
+  const ys = (v: number) => SCATTER_PAD.top + ((yMax - v) / (yMax - yMin)) * plotH;
+  const clipId = `scatter-clip-${useId().replace(/:/g, '')}`;
+
+  function onMove(e: React.PointerEvent<SVGRectElement>) {
+    const box = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
+    const mx = e.clientX - box.left;
+    const my = e.clientY - box.top;
+    let best = -1;
+    let bestD = PICK_RADIUS * PICK_RADIUS;
+    for (let i = 0; i < px.length; i++) {
+      const d = (px[i] - mx) ** 2 + (py[i] - my) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    setHover(best >= 0 ? best : null);
+  }
+
+  // The fit line and its bands, across the plot (clipped to it).
+  const fitAt = (v: number) => (fit ? fit.intercept + fit.slope * v : 0);
+  const band = (k: number) =>
+    fit
+      ? `M${xs(xMin)},${ys(fitAt(xMin) + k * fit.sd)}L${xs(xMax)},${ys(fitAt(xMax) + k * fit.sd)}L${xs(xMax)},${ys(fitAt(xMax) - k * fit.sd)}L${xs(xMin)},${ys(fitAt(xMin) - k * fit.sd)}Z`
+      : '';
+  const p = hover !== null ? points[hover] : null;
+  const xLabel = (v: number) => scatterTick(xAxis.kind, v, unit, timeZone);
+  const yLabel = (v: number) => scatterTick(yAxis.kind, v, unit, timeZone);
+
+  return (
+    <div ref={ref} className="chart">
+      {width > 0 && (
+        <svg width={width} height={height} role="img" aria-label={`Scatter plot of ${points.length} trades: ${yAxis.label} against ${xAxis.label}`}>
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={SCATTER_PAD.left} y={SCATTER_PAD.top} width={plotW} height={plotH} />
+            </clipPath>
+          </defs>
+          <g className="chart-axis">
+            {yTicks.map((t) => (
+              <g key={`y${t}`}>
+                <line x1={SCATTER_PAD.left} x2={width - SCATTER_PAD.right} y1={ys(t)} y2={ys(t)} className={t === 0 && yAxis.kind !== 'date' ? 'chart-zero' : 'chart-grid'} />
+                <text x={SCATTER_PAD.left - 8} y={ys(t)} dy="0.32em" textAnchor="end">
+                  {yLabel(t)}
+                </text>
+              </g>
+            ))}
+            {xTicks.map((t, i) => (
+              <g key={`x${t}`}>
+                <line x1={xs(t)} x2={xs(t)} y1={SCATTER_PAD.top} y2={SCATTER_PAD.top + plotH} className={t === 0 && xAxis.kind !== 'date' ? 'chart-zero' : 'chart-grid'} />
+                <text x={xs(t)} y={SCATTER_PAD.top + plotH + 16} textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}>
+                  {xLabel(t)}
+                </text>
+              </g>
+            ))}
+            <text x={SCATTER_PAD.left + plotW / 2} y={height - 6} textAnchor="middle" className="chart-axis-title">
+              {xAxis.label}
+            </text>
+            <text transform={`translate(14 ${SCATTER_PAD.top + plotH / 2}) rotate(-90)`} textAnchor="middle" className="chart-axis-title">
+              {yAxis.label}
+            </text>
+          </g>
+          <g clipPath={`url(#${clipId})`}>
+            {fit && showFit && bands === 2 && <path d={band(2)} className="chart-band-2" />}
+            {fit && showFit && bands >= 1 && <path d={band(1)} className="chart-band" />}
+            <g className="chart-scatter">
+              {points.map((pt, i) => (
+                <circle key={pt.row.trade.id} cx={px[i]} cy={py[i]} r={4} />
+              ))}
+            </g>
+            {fit && showFit && <line x1={xs(xMin)} x2={xs(xMax)} y1={ys(fitAt(xMin))} y2={ys(fitAt(xMax))} className="chart-fit" />}
+          </g>
+          {p && hover !== null && <circle cx={px[hover]} cy={py[hover]} r={6} className="chart-dot" pointerEvents="none" />}
+          <rect
+            x={SCATTER_PAD.left}
+            y={SCATTER_PAD.top}
+            width={plotW}
+            height={plotH}
+            fill="transparent"
+            style={{ cursor: p ? 'pointer' : 'default' }}
+            onPointerMove={onMove}
+            onPointerLeave={() => setHover(null)}
+            onClick={() => p && navigate(`/trades/${p.row.trade.id}`)}
+          />
+        </svg>
+      )}
+      {p && hover !== null && (
+        <Tooltip x={px[hover]} y={py[hover]} width={width}>
+          <div className="muted">
+            {formatInZone(p.row.trade.entryTime, timeZone, 'MM/dd/yy HH:mm')} · {p.row.trade.symbol} {p.row.trade.direction}
+          </div>
+          <div>
+            {xAxis.label}: <strong>{scatterValue(xAxis.kind, p.x, unit, timeZone)}</strong>
+          </div>
+          <div>
+            {yAxis.label}: <strong>{scatterValue(yAxis.kind, p.y, unit, timeZone)}</strong>
+          </div>
+          <div className="muted small">Click to open the trade</div>
         </Tooltip>
       )}
     </div>

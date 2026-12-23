@@ -143,6 +143,14 @@ export const STATS: StatItem[] = [
     formula: 'share = trades with that outcome ÷ closed trades',
   },
 
+  {
+    id: 'scatter',
+    group: 'charts',
+    title: 'Scatter plots',
+    text: 'One dot per closed trade, with what goes across and what goes up chosen on each card (P&L, R, MAE, MFE, initial risk, contracts, time in trade, entry time, date or fees). Add as many as you like. Hover a dot for the trade, click it to open the trade. The line of best fit is the straight line closest to the dots (least squares); the bands are 1 and 2 standard deviations of the dots above and below it. Trades without a value (e.g. no stop, so no R) are left out.',
+    formula: 'line: y = a + b·x minimizing Σ(y − line)²; r = correlation; SD = √(Σ(y − line)² ÷ (n − 2))',
+  },
+
   // ---------- breakdowns (tabs) ----------
   { id: 'byPlaybook', group: 'breakdowns', title: 'By playbook', text: 'Stats per playbook. Click a row to see its trades.' },
   { id: 'byGrade', group: 'breakdowns', title: 'By grade', text: 'Stats per grade, best grade first. Click a row to see its trades.' },

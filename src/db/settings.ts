@@ -4,8 +4,17 @@
  */
 import { newBase, nowIso, seedIdFor } from '../domain/ids';
 import { browserTimeZone } from '../domain/time';
+import type { ScatterAxisId, ScatterFit } from '../domain/scatter';
 import type { ChecklistItem } from '../domain/types';
 import { SCHEMA_VERSION, type JournalDB } from './schema';
+
+/** A scatter plot card on the Stats page: what goes across, what goes up, and the line of best fit. */
+export interface ScatterPlotConfig {
+  id: string;
+  x: ScatterAxisId;
+  y: ScatterAxisId;
+  fit: ScatterFit;
+}
 
 export interface TagBreakdownConfig {
   id: string;
@@ -39,6 +48,8 @@ export interface Settings {
   statsHidden: string[];
   /** The tag breakdown cards on the Stats page, in order: each shows all tags or one tag group. */
   tagBreakdowns: TagBreakdownConfig[];
+  /** The scatter plot cards on the Stats page, in order. */
+  scatterPlots: ScatterPlotConfig[];
   /** The AI coach prompts, in order; null = the built-in defaults (ui/coach/prompts.ts). */
   coachPrompts: CoachPrompt[] | null;
   /** What the coach export includes; missing fields use DEFAULT_COACH_OPTIONS. */
@@ -86,6 +97,7 @@ export const SETTING_DEFAULTS: Settings = {
     'calmar',
   ],
   tagBreakdowns: [{ id: 'tags-1', group: 'all' }],
+  scatterPlots: [{ id: 'scatter-1', x: 'mae', y: 'pnl', fit: 'sd1' }],
   coachPrompts: null,
   coachOptions: {},
   dayChecklist: DEFAULT_DAY_CHECKLIST,
