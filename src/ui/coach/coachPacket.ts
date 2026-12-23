@@ -338,7 +338,8 @@ export function describeFilter(f: TradeFilter, data: JournalData): string {
   const parts: string[] = [];
   if (f.from || f.to) parts.push(`${f.from ?? 'start'} to ${f.to ?? 'today'}`);
   else parts.push('all dates');
-  if (f.accounts.length) parts.push(`${f.accounts.length} selected account${f.accounts.length === 1 ? '' : 's'}`);
+  const accounts = data.accountFilter.length; // chosen in the top bar
+  if (accounts) parts.push(`${accounts} selected account${accounts === 1 ? '' : 's'}`);
   if (f.instruments.length) parts.push(f.instruments.join(', '));
   if (f.direction) parts.push(`${f.direction} only`);
   if (f.outcome) parts.push(f.outcome === 'win' ? 'winners only' : 'losers only');

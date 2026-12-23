@@ -33,6 +33,8 @@ export interface Settings {
   lastBackupAt: string | null;
   /** Last account typed on the import page. */
   lastImportAccount: string;
+  /** The accounts chosen in the top bar's account switch; every page shows only their trades. Empty = all accounts. */
+  accountFilter: string[];
   /** Ids of the stats, charts and breakdowns the user turned off on the Stats page (see ui/statsCatalog.ts). */
   statsHidden: string[];
   /** The tag breakdown cards on the Stats page, in order: each shows all tags or one tag group. */
@@ -62,6 +64,7 @@ export const SETTING_DEFAULTS: Settings = {
   amountUnit: 'points',
   lastBackupAt: null,
   lastImportAccount: '',
+  accountFilter: [],
   // A new user sees the summary, highlights, equity curve, tag pies and the playbook and
   // time-of-day breakdowns; the rest is one tick away in "Choose stats".
   statsHidden: [

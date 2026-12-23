@@ -105,7 +105,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
   - **Trader scorecard** for the last 30 days (see Trade stats; without the streak table), with a link to Trade stats for those days.
   - **To review:** the days and trades you haven't reviewed yet, grouped by day, newest first.
   - **Recent trading days:** the last 10 days you traded, colored by P&L like the month calendar, with ✓ on reviewed days.
-  - **Accounts:** each account's P&L, only when you have more than one. Click an account to see its trades.
+  - **Accounts:** each account's P&L, only when you have more than one. It always lists every account, whatever the account switch shows. Click an account to show only that account everywhere; click it again to show all.
   - When you last imported, synced and backed up, in one line at the bottom. It turns into a warning when something needs doing (no recent backup while not syncing, or a Drive sync problem).
 - **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed* and by account.
 
@@ -158,6 +158,8 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 - **A trade:** use *Delete trade…* at the bottom of its page. This deletes its fills, journal entry and screenshot links. If a fill reversed the position, it belongs to two trades, so both are deleted together. Importing a file that contains those fills again brings the trade back, without its old journal entry.
 - **A day:** use *Delete day…* on the day page. This deletes its notes, day tags and screenshot links. You can tick an option to delete the day's trades too.
 - **Everything:** see Settings → Danger zone.
+
+The **Account** switch in the top bar picks which accounts' trades every page shows: Dashboard, trades, days, calendar, both stats pages and the quick actions. *All* (nothing ticked) shows every account. Tick one or more to see, say, only your live account. While some accounts are hidden, the switch is highlighted. The choice is saved on this device only, so each computer or browser can watch its own accounts. Day journal entries (notes, checklist, limits) belong to the date, not an account, so they show whichever accounts are picked.
 
 The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown and counted:
 

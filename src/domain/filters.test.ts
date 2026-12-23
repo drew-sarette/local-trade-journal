@@ -104,7 +104,6 @@ describe('filter ⇄ URL', () => {
     const f: TradeFilter = {
       from: '2026-12-01',
       to: '2026-12-31',
-      accounts: ['DEMO1', ''],
       instruments: ['NQ', 'ES'],
       direction: 'long',
       playbookIds: ['s'],

@@ -22,10 +22,9 @@ interface Props {
 export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel = 'Tags', tagOptions }: Props) {
   const set = <K extends keyof TradeFilter>(key: K, value: TradeFilter[K]) => onChange({ ...filter, [key]: value });
 
-  // Only offer contracts and accounts that actually have trades.
+  // Only offer contracts that actually have trades (accounts are chosen in the top bar).
   // NQ, MNQ and NNQ are one instrument (NQ), and so on.
   const instruments = [...new Set(data.rows.map((r) => instrumentOf(r.trade.root)))].sort();
-  const accounts = [...new Set(data.rows.map((r) => r.trade.account))].sort();
 
   return (
     <div className="filterbar">
@@ -37,15 +36,6 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel
         To
         <input type="date" value={filter.to ?? ''} onChange={(e) => set('to', e.target.value || null)} />
       </label>
-
-      {(accounts.length > 1 || filter.accounts.length > 0) && (
-        <MultiSelect
-          label="Account"
-          options={accounts.map((a) => ({ value: a, label: a || '(no account)' }))}
-          selected={filter.accounts}
-          onChange={(v) => set('accounts', v)}
-        />
-      )}
 
       <MultiSelect
         label="Instrument"

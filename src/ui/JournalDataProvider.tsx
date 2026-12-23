@@ -8,11 +8,12 @@
  * then refreshes only the small day index, not every trade row.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { createContext, type ReactNode } from 'react';
+import { createContext, useMemo, type ReactNode } from 'react';
 import { loadDayIndex, type DayIndex } from '../db/days';
 import { db } from '../db/schema';
+import { selectAccounts } from '../domain/filters';
 import { buildTradeRows } from '../domain/tradeRows';
-import type { JournalData } from './hooks';
+import { useSettings, type JournalData } from './hooks';
 
 export const JournalDataContext = createContext<JournalData | undefined>(undefined);
 export const DayIndexContext = createContext<DayIndex | undefined>(undefined);
@@ -20,7 +21,9 @@ export const DayIndexContext = createContext<DayIndex | undefined>(undefined);
 const alive = <T extends { deleted: boolean }>(items: T[]) => items.filter((i) => !i.deleted);
 const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((i) => [i.id, i]));
 
-async function loadJournalData(): Promise<JournalData> {
+type LoadedData = Omit<JournalData, 'allRows' | 'accounts' | 'accountFilter'>;
+
+async function loadJournalData(): Promise<LoadedData> {
   const [trades, journals, specs, playbooks, grades, tags, tagCategories, levelNames] = await Promise.all([
     db.trades.toArray(),
     db.tradeJournals.toArray(),
@@ -50,7 +53,15 @@ async function loadJournalData(): Promise<JournalData> {
 }
 
 export default function JournalDataProvider({ children }: { children: ReactNode }) {
-  const journal = useLiveQuery(loadJournalData, []);
+  const loaded = useLiveQuery(loadJournalData, []);
+  // Only the trades of the accounts chosen in the top bar, for every page. Keyed on the
+  // choice's text: the settings query returns a new array each time a setting changes.
+  const chosen = useSettings().accountFilter;
+  const chosenKey = chosen.join('\n');
+  const journal = useMemo<JournalData | undefined>(
+    () => loaded && { ...loaded, allRows: loaded.rows, ...selectAccounts(loaded.rows, chosen) },
+    [loaded, chosenKey], // eslint-disable-line react-hooks/exhaustive-deps -- chosen is read through chosenKey
+  );
   const days = useLiveQuery(() => loadDayIndex(db), []);
   return (
     <JournalDataContext.Provider value={journal}>

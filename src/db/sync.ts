@@ -27,8 +27,8 @@ export const SYNC_FILE_NAME = 'trade-journal-sync.json';
 
 /** Tables computed from other data; rebuilt after sync instead of being synced. */
 const COMPUTED_TABLES = new Set(['trades']);
-/** Settings that describe this device or browser, not the journal. */
-export const LOCAL_ONLY_SETTINGS = new Set(['schemaVersion', 'storagePersisted', 'lastBackupAt']);
+/** Settings that describe this device or browser, not the journal (accountFilter: which accounts this device shows). */
+export const LOCAL_ONLY_SETTINGS = new Set(['schemaVersion', 'storagePersisted', 'lastBackupAt', 'accountFilter']);
 /** Pulling changes to these means trades must be rebuilt. */
 const TABLES_AFFECTING_TRADES = new Set(['fills', 'contractSpecs', 'settings']);
 

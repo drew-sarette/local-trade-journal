@@ -25,7 +25,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # The Node version is in .nvmrc (the current LTS line), the same one used locally.
+          node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci

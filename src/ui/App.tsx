@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { SyncIndicator } from './components/DriveSync';
 import NavMenu from './components/NavMenu';
+import AccountSwitch from './components/AccountSwitch';
 import { QuickActionsProvider } from './components/QuickActions';
 import { useUnit } from './hooks';
 import Segmented from './components/Segmented';
@@ -30,6 +31,7 @@ export default function App() {
         <span className="brand">Trade Journal</span>
         <NavMenu />
         {/* P&L and MAE/MFE unit for every page. Points = per contract, before fees. */}
+        <AccountSwitch />
         <Segmented
           className="unit-toggle"
           title="Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net)"

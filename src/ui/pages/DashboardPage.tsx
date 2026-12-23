@@ -24,7 +24,7 @@ import Scorecard from '../components/Scorecard';
 import StatTile from '../components/StatTile';
 import { ReviewedMark } from '../components/TradesTable';
 import { formatAmount, formatDate, pnlClass } from '../format';
-import { useDayIndex, useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
+import { useAccountFilter, useDayIndex, useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
 
 /** Days shown in the review list and in the strip of recent days. */
 const REVIEW_DAYS_SHOWN = 6;
@@ -56,7 +56,8 @@ export default function DashboardPage() {
       month: periodTotal(rows, unit, monthStart(today)),
       toReviewTrades: unreviewedTrades(rows),
       openTrades: rows.filter((r) => r.trade.status === 'open'),
-      accounts: accountSummaries(rows, unit, today),
+      // Every account, also those not chosen in the top bar: this card is where you compare them.
+      accounts: accountSummaries(data.allRows, unit, today),
     };
   }, [data, unit, today]);
 
@@ -125,7 +126,7 @@ export default function DashboardPage() {
                 {accounts.map((a) => (
                   <tr key={a.account}>
                     <td>
-                      <Link to={tradesLink({ accounts: [a.account] })}>{a.account || '(no account)'}</Link>
+                      <AccountButton account={a.account} />
                       {a.openTrades > 0 && <span className="badge">{a.openTrades} open</span>}
                     </td>
                     <Amount total={a.today} unit={unit} />
@@ -401,5 +402,27 @@ function DataStatus({ lastImport, lastBackup, tz }: { lastImport: string | null;
       Last import {lastImport ? when(lastImport) : 'never'} · {drive} · Last backup {lastBackup ? when(lastBackup) : 'never'} ·{' '}
       <Link to="/settings">Settings</Link>
     </p>
+  );
+}
+
+/**
+ * An account's name in the Accounts card: click to show only that account everywhere (the
+ * top bar's account switch), again to show all accounts.
+ */
+function AccountButton({ account }: { account: string }) {
+  const [chosen, setChosen] = useAccountFilter();
+  const only = chosen.length === 1 && chosen[0] === account;
+  const shown = chosen.length === 0 || chosen.includes(account);
+  return (
+    <button
+      type="button"
+      className={`link ${shown ? '' : 'muted'}`}
+      aria-pressed={only}
+      title={only ? 'Showing only this account. Click to show all accounts.' : 'Show only this account, on every page'}
+      onClick={() => setChosen(only ? [] : [account])}
+    >
+      {account || '(no account)'}
+      {only && ' ✓'}
+    </button>
   );
 }

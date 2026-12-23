@@ -42,9 +42,11 @@ export default function LogTradePage() {
 
   // Suggestions, and the account and contract of the latest trade as defaults.
   const recent = useMemo(() => {
-    const rows = [...(data?.rows ?? [])].sort((a, b) => b.trade.entryTime.localeCompare(a.trade.entryTime));
+    // Every account's trades for the suggestions; the account chosen in the top bar first.
+    const rows = [...(data?.allRows ?? [])].sort((a, b) => b.trade.entryTime.localeCompare(a.trade.entryTime));
+    const chosen = data?.accountFilter.length === 1 ? data.accountFilter[0] : null;
     return {
-      account: rows[0]?.trade.account ?? settings.lastImportAccount,
+      account: chosen ?? rows[0]?.trade.account ?? settings.lastImportAccount,
       symbol: rows[0]?.trade.symbol ?? '',
       accounts: [...new Set(rows.map((r) => r.trade.account).filter(Boolean))],
       symbols: [...new Set(rows.map((r) => r.trade.symbol))],

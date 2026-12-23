@@ -24,9 +24,22 @@ export function useUnit(): [Unit, (unit: Unit) => void] {
   return [settings.amountUnit, (unit) => void setSetting(db, 'amountUnit', unit)];
 }
 
+/** The accounts chosen in the top bar (empty = all), plus a setter. Saved on this device only. */
+export function useAccountFilter(): [string[], (accounts: string[]) => void] {
+  const settings = useSettings();
+  return [settings.accountFilter, (accounts) => void setSetting(db, 'accountFilter', accounts)];
+}
+
 /** Everything needed to show and filter trades. */
 export interface JournalData {
+  /** The trades of the accounts chosen in the top bar (all accounts if none are chosen). */
   rows: TradeRow[];
+  /** Every trade, of every account: for lists of accounts, not for showing trades. */
+  allRows: TradeRow[];
+  /** The accounts that have trades, sorted ("" = trades without an account). */
+  accounts: string[];
+  /** The accounts chosen in the top bar that have trades; empty = all. */
+  accountFilter: string[];
   specs: ContractSpec[];
   playbooks: Playbook[];
   grades: Grade[];

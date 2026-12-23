@@ -738,6 +738,26 @@ hr {
 .unit-toggle {
   margin-left: auto;
 }
+/* The account switch sits at the right of the top bar, before Points | $. */
+.topbar .account-switch {
+  margin-left: auto;
+}
+.topbar .account-switch + .unit-toggle {
+  margin-left: 0;
+}
+.account-switch .multiselect-menu {
+  left: auto;
+  right: 0;
+  z-index: 60;
+}
+/* Some accounts are hidden: make that hard to miss. */
+.account-switch.is-filtered summary {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.account-switch.is-filtered .multiselect-label {
+  color: var(--accent);
+}
 
 /* ---------- Backup ---------- */
 button.danger {

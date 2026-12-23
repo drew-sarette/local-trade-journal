@@ -9,7 +9,6 @@ import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 export interface TradeFilter {
   from: string | null; // "YYYY-MM-DD", inclusive
   to: string | null; // "YYYY-MM-DD", inclusive
-  accounts: string[]; // broker accounts ("" = trades without an account); empty = all
   instruments: string[]; // e.g. ["NQ"], which covers NQ, MNQ and NNQ (see instrumentOf); empty = all
   direction: Direction | null;
   playbookIds: string[];
@@ -25,13 +24,19 @@ export interface TradeFilter {
 /** Whether a trade's "Reviewed" checkbox is ticked. */
 export const isReviewed = (row: TradeRow) => !!row.journal?.reviewedAt;
 
-/** In the URL, a blank account is written as this (a list can't hold an empty item). */
-export const NO_ACCOUNT_PARAM = '(none)';
+/**
+ * The trades of the accounts chosen in the top bar's account switch, for every page.
+ * Accounts that no longer have trades are dropped from the choice; none left = all accounts.
+ */
+export function selectAccounts(rows: TradeRow[], chosen: string[]): { rows: TradeRow[]; accounts: string[]; accountFilter: string[] } {
+  const accounts = [...new Set(rows.map((r) => r.trade.account))].sort();
+  const accountFilter = chosen.filter((a) => accounts.includes(a));
+  return { rows: accountFilter.length ? rows.filter((r) => accountFilter.includes(r.trade.account)) : rows, accounts, accountFilter };
+}
 
 export const EMPTY_FILTER: TradeFilter = {
   from: null,
   to: null,
-  accounts: [],
   instruments: [],
   direction: null,
   playbookIds: [],
@@ -51,7 +56,6 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
     const t = row.trade;
     if (f.from && t.tradingDate < f.from) return false;
     if (f.to && t.tradingDate > f.to) return false;
-    if (f.accounts.length && !f.accounts.includes(t.account)) return false;
     if (f.instruments.length && !f.instruments.includes(instrumentOf(t.root))) return false;
     if (f.direction && t.direction !== f.direction) return false;
     if (f.playbookIds.length && !(row.playbookId && f.playbookIds.includes(row.playbookId))) return false;
@@ -88,7 +92,6 @@ export function filterToParams(f: TradeFilter, params = new URLSearchParams()): 
   set('outcome', f.outcome);
   set('review', f.review);
   set('process', f.process);
-  set('account', f.accounts.map((a) => a || NO_ACCOUNT_PARAM).join(','));
   set('tagMode', f.tagMode === 'all' ? 'all' : null);
   for (const [field, key] of Object.entries(LIST_PARAMS)) {
     set(key, f[field as keyof typeof LIST_PARAMS].join(','));
@@ -106,7 +109,6 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
   return {
     from: date('from'),
     to: date('to'),
-    accounts: list('account').map((a) => (a === NO_ACCOUNT_PARAM ? '' : a)),
     instruments: list(LIST_PARAMS.instruments),
     direction: oneOf('dir', ['long', 'short'] as const),
     playbookIds: list(LIST_PARAMS.playbookIds),

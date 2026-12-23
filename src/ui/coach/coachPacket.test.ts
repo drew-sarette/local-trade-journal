@@ -59,6 +59,9 @@ const rows = buildTradeRows(trades, journals, new Map([['MNQ', 2]]));
 
 const data = {
   rows,
+  allRows: rows,
+  accounts: ['DEMO1'],
+  accountFilter: [],
   playbooks,
   tags,
   grades: [],
@@ -144,7 +147,10 @@ describe('buildCoachPacket', () => {
 
 describe('describeFilter', () => {
   it('describes the filter in words without naming accounts', () => {
-    const text = describeFilter({ ...EMPTY_FILTER, from: '2026-12-01', accounts: ['SECRET'], instruments: ['NQ'], direction: 'long', tagIds: ['fomo'] }, data);
+    const text = describeFilter(
+      { ...EMPTY_FILTER, from: '2026-12-01', instruments: ['NQ'], direction: 'long', tagIds: ['fomo'] },
+      { ...data, accountFilter: ['SECRET'] },
+    );
     expect(text).toBe('2026-12-01 to today · 1 selected account · NQ · long only · tags (any of): fomo');
   });
 });

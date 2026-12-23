@@ -14,9 +14,11 @@ interface Props {
   options: Option[];
   selected: string[];
   onChange: (selected: string[]) => void;
+  className?: string;
+  title?: string;
 }
 
-export default function MultiSelect({ label, options, selected, onChange }: Props) {
+export default function MultiSelect({ label, options, selected, onChange, className = '', title }: Props) {
   const ref = useRef<HTMLDetailsElement>(null);
 
   // Close the menu when clicking anywhere outside it.
@@ -39,7 +41,7 @@ export default function MultiSelect({ label, options, selected, onChange }: Prop
         : `${selected.length} selected`;
 
   return (
-    <details className="multiselect" ref={ref}>
+    <details className={`multiselect ${className}`} ref={ref} title={title}>
       <summary>
         <span className="multiselect-label">{label}:</span> {summary}
       </summary>
