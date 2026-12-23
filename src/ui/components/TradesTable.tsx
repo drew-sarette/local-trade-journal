@@ -4,6 +4,7 @@ import { isReviewed, sortRows, type SortValue } from '../../domain/filters';
 import { excursionIn, pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
 import { formatInZone } from '../../domain/time';
 import { formatAmount, formatDate, formatPrice, formatR, pnlClass } from '../format';
+import { useWindowedRows } from '../useWindowedRows';
 import type { JournalData } from '../hooks';
 import TagChip from './TagChip';
 
@@ -143,7 +144,11 @@ export function sortTradeRows(rows: TradeRow[], columns: Column[], sort: SortSta
   return column?.sortValue ? sortRows(rows, column.sortValue, sort.order) : rows;
 }
 
-/** The trades table, shared by the trades list and the day view. Click a row to open the trade. */
+/**
+ * The trades table, shared by the trades list and the day view. Click a row to open the trade.
+ * A long list draws only the rows near the screen as you scroll (useWindowedRows): all of
+ * them are still in it, for sorting, and the page scrolls through every one.
+ */
 export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, hide = [], emptyText }: Props) {
   const navigate = useNavigate();
   const columns = buildColumns(data, timeZone, unit).filter((c) => !hide.includes(c.id));
@@ -154,6 +159,8 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
     // sortColumn is rebuilt each render; its id (with data, unit and timeZone) says what it sorts by.
     [rows, sortColumn?.id, sort?.order, data, unit, timeZone],
   );
+
+  const win = useWindowedRows(shown.length);
 
   function clickHeader(col: Column) {
     if (!sort || !onSort) return;
@@ -180,8 +187,9 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
             ))}
           </tr>
         </thead>
-        <tbody>
-          {shown.map((row) => (
+        <tbody ref={win.bodyRef}>
+          {win.padTop > 0 && <SpacerRow height={win.padTop} columns={columns.length} />}
+          {shown.slice(win.start, win.end).map((row) => (
             <tr key={row.trade.id} className="clickable" onClick={() => navigate(`/trades/${row.trade.id}`)}>
               {columns.map((col) => (
                 <td key={col.id} className={col.numeric ? 'num' : ''}>
@@ -190,10 +198,20 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
               ))}
             </tr>
           ))}
+          {win.padBottom > 0 && <SpacerRow height={win.padBottom} columns={columns.length} />}
         </tbody>
       </table>
       {shown.length === 0 && emptyText && <p className="muted">{emptyText}</p>}
     </div>
+  );
+}
+
+/** Stands in for the rows not drawn above or below the screen, so the page keeps its full height. */
+function SpacerRow({ height, columns }: { height: number; columns: number }) {
+  return (
+    <tr className="spacer" aria-hidden="true">
+      <td colSpan={columns} style={{ height, padding: 0, border: 'none' }} />
+    </tr>
   );
 }
 

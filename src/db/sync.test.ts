@@ -9,13 +9,14 @@ import { updateJournal } from './journal';
 import { clearAllData, JournalDB } from './schema';
 import { getSetting, setSetting } from './settings';
 import { parseSyncFile, syncWithDrive, wipedSyncFile, type SyncDrive, type SyncFileRef, type SyncMemory } from './sync';
+import { unpackSyncFile } from './syncFileCodec';
 import { findOrCreateTag } from './tags';
 
 const fillsCsv = readSample('Fills.csv');
 
 /** In-memory stand-in for the sync file in Drive's app folder. */
 class FakeDrive implements SyncDrive {
-  file: { id: string; version: number; content: string } | null = null;
+  file: { id: string; version: number; content: Blob } | null = null;
   uploads = 0;
   /** Called before each version check (to simulate another device uploading mid-round). */
   onGetVersion: (() => void) | null = null;
@@ -34,12 +35,12 @@ class FakeDrive implements SyncDrive {
     if (this.file?.id !== id) throw new Error('not found');
     return this.file.content;
   }
-  async create(content: string) {
+  async create(content: Blob) {
     this.uploads++;
     this.file = { id: 'file-1', version: 1, content };
     return this.ref()!;
   }
-  async update(id: string, content: string) {
+  async update(id: string, content: Blob) {
     if (this.file?.id !== id) throw new Error('not found');
     this.uploads++;
     this.file = { id, version: this.file.version + 1, content };
@@ -151,10 +152,31 @@ describe('syncWithDrive', () => {
     expect(await names(b)).toEqual(['from-a', 'from-b']);
   });
 
-  it('the sync file is a valid backup file', async () => {
+  it('the sync file is a valid backup file, once decompressed', async () => {
     await findOrCreateTag(a, 'x', 'trade');
     await syncA();
-    expect(checkBackup(a, drive.file!.content).counts.tags).toBe(1);
+    expect(checkBackup(a, await unpackSyncFile(drive.file!.content)).counts.tags).toBe(1);
+  });
+
+  it('the sync file is gzip-compressed, and much smaller than its JSON', async () => {
+    for (let i = 0; i < 200; i++) await findOrCreateTag(a, `tag number ${i}`, 'trade');
+    await syncA();
+    const bytes = new Uint8Array(await drive.file!.content.arrayBuffer());
+    expect([bytes[0], bytes[1]]).toEqual([0x1f, 0x8b]);
+    const json = await unpackSyncFile(drive.file!.content);
+    expect(bytes.length).toBeLessThan(json.length / 4);
+  });
+
+  it('reads a plain JSON sync file from an older version, and replaces it with a compressed one', async () => {
+    await findOrCreateTag(a, 'old', 'trade');
+    await syncA();
+    const json = await unpackSyncFile(drive.file!.content);
+    drive.file = { ...drive.file!, version: drive.file!.version + 1, content: new Blob([json], { type: 'application/json' }) };
+    await syncB(false);
+    expect((await b.tags.toArray()).map((t) => t.name)).toEqual(['old']);
+    await findOrCreateTag(b, 'new', 'trade');
+    await syncB(true);
+    expect(new Uint8Array(await drive.file!.content.slice(0, 2).arrayBuffer())).toEqual(new Uint8Array([0x1f, 0x8b]));
   });
 
   itWithSamples('a deleted trade is deleted on the other device too', async () => {
@@ -175,7 +197,7 @@ describe('syncWithDrive', () => {
   describeWithSamples('wiping everywhere', () => {
     /** What "Delete all data" with the Drive option does on device A. */
     async function wipeFromA() {
-      const { content, wipeId } = wipedSyncFile();
+      const { content, wipeId } = await wipedSyncFile();
       const saved = await drive.update(memA.fileId!, content);
       memA = { fileId: saved.id, version: saved.version, wipeId };
       await clearAllData(a, true);

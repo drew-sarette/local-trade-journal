@@ -287,7 +287,7 @@ export async function wipeEverywhere(options: { trashScreenshots: boolean }): Pr
       const state = load();
       let fileId = state.fileId && (await drive.getVersion(state.fileId)) !== null ? state.fileId : null;
       fileId ??= (await drive.findSyncFile())?.id ?? null;
-      const { content, wipeId } = wipedSyncFile();
+      const { content, wipeId } = await wipedSyncFile();
       const saved = fileId ? await drive.update(fileId, content) : await drive.create(content);
       save({ fileId: saved.id, version: saved.version, wipeId, localChanges: false, lastSyncAt: new Date().toISOString() });
       await clearAllData(db, true);

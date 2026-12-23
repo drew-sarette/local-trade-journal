@@ -1,5 +1,6 @@
 /**
- * Two-way sync of the journal with one JSON file in Google Drive's hidden app folder.
+ * Two-way sync of the journal with one file in Google Drive's hidden app folder: the same
+ * JSON as a backup file, gzip-compressed (db/syncFileCodec.ts).
  *
  * One sync round:
  *  1. Ask Drive for the sync file's version. If neither Drive (same version as last
@@ -10,7 +11,7 @@
  *     the version again; if another device uploaded meanwhile, start over.
  *
  * Trades are not synced: they are rebuilt from the (synced) fills, like after an import.
- * The file has the same format as a backup file, so it can also be restored as a backup.
+ * Uncompressed, the file has the same format as a backup file, so it can also be restored as a backup.
  *
  * Wiping everywhere: "Delete all data" with the Drive option replaces the file with an
  * empty one carrying a new `wipeId`. A device that had synced with the file before, and
@@ -23,7 +24,9 @@ import { mergeSnapshots, type Snapshot, type SyncRow } from '../domain/syncMerge
 import { nowIso, randomId } from '../domain/ids';
 import { upgradeFileTables } from './fileUpgrade';
 import { regroupAllTrades } from './importService';
+import { packSyncFile, unpackSyncFile } from './syncFileCodec';
 
+/** Kept from when the file was plain JSON, so devices find the file they already sync with. */
 export const SYNC_FILE_NAME = 'trade-journal-sync.json';
 
 /** Tables computed from other data; rebuilt after sync instead of being synced. */
@@ -54,9 +57,10 @@ export interface SyncDrive {
   findSyncFile(): Promise<SyncFileRef | null>;
   /** Current version, or null if the file no longer exists. */
   getVersion(fileId: string): Promise<string | null>;
-  download(fileId: string): Promise<string>;
-  create(content: string): Promise<SyncFileRef>;
-  update(fileId: string, content: string): Promise<SyncFileRef>;
+  /** The file's bytes (gzip-compressed JSON, or plain JSON from older versions). */
+  download(fileId: string): Promise<Blob>;
+  create(content: Blob): Promise<SyncFileRef>;
+  update(fileId: string, content: Blob): Promise<SyncFileRef>;
 }
 
 /** Remembered between sync rounds (in localStorage). */
@@ -113,7 +117,7 @@ async function syncOnce(db: JournalDB, drive: SyncDrive, memory: SyncMemory, loc
   }
 
   // 2. Merge (after erasing this device's data if it was wiped elsewhere).
-  const file = ref ? readSyncFile(await drive.download(ref.id)) : { tables: {}, wipeId: null };
+  const file = ref ? readSyncFile(await unpackSyncFile(await drive.download(ref.id))) : { tables: {}, wipeId: null };
   const remote = file.tables;
   const wipeId = file.wipeId ?? memory.wipeId ?? null;
   const syncedBefore = ref !== null && ref.id === memory.fileId && memory.version !== null;
@@ -140,7 +144,7 @@ async function syncOnce(db: JournalDB, drive: SyncDrive, memory: SyncMemory, loc
   // 3. Upload if Drive is missing something (or there's no file yet).
   if (!result.remoteNeedsUpdate && ref) return { memory: { fileId: ref.id, version: ref.version, wipeId }, pulled, pushed: false, checked: true, wiped };
 
-  const content = JSON.stringify(toSyncFile(result.merged, wipeId));
+  const content = await packSyncFile(JSON.stringify(toSyncFile(result.merged, wipeId)));
   let saved: SyncFileRef;
   if (ref) {
     if ((await drive.getVersion(ref.id)) !== ref.version) throw new RemoteChangedError();
@@ -153,9 +157,9 @@ async function syncOnce(db: JournalDB, drive: SyncDrive, memory: SyncMemory, loc
 }
 
 /** Contents for the sync file that wipes the data on every device (a new wipeId). */
-export function wipedSyncFile(): { content: string; wipeId: string } {
+export async function wipedSyncFile(): Promise<{ content: Blob; wipeId: string }> {
   const wipeId = randomId();
-  return { content: JSON.stringify(toSyncFile({}, wipeId)), wipeId };
+  return { content: await packSyncFile(JSON.stringify(toSyncFile({}, wipeId))), wipeId };
 }
 
 async function readLocal(db: JournalDB, tables: string[]): Promise<Snapshot> {

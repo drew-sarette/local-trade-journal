@@ -3,6 +3,7 @@
  * https://developers.google.com/drive/api/reference/rest/v3
  */
 import { SYNC_FILE_NAME, type SyncDrive, type SyncFileRef } from '../db/sync';
+import { SYNC_FILE_TYPE } from '../db/syncFileCodec';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -68,21 +69,19 @@ export class DriveApi implements SyncDrive {
     }
   }
 
-  async download(fileId: string): Promise<string> {
-    return (await this.request(`${API}/files/${fileId}?alt=media`)).text();
+  async download(fileId: string): Promise<Blob> {
+    return (await this.request(`${API}/files/${fileId}?alt=media`)).blob();
   }
 
-  async create(content: string): Promise<SyncFileRef> {
-    const body = multipart({ name: SYNC_FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' }, new Blob([content], { type: 'application/json' }));
+  async create(content: Blob): Promise<SyncFileRef> {
+    const body = multipart({ name: SYNC_FILE_NAME, parents: ['appDataFolder'], mimeType: SYNC_FILE_TYPE }, content);
     return this.json<SyncFileRef>(`${UPLOAD}/files?uploadType=multipart&fields=id,version`, { method: 'POST', ...body });
   }
 
-  async update(fileId: string, content: string): Promise<SyncFileRef> {
-    return this.json<SyncFileRef>(`${UPLOAD}/files/${fileId}?uploadType=media&fields=id,version`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: content,
-    });
+  /** Replaces the file's bytes and its type (a file from before compression was JSON). */
+  async update(fileId: string, content: Blob): Promise<SyncFileRef> {
+    const body = multipart({ mimeType: SYNC_FILE_TYPE }, content);
+    return this.json<SyncFileRef>(`${UPLOAD}/files/${fileId}?uploadType=multipart&fields=id,version`, { method: 'PATCH', ...body });
   }
 
   // ---------- screenshots, in a visible folder in My Drive ----------
