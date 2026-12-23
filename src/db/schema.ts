@@ -17,6 +17,8 @@ import { sortTagKinds } from '../domain/tagKinds';
 import type {
   ContractSpec,
   Day,
+  Expense,
+  ExpenseCategory,
   Fill,
   Grade,
   ImportBatch,
@@ -30,11 +32,36 @@ import type {
   TradeJournal,
 } from '../domain/types';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
 /** createdAt/updatedAt of records seeded on first run (older than any real edit). */
 export const SEED_TIME = '2000-01-01T00:00:00.000Z';
 export const DEFAULT_LEVEL_NAMES = ['PDH', 'PDL', 'PDC', 'ONH', 'ONL', 'VWAP', 'POC', 'VAH', 'VAL'];
+export const DEFAULT_EXPENSE_CATEGORIES = ['Subscriptions', 'Market data', 'Platform & software', 'Broker fees', 'Prop firm fees', 'Education', 'Hardware', 'Other'];
+
+/** The seeded expense categories (fixed ids and timestamp, like the other defaults). */
+export const defaultExpenseCategories = (): ExpenseCategory[] =>
+  DEFAULT_EXPENSE_CATEGORIES.map((name) => ({ ...newBase(seedIdFor('expenseCategories', name), SEED_TIME), name, archived: false }));
+
+/** The layout of version 4, the first one kept (null = a table it removed). */
+const V4_STORES: Record<string, string | null> = {
+  fills: 'id, &externalId, [account+symbol], time, importBatchId',
+  trades: 'id, &key, entryTime, tradingDate, root, symbol, status',
+  tradeJournals: 'id, playbookId, gradeId, *tagIds',
+  days: 'id, &date, *tagIds',
+  levelNames: 'id, name',
+  playbooks: 'id, name',
+  grades: 'id, sortOrder',
+  tagCategories: 'id, name',
+  tags: 'id, name, categoryId',
+  contractSpecs: 'id, &root',
+  screenshots: 'id, tradeId, date',
+  importBatches: 'id, importedAt',
+  settings: 'id, &key',
+  setups: null,
+  dayLevels: null,
+  priceBars: null,
+};
 
 export class JournalDB extends Dexie {
   fills!: Table<Fill, string>;
@@ -50,6 +77,8 @@ export class JournalDB extends Dexie {
   screenshots!: Table<Screenshot, string>;
   importBatches!: Table<ImportBatch, string>;
   settings!: Table<Setting, string>;
+  expenses!: Table<Expense, string>;
+  expenseCategories!: Table<ExpenseCategory, string>;
 
   constructor(name = 'trade-journal') {
     super(name);
@@ -57,27 +86,12 @@ export class JournalDB extends Dexie {
     // Version 4 is the first and only layout: databases from before it (which only ever held
     // sample data) are emptied and reseeded once on upgrade.
     this.version(4)
-      .stores({
-        fills: 'id, &externalId, [account+symbol], time, importBatchId',
-        trades: 'id, &key, entryTime, tradingDate, root, symbol, status',
-        tradeJournals: 'id, playbookId, gradeId, *tagIds',
-        days: 'id, &date, *tagIds',
-        levelNames: 'id, name',
-        playbooks: 'id, name',
-        grades: 'id, sortOrder',
-        tagCategories: 'id, name',
-        tags: 'id, name, categoryId',
-        contractSpecs: 'id, &root',
-        screenshots: 'id, tradeId, date',
-        importBatches: 'id, importedAt',
-        settings: 'id, &key',
-        setups: null,
-        dayLevels: null,
-        priceBars: null,
-      })
+      .stores(V4_STORES)
       .upgrade(async (tx) => {
-        for (const t of tx.db.tables) await tx.table(t.name).clear();
-        await seedDefaults(tx.table.bind(tx));
+        // Only the tables of version 4: later versions' tables are created (and seeded) by their own steps.
+        const v4Tables = new Set(Object.keys(V4_STORES).filter((name) => V4_STORES[name] !== null));
+        for (const name of v4Tables) await tx.table(name).clear();
+        await seedDefaults(tx.table.bind(tx), (name) => v4Tables.has(name));
       });
 
     // Version 5: every tag is a trade tag or a day tag (see domain/tagKinds.ts).
@@ -91,6 +105,14 @@ export class JournalDB extends Dexie {
         await tx.table('settings').where('key').equals('schemaVersion').modify({ value: 5 });
       });
 
+    // Version 6: expenses, and their categories (seeded with the defaults).
+    this.version(6)
+      .stores({ expenses: 'id, date, categoryId', expenseCategories: 'id, name' })
+      .upgrade(async (tx) => {
+        await tx.table('expenseCategories').bulkPut(defaultExpenseCategories());
+        await tx.table('settings').where('key').equals('schemaVersion').modify({ value: 6 });
+      });
+
     // Runs once, when the database is first created: fill in sensible defaults.
     // Seeded records get deterministic IDs and a fixed old timestamp, so every device
     // seeds identical records, and when syncing any real edit (newer) beats a fresh default.
@@ -100,9 +122,10 @@ export class JournalDB extends Dexie {
   }
 }
 
-/** The default records of a brand-new database. `table` gives a table by name. */
-export function seedDefaults(table: (name: string) => Table): Promise<unknown> {
+/** The default records of a brand-new database. `table` gives a table by name; only tables passing `has` are seeded. */
+export function seedDefaults(table: (name: string) => Table, has: (name: string) => boolean = () => true): Promise<unknown> {
   return Promise.all([
+    has('expenseCategories') && table('expenseCategories').bulkPut(defaultExpenseCategories()),
     table('contractSpecs').bulkAdd(
       DEFAULT_CONTRACT_SPECS.map((s) => ({ ...newBase(seedIdFor('contractSpecs', s.root), SEED_TIME), ...s })),
     ),

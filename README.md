@@ -102,7 +102,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 ### 5. Review
 
 - **Dashboard** (the start page) shows:
-  - P&L for today, this week (weeks start on Sunday) and this month, and how many trades and days still need reviewing.
+  - P&L for today, this week (weeks start on Sunday) and this month, this month's net P&L **after expenses** (in dollars; click it for the Expenses page), and how many trades and days still need reviewing.
   - **Today's journal:** today's day journal entry, the same as on today's Day page (see Days below), and today's trades under it once you have some. *Insert template* adds Plan / Execution / Lessons headings to the notes (also on the Day page). Above it, **Watch out today** reminds you of your biggest leaks from the Trade stats highlights, such as your worst hour or the tag most linked to losses (and your worst weekday, on that weekday).
   - **Trader scorecard** for the last 30 days (see Trade stats; without the streak table), with a link to Trade stats for those days.
   - **To review:** the days and trades you haven't reviewed yet, grouped by day, newest first.
@@ -171,7 +171,17 @@ The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown a
 | MAE / MFE | Points per contract | × point value × contracts |
 | Winners / losers | Judged in points | Judged in net dollars |
 
-### 6. Settings
+### 6. Expenses
+
+**Expenses** (in the menu) records what trading costs you outside the trades: subscriptions, market data, platform and broker fees, prop firm fees, courses, hardware… Enter each payment with the date paid, a category, a description and the amount in dollars; *Edit* and *Delete* are on each row. Commissions on trades are already in their net P&L, so don't add them here. Expenses aren't tied to an account.
+
+- **Period:** *This month*, *This year* (the default), *All time*, or your own From / To dates. It's kept in the URL.
+- **Totals:** the period's expenses, its trading net P&L (closed trades, after commissions) and what's left **after expenses**. While the account switch picks some accounts, the trading P&L is theirs but every expense still counts.
+- **By category** (payments, total, share) and **by month** (trading net, expenses, after expenses).
+- **Export CSV:** the period's expenses (date, category, description, amount), e.g. for your taxes.
+- **Categories:** it starts with Subscriptions, Market data, Platform & software, Broker fees, Prop firm fees, Education, Hardware and Other. Add one with *+ New category…* when adding an expense; rename or archive them in Settings → Expense categories.
+
+### 7. Settings
 
 Settings has a sidebar of topics grouped into Trading, Journal, Stats and Data; pick one to see and edit just that topic. *Find a setting…* narrows the sidebar by name or by what's inside (try "timezone" or "fee"); Enter opens the first match. Each topic has its own address, such as `/settings/playbooks`.
 
@@ -179,6 +189,7 @@ Settings has a sidebar of topics grouped into Trading, Journal, Stats and Data; 
   - **Display timezone** for times, and for which calendar day a trade belongs to (by its entry time).
   - **Default fee per contract**, used only when the export has no commission.
 - **Contracts:** point value and tick size per product root. Changing a point value recalculates P&L.
+- **Expense categories:** the categories of the Expenses page. Rename, add or archive (archived ones are hidden when adding an expense; expenses that have one keep it).
 - **Playbooks:** each has a name, a description (when to take it, entry, stop, targets) and a checklist ticked on every trade that uses it. Add, rename, reorder and remove checklist items; items already ticked on past trades stay there. Archive a playbook to hide it from the picker without touching old trades.
 - **Grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day. Tags are listed as **trade tags** and **day tags**: a tag is one or the other, so the same name can exist as both (merging works only within a kind). Categories are shared by both kinds.
 - **Day checklist:** the items ticked on each day's journal entry, e.g. your pre-market routine. It starts with five common items. Removing an item keeps it on the past days where it was ticked.
@@ -278,7 +289,8 @@ samples/    Your own Tradovate, IBKR and TradingView exports for the tests (git-
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
   - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
   - Version 4 is the first layout kept. Databases from earlier versions (sample data only) are emptied and reseeded once when opened. Backups and Drive sync data from earlier versions are refused: delete the Drive data in Settings → Danger zone and sync again.
-  - Version 5 makes every tag a trade tag or a day tag (`src/domain/tagKinds.ts`): a tag used only on days becomes a day tag, any other a trade tag, and a tag used on both trades and days stays a trade tag while its days get a day tag of the same name. Version 4 databases, backups and Drive sync data are converted this way when opened or read.
+  - Version 6 adds expenses and expense categories (seeded with the defaults).
+  - Version 5 makes every tag a trade tag or a day tag (`src/domain/tagKinds.ts`): a tag used only on days becomes a day tag, any other a trade tag, and a tag used on both trades and days stays a trade tag while its days get a day tag of the same name. Version 4 and 5 databases, backups and Drive sync data are converted to the current version when opened or read (`src/db/fileUpgrade.ts`).
   - Backups and sync data from a newer version than the app are refused.
 - **Broker format changes:** if Tradovate, IBKR or TradingView renames a column, fix it in `src/import/tradovateColumns.ts`, `src/import/ibkrColumns.ts` or `TRADINGVIEW_TRADES_COLUMNS` in `src/import/parseTradingViewTrades.ts`.
 

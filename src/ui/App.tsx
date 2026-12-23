@@ -20,6 +20,7 @@ const DayStatsPage = lazy(() => import('./pages/DayStatsPage'));
 const StatsPage = lazy(() => import('./pages/StatsPage'));
 const ImportPage = lazy(() => import('./pages/ImportPage'));
 const BarImportPage = lazy(() => import('./pages/BarImportPage'));
+const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 /** App shell: top navigation + the page for the current URL. */
@@ -63,6 +64,7 @@ export default function App() {
                   <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
                   <Route path="/import" element={<ImportPage />} />
                   <Route path="/import/bars" element={<BarImportPage />} />
+                  <Route path="/expenses" element={<ExpensesPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/:topic" element={<SettingsPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />

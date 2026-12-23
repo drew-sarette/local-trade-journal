@@ -6,7 +6,7 @@
  * screenshots are links only; kept so a future binary field works without changes).
  */
 import { nowIso } from '../domain/ids';
-import { upgradeV4Tables } from '../domain/tagKinds';
+import { upgradeFileTables } from './fileUpgrade';
 import { SCHEMA_VERSION, type JournalDB } from './schema';
 
 export const BACKUP_APP = 'offline-trade-journal';
@@ -109,8 +109,8 @@ export function checkBackup(db: JournalDB, text: string): BackupCheck {
       throw new Error(`Table "${name}" in the backup is damaged (every row needs an id).`);
     }
   }
-  // A version 4 backup is read as version 5: its tags sorted into trade and day tags.
-  const tables = b.schemaVersion < SCHEMA_VERSION ? upgradeV4Tables(b.tables as BackupFile['tables']) : (b.tables as BackupFile['tables']);
+  // An older backup is read as the current version (db/fileUpgrade.ts).
+  const tables = upgradeFileTables(b.tables as BackupFile['tables'], b.schemaVersion);
   for (const [name, rows] of Object.entries(tables)) counts[name] = rows.length;
   return { backup: { ...(b as BackupFile), schemaVersion: SCHEMA_VERSION, tables }, counts };
 }

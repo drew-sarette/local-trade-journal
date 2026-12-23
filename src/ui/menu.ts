@@ -48,6 +48,7 @@ export const MENU: Item[] = [
       { to: '/import/bars', label: 'Price bars (MAE/MFE)', hint: 'TradingView chart data, to compute MAE/MFE' },
     ],
   },
+  { to: '/expenses', label: 'Expenses' },
   { to: '/settings', label: 'Settings' },
 ];
 

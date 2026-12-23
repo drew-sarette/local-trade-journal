@@ -1,18 +1,18 @@
 /**
- * User-managed lists: playbooks, level names and grades.
+ * User-managed lists: playbooks, level names, expense categories and grades.
  *
  * Trades refer to these by id, so renaming something updates every trade automatically.
- * Playbooks and level names are *archived* rather than deleted: old trades keep showing
+ * Playbooks, level names and expense categories are *archived* rather than deleted: old trades keep showing
  * them, but they're hidden from pickers.
  */
 import { newBase, nowIso } from '../domain/ids';
 import type { ChecklistItem } from '../domain/types';
 import type { JournalDB } from './schema';
 
-export type NamedListTable = 'playbooks' | 'levelNames';
+export type NamedListTable = 'playbooks' | 'levelNames' | 'expenseCategories';
 
 /**
- * Create a playbook or level name. If one with the same name (ignoring case) exists,
+ * Create a playbook, level name or expense category. If one with the same name (ignoring case) exists,
  * that one is returned instead (and un-archived), so you never get duplicates.
  */
 export async function createNamed(db: JournalDB, table: NamedListTable, rawName: string): Promise<string> {
@@ -25,7 +25,7 @@ export async function createNamed(db: JournalDB, table: NamedListTable, rawName:
   }
   const base = { ...newBase(), name, archived: false };
   if (table === 'playbooks') await db.playbooks.add({ ...base, description: '', checklist: [] });
-  else await db.levelNames.add(base);
+  else await db[table].add(base);
   return base.id;
 }
 

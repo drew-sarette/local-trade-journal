@@ -29,6 +29,18 @@ const GROUPS: { label: string; topics: Topic[] }[] = [
     topics: [
       { id: 'general', label: 'General', keywords: 'timezone time zone fee commission', render: () => <GeneralSettings /> },
       { id: 'contracts', label: 'Contracts', keywords: 'point value tick size product root instrument', render: () => <ContractSpecsManager /> },
+      {
+        id: 'expense-categories',
+        label: 'Expense categories',
+        keywords: 'expenses costs subscriptions fees education categories',
+        render: () => (
+          <NamedListManager
+            table="expenseCategories"
+            title="Expense categories"
+            help="Categories for the Expenses page, e.g. Subscriptions, Market data, Education. Archived ones are hidden when adding an expense; expenses that have one keep it."
+          />
+        ),
+      },
     ],
   },
   {

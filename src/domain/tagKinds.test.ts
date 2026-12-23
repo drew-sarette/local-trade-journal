@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_JOURNAL } from '../db/journal';
 import { applyFilter, EMPTY_FILTER } from './filters';
 import { dayTagIdFor } from './ids';
-import { sortTagKinds, upgradeV4Tables } from './tagKinds';
+import { upgradeFileTables } from '../db/fileUpgrade';
+import { sortTagKinds } from './tagKinds';
 import { buildTradeRows, withDayTags } from './tradeRows';
 import type { Trade, TradeJournal } from './types';
 
@@ -38,7 +39,7 @@ describe('sortTagKinds', () => {
 
   it('upgrades the tables of a version 4 file, leaving other tables alone', () => {
     const fills = [{ id: 'f1' }];
-    const out = upgradeV4Tables({ tags, tradeJournals, days, fills });
+    const out = upgradeFileTables({ tags, tradeJournals, days, fills }, 4);
     expect(out.tags).toEqual(sorted.tags);
     expect(out.days).toEqual(sorted.days);
     expect(out.fills).toBe(fills);

@@ -11,19 +11,20 @@ import { Link } from 'react-router';
 import { db } from '../../db/schema';
 import { accountSummaries, lastDaysStart, monthStart, periodTotal, reviewQueue, unreviewedDays, unreviewedTrades, weekStart, type PeriodTotal } from '../../domain/dashboard';
 import { summarizeDays, type DaySummary } from '../../domain/days';
+import { expensesIn, totalOf, tradingNet } from '../../domain/expenses';
 import { applyFilter, EMPTY_FILTER, filterToParams } from '../../domain/filters';
 import { WEEKDAYS } from '../../domain/reports';
 import { dateInZone, formatInZone } from '../../domain/time';
 import type { TradeRow, Unit } from '../../domain/tradeRows';
 import { pnlIn } from '../../domain/tradeRows';
-import type { Day } from '../../domain/types';
+import type { Day, Expense } from '../../domain/types';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import DayEntry, { DayTrades, tradesOn } from '../components/DayEntry';
 import { findHighlights, type HighlightLine } from '../components/Highlights';
 import Scorecard from '../components/Scorecard';
 import StatTile from '../components/StatTile';
 import { ReviewedMark } from '../components/TradesTable';
-import { formatAmount, formatDate, pnlClass } from '../format';
+import { formatAmount, formatDate, formatMoney, pnlClass } from '../format';
 import { useAccountFilter, useDayIndex, useJournalData, useSettings, useUnit, type JournalData } from '../hooks';
 
 /** Days shown in the review list and in the strip of recent days. */
@@ -44,6 +45,7 @@ export default function DashboardPage() {
   const index = useDayIndex();
   // Wrapped in an object: a bare `undefined` would mean "still loading" as well as "never imported".
   const lastImport = useLiveQuery(async () => ({ batch: await db.importBatches.orderBy('importedAt').last() }), []);
+  const monthExpenses = useLiveQuery(() => db.expenses.where('date').aboveOrEqual(monthStart(today)).toArray(), [today]);
 
   // Per-trade totals, cached on the trades: saving today's journal notes refreshes the day
   // records (and re-renders this page) but doesn't change any of these.
@@ -86,6 +88,7 @@ export default function DashboardPage() {
           <PeriodTile label="Today" total={totals.today} unit={unit} link={tradesLink({ from: today })} />
           <PeriodTile label="This week" total={totals.week} unit={unit} link={tradesLink({ from: weekStart(today) })} />
           <PeriodTile label="This month" total={totals.month} unit={unit} link={tradesLink({ from: monthStart(today) })} />
+          <AfterExpensesTile rows={rows} expenses={monthExpenses ?? []} from={monthStart(today)} />
           <StatTile
             to={tradesLink({ review: 'unreviewed' })}
             label="To review"
@@ -424,5 +427,20 @@ function AccountButton({ account }: { account: string }) {
       {account || '(no account)'}
       {only && ' ✓'}
     </button>
+  );
+}
+
+/** This month's trading net P&L minus this month's expenses, in dollars (expenses have no points). */
+function AfterExpensesTile({ rows, expenses, from }: { rows: TradeRow[]; expenses: Expense[]; from: string }) {
+  const spent = totalOf(expensesIn(expenses, from, null));
+  const net = tradingNet(rows, from, null);
+  const after = Math.round((net - spent) * 100) / 100;
+  return (
+    <StatTile
+      to={`/expenses?from=${from}`}
+      label="Month after expenses"
+      value={<span className={pnlClass(after)}>{formatMoney(after)}</span>}
+      sub={`${formatMoney(net)} net − ${formatMoney(spent)} expenses`}
+    />
   );
 }

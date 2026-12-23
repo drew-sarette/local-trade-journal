@@ -2144,3 +2144,23 @@ button.sync-reconnect {
   white-space: nowrap;
   vertical-align: bottom;
 }
+
+/* ---------- Expenses ---------- */
+.expense-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.expense-form .grow {
+  flex: 1 1 220px;
+}
+.expense-form input[type='number'] {
+  width: 120px;
+}
+.expense-summaries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: start;
+}

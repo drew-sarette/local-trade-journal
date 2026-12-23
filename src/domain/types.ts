@@ -180,6 +180,25 @@ export interface Tag extends BaseRecord {
   color: string;
 }
 
+/**
+ * A trading cost outside the trades: a subscription payment, market data, a platform or
+ * broker fee, a course… Entered by hand, one record per payment. Not tied to an account.
+ * Commissions on trades are already in each trade's net P&L and don't belong here.
+ */
+export interface Expense extends BaseRecord {
+  date: string; // "YYYY-MM-DD", the day it was paid
+  /** Dollars, positive. */
+  amount: number;
+  categoryId: string | null;
+  description: string;
+}
+
+/** An expense category ("Subscriptions", "Education"…): archived rather than deleted, like level names. */
+export interface ExpenseCategory extends BaseRecord {
+  name: string;
+  archived: boolean;
+}
+
 /** Point value and tick size per product root. Editable in settings. */
 export interface ContractSpec extends BaseRecord {
   root: string;

@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
-import { JournalDB, SCHEMA_VERSION } from './schema';
+import { upgradeFileTables } from './fileUpgrade';
+import { DEFAULT_EXPENSE_CATEGORIES, JournalDB, SCHEMA_VERSION } from './schema';
 import { dayTagIdFor } from '../domain/ids';
 import { checkBackup, exportDatabase } from './backup';
 import { getSetting } from './settings';
@@ -77,5 +78,27 @@ describe('schema', () => {
     expect(check.backup.tables.tags[0]).toMatchObject({ id: 'tired', kind: 'day' });
     expect(() => checkBackup(db, JSON.stringify({ ...file, schemaVersion: 3 }))).toThrow('older version');
     await db.delete();
+  });
+  it('a version 5 database gets the expense tables, with the default categories', async () => {
+    const name = `upgrade-v5-${Math.random()}`;
+    const v5 = new Dexie(name);
+    v5.version(5).stores({ tags: 'id, name, categoryId', settings: 'id, &key' });
+    await v5.table('tags').add({ id: 'fomo', name: 'fomo', kind: 'trade', categoryId: null, color: '#000', deleted: false });
+    v5.close();
+
+    const db = new JournalDB(name);
+    await db.open();
+    expect(await db.tags.count()).toBe(1); // data kept
+    expect(await db.expenses.count()).toBe(0);
+    expect(await db.expenseCategories.count()).toBe(DEFAULT_EXPENSE_CATEGORIES.length);
+    await db.delete();
+  });
+
+  it('a version 5 backup or sync file gets the default expense categories', () => {
+    const out = upgradeFileTables<Record<string, Record<string, unknown>[]>>({ tags: [] }, 5);
+    expect(out.expenses).toEqual([]);
+    expect(out.expenseCategories).toHaveLength(DEFAULT_EXPENSE_CATEGORIES.length);
+    const own = [{ id: 'mine', name: 'Mine' }];
+    expect(upgradeFileTables({ expenseCategories: own }, 6).expenseCategories).toBe(own);
   });
 });

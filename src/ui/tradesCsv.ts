@@ -4,19 +4,11 @@
  * display timezone, named in their column headers. Account names are included: the file is
  * for the user, unlike the AI coach export.
  */
-import Papa from 'papaparse';
 import { formatInZone } from '../domain/time';
 import type { TradeRow } from '../domain/tradeRows';
+import { asText, toCsv } from './csv';
 import { tagLabel } from './components/TagChip';
 import type { JournalData } from './hooks';
-
-/**
- * Text a spreadsheet would run as a formula (=, +, -, @, or a tab/return first) gets a leading
- * apostrophe, so a note like "=SUM(…)" or "-chased" shows as typed instead of being evaluated.
- */
-function asText(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-}
 
 export function tradesCsv(rows: TradeRow[], data: JournalData, timeZone: string): string {
   const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone, 'yyyy-MM-dd HH:mm:ss') : '');
@@ -59,10 +51,5 @@ export function tradesCsv(rows: TradeRow[], data: JournalData, timeZone: string)
     ['Reviewed', (r) => (r.journal?.reviewedAt ? 'yes' : 'no')],
     ['Notes', (r) => asText(r.journal?.notes ?? '')],
   ];
-  const csv = Papa.unparse({
-    fields: columns.map(([name]) => name),
-    data: rows.map((r) => columns.map(([, value]) => value(r) ?? '')),
-  });
-  // The byte-order mark tells Excel the file is UTF-8 (for ✓, accents and the like in notes).
-  return `\uFEFF${csv}\r\n`;
+  return toCsv(rows, columns);
 }

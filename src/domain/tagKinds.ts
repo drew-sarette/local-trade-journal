@@ -1,6 +1,6 @@
 /**
  * Version 5 gave every tag a kind (trade or day). This sorts the tags of older data, in a
- * database being upgraded or in an older backup or sync file. Pure and deterministic, so
+ * database being upgraded (schema.ts) or in an older backup or sync file (db/fileUpgrade.ts). Pure and deterministic, so
  * every device sorts the same data the same way.
  *
  * - Used on days only → a day tag.
@@ -46,8 +46,3 @@ export function sortTagKinds({ tags, tradeJournals, days }: TagTables): { tags: 
   return { tags: out, days: outDays };
 }
 
-/** The tables of an older (version 4) backup or sync file, with its tags sorted. */
-export function upgradeV4Tables<T extends Record<string, Row[]>>(tables: T): T {
-  const sorted = sortTagKinds({ tags: tables.tags ?? [], tradeJournals: tables.tradeJournals ?? [], days: tables.days ?? [] });
-  return { ...tables, ...(tables.tags ? { tags: sorted.tags } : {}), ...(tables.days ? { days: sorted.days } : {}) } as T;
-}
