@@ -1,4 +1,7 @@
-/** One button per grade. Click to choose; click the chosen one again to clear. */
+/**
+ * One button per grade. Click to choose; click the chosen one again to clear. `grades` may
+ * include deleted ones: only the chosen one is shown, marked (deleted).
+ */
 import type { Grade } from '../../domain/types';
 import Segmented from './Segmented';
 
@@ -9,5 +12,6 @@ interface Props {
 }
 
 export default function GradePicker({ grades, value, onChange }: Props) {
-  return <Segmented options={grades.map((g) => ({ value: g.id, label: g.label }))} value={value} onChange={(id) => onChange(id === value ? null : id)} />;
+  const options = grades.filter((g) => !g.deleted || g.id === value).map((g) => ({ value: g.id, label: g.deleted ? `${g.label} (deleted)` : g.label }));
+  return <Segmented options={options} value={value} onChange={(id) => onChange(id === value ? null : id)} />;
 }

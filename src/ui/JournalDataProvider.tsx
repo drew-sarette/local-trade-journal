@@ -29,11 +29,11 @@ async function loadJournalData(): Promise<LoadedData> {
     db.trades.toArray(),
     db.tradeJournals.toArray(),
     db.contractSpecs.toArray().then(alive),
-    db.playbooks.toArray().then(alive),
-    db.grades.orderBy('sortOrder').toArray().then(alive),
-    db.tags.toArray().then(alive),
+    db.playbooks.toArray(), // deleted ones too: trades using a deleted playbook still show it
+    db.grades.orderBy('sortOrder').toArray(), // deleted ones too, like tags, levels and playbooks: trades keep them
+    db.tags.toArray(),
     db.tagCategories.toArray().then(alive),
-    db.levelNames.toArray().then(alive),
+    db.levelNames.toArray(), // deleted ones too: trades marked with a deleted level still show it
     db.levelGroups.toArray().then(alive),
   ]);
   const pointValues = new Map(specs.map((s) => [s.root, s.pointValue]));
@@ -41,11 +41,11 @@ async function loadJournalData(): Promise<LoadedData> {
   return {
     rows: buildTradeRows(trades, journals, pointValues, playbookById),
     specs,
-    playbooks,
-    grades,
-    tags,
+    playbooks: alive(playbooks),
+    grades: alive(grades),
+    tags: alive(tags),
     tagCategories,
-    levelNames,
+    levelNames: alive(levelNames),
     levelGroups,
     playbookById,
     gradeById: byId(grades),

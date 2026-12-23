@@ -1,19 +1,19 @@
 /**
  * Settings → Playbooks: each playbook has a name, a description and a checklist that is
- * ticked on every trade using it. Archived ones stay on old trades but are hidden from the
- * trade's picker.
+ * ticked on every trade using it. A deleted one stays on the trades that use it (with its
+ * checklist) but leaves the picker; adding the same name again brings it back.
  *
  * A link to /settings/playbooks#playbook-<id> opens and scrolls to that playbook.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
-import { changePlaybookChecklist, createNamed, renameNamed, setArchived, setPlaybookDescription } from '../../db/lists';
+import { changePlaybookChecklist, createNamed, renameNamed, setPlaybookDescription } from '../../db/lists';
 import { db } from '../../db/schema';
 import type { Playbook } from '../../domain/types';
 import { ChecklistEditor } from './Checklist';
 import { AutoSaveTextarea } from './fields';
-import { AddBox, InlineRename } from './ListManagers';
+import { AddBox, confirmDeleteNamed, InlineRename } from './ListManagers';
 
 const anchor = (id: string) => `playbook-${id}`;
 
@@ -29,20 +29,18 @@ export function PlaybooksSection() {
   }, [loaded]);
 
   if (!playbooks) return null;
-  const active = playbooks.filter((x) => !x.archived);
-  const archived = playbooks.filter((x) => x.archived);
 
   return (
     <section className="card stack-tight" id="playbooks">
       <h2>Playbooks</h2>
       <p className="muted small">
-        One playbook per trade. Its checklist shows on the trade's journal entry. Archived playbooks stay on old trades but are hidden from the picker.
+        One playbook per trade. Its checklist shows on the trade's journal entry. Deleting a playbook takes it off this list and the picker; trades that use it keep it, with its checklist, until you change them. Adding a playbook with the same name again brings it back.
       </p>
       <div className="coach-prompt-editors">
-        {active.map((p) => (
+        {playbooks.map((p) => (
           <PlaybookEditor key={p.id} playbook={p} open={openId === p.id} onToggle={(o) => setOpenId(o ? p.id : null)} />
         ))}
-        {active.length === 0 && <p className="muted small">None yet.</p>}
+        {playbooks.length === 0 && <p className="muted small">None yet.</p>}
       </div>
       <AddBox
         placeholder="New playbook, e.g. Opening range breakout"
@@ -51,19 +49,6 @@ export function PlaybooksSection() {
           setOpenId(id);
         }}
       />
-      {archived.length > 0 && (
-        <details>
-          <summary className="muted">Archived ({archived.length})</summary>
-          {archived.map((x) => (
-            <div key={x.id} className="row">
-              <span className="muted">{x.name}</span>
-              <button type="button" className="link" onClick={() => void setArchived(db, 'playbooks', x.id, false)}>
-                Unarchive
-              </button>
-            </div>
-          ))}
-        </details>
-      )}
     </section>
   );
 }
@@ -101,8 +86,8 @@ function PlaybookEditor({ playbook, open, onToggle }: { playbook: Playbook; open
         />
       </div>
       <div className="row">
-        <button type="button" className="link" onClick={() => void setArchived(db, 'playbooks', playbook.id, true)}>
-          Archive playbook
+        <button type="button" className="link" onClick={() => void confirmDeleteNamed('playbooks', playbook, 'playbooks')}>
+          Delete playbook
         </button>
       </div>
     </details>

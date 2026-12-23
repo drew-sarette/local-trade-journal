@@ -50,6 +50,7 @@ export const MENU: Item[] = [
   },
   { to: '/expenses', label: 'Expenses' },
   { to: '/settings', label: 'Settings' },
+  { to: '/help', label: 'Help' },
 ];
 
 /** Whether the URL is this page or one under it (a trade, a day, a settings topic). */

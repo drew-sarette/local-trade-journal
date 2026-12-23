@@ -142,9 +142,12 @@ export interface ChecklistItem {
 }
 
 /** Reusable level name ("PDH", "VWAP", "POC", ...). */
+/**
+ * A key level's name ("PDH", "VWAP"…). A named list (domain/namedLists.ts): names unique,
+ * whatever their group; a deleted one stays on the trades marked with it, in its color.
+ */
 export interface LevelName extends BaseRecord {
   name: string;
-  archived: boolean;
   /** Its group ("Prior day"…), or null. */
   groupId: string | null;
   /** Shown on the level's chips. Set from its group's color, and can be changed per level. */
@@ -157,10 +160,12 @@ export interface LevelGroup extends BaseRecord {
   color: string;
 }
 
-/** A playbook: a named setup with a description and a checklist ticked on each trade that uses it. */
+/**
+ * A playbook: a named setup with a description and a checklist ticked on each trade that uses it.
+ * A named list (domain/namedLists.ts): names unique; a deleted one stays on the trades that use it.
+ */
 export interface Playbook extends BaseRecord {
   name: string;
-  archived: boolean;
   /** What the playbook is: when to take it, entry, stop, targets ('' = none). */
   description: string;
   /** The checklist ticked on each trade that uses this playbook. */
@@ -203,10 +208,12 @@ export interface Expense extends BaseRecord {
   description: string;
 }
 
-/** An expense category ("Subscriptions", "Education"…): archived rather than deleted, like level names. */
+/**
+ * An expense category ("Subscriptions", "Education"…). A named list (domain/namedLists.ts): names
+ * unique; a deleted one stays on the expenses in it.
+ */
 export interface ExpenseCategory extends BaseRecord {
   name: string;
-  archived: boolean;
 }
 
 /** Point value and tick size per product root. Editable in settings. */

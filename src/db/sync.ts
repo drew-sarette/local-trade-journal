@@ -24,6 +24,8 @@ import { mergeSnapshots, type Snapshot, type SyncRow } from '../domain/syncMerge
 import { nowIso, randomId } from '../domain/ids';
 import { upgradeFileTables } from './fileUpgrade';
 import { regroupAllTrades } from './importService';
+import { removeDuplicateNames } from './lists';
+import { NAMED_LISTS } from '../domain/namedLists';
 import { packSyncFile, unpackSyncFile } from './syncFileCodec';
 
 /** Kept from when the file was plain JSON, so devices find the file they already sync with. */
@@ -138,6 +140,9 @@ async function syncOnce(db: JournalDB, drive: SyncDrive, memory: SyncMemory, loc
       }
     });
     if (touched.some((t) => TABLES_AFFECTING_TRADES.has(t))) await regroupAllTrades(db);
+    // Two devices may each have created the same name (a level, playbook, tag, grade or category): keep one
+    // (every device keeps the same one). That change is a local edit, so it goes to Drive on the next sync.
+    if (NAMED_LISTS.some((l) => touched.includes(l.table))) await removeDuplicateNames(db);
   }
   if (wiped && !touched.length) await regroupAllTrades(db);
 

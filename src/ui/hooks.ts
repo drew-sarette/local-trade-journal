@@ -47,10 +47,14 @@ export interface JournalData {
   tagCategories: TagCategory[];
   levelNames: LevelName[];
   levelGroups: LevelGroup[];
+  /** Every playbook, deleted ones too (a trade can still use a deleted playbook). */
   playbookById: Map<string, Playbook>;
+  /** Every grade, deleted ones too (a trade can still have a deleted grade). */
   gradeById: Map<string, Grade>;
+  /** Every tag, deleted ones too (trades and days can still have a deleted tag). */
   tagById: Map<string, Tag>;
   categoryById: Map<string, TagCategory>;
+  /** Every level, deleted ones included (a trade can still be marked with a deleted level). */
   levelNameById: Map<string, LevelName>;
 }
 

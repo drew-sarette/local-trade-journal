@@ -32,7 +32,9 @@ interface Props {
   values: ReviewFields;
   /** Null until the entry, size and contract are known (Log a trade): no readouts then. */
   position: Position | null;
+  /** Every playbook, deleted ones too (a trade can still use a deleted one). */
   playbooks: Playbook[];
+  /** Every grade in scale order, deleted ones too (a trade can still have a deleted one). */
   grades: Grade[];
   /** A change to any field but the playbook and the checklist ticks. */
   onChange: (patch: Partial<Omit<ReviewFields, 'playbookId' | 'checklist'>>) => void;
@@ -54,11 +56,11 @@ interface Props {
 export default function TradeReviewFields(props: Props) {
   const { values, position, onChange } = props;
   const playbook = props.playbooks.find((p) => p.id === values.playbookId) ?? null;
-  // Archived playbooks are hidden, except the one this trade already uses.
+  // Deleted playbooks are left out, except the one this trade already uses.
   const options = props.playbooks
-    .filter((p) => !p.archived || p.id === values.playbookId)
+    .filter((p) => !p.deleted || p.id === values.playbookId)
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((p) => ({ value: p.id, label: p.archived ? `${p.name} (archived)` : p.name }));
+    .map((p) => ({ value: p.id, label: p.deleted ? `${p.name} (deleted)` : p.name }));
   // A plausible stop for the placeholder: 10 points on the losing side of the entry.
   const exampleStop = position ? ` e.g. ${formatPrice(position.avgEntry + (position.direction === 'long' ? -10 : 10))}` : '';
   const dollars = (points: number | null) => (position ? formatMoney(excursionDollars(points, position, position.pointValue)) || '—' : '—');

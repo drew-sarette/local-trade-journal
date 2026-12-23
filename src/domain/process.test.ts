@@ -5,8 +5,8 @@ import type { ChecklistItem, Playbook, TradeJournal } from './types';
 
 const a: ChecklistItem = { id: 'a', label: 'Waited for the retest' };
 const b: ChecklistItem = { id: 'b', label: 'Stop under the range' };
-const orb = { id: 'orb', name: 'ORB', archived: false, checklist: [a, b] } as Playbook;
-const empty = { id: 'empty', name: 'No checklist', archived: false, checklist: [] } as unknown as Playbook;
+const orb = { id: 'orb', name: 'ORB', checklist: [a, b] } as Playbook;
+const empty = { id: 'empty', name: 'No checklist', checklist: [] } as unknown as Playbook;
 const playbooks = new Map([orb, empty].map((p) => [p.id, p]));
 
 const journal = (extra: Partial<TradeJournal> = {}) =>

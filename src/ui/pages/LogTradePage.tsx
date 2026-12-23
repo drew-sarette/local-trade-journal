@@ -240,8 +240,8 @@ export default function LogTradePage() {
         <TradeReviewFields
           values={review}
           position={position}
-          playbooks={data.playbooks}
-          grades={data.grades}
+          playbooks={[...data.playbookById.values()]}
+          grades={[...data.gradeById.values()]}
           onChange={set}
           onPlaybook={(playbookId) => set({ playbookId, checklist: [] })}
           onTick={(item, checked) => set({ checklist: [...reviewRef.current.checklist.filter((c) => c.id !== item.id), ...(checked ? [item] : [])] })}

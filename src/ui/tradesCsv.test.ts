@@ -35,7 +35,7 @@ const trade = (over: Partial<Trade>): Trade =>
     ...over,
   }) as Trade;
 
-const playbooks = [{ ...base, id: 'p1', name: 'Breakout', archived: false, checklist: [] }] as unknown as Playbook[];
+const playbooks = [{ ...base, id: 'p1', name: 'Breakout', checklist: [] }] as unknown as Playbook[];
 const tags = [
   { ...base, id: 'fomo', name: 'fomo', kind: 'trade', color: '#f00', categoryId: null },
   { ...base, id: 'tired', name: 'tired', kind: 'day', color: '#00f', categoryId: null },

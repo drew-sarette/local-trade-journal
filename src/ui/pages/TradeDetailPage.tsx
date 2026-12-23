@@ -130,8 +130,8 @@ export default function TradeDetailPage() {
             values={journal}
             dayTagIds={dayIndex?.tagsByDate.get(trade.tradingDate)}
             position={{ ...trade, pointValue }}
-            playbooks={journalData.playbooks}
-            grades={journalData.grades}
+            playbooks={[...journalData.playbookById.values()]}
+            grades={[...journalData.gradeById.values()]}
             onChange={({ maePoints, mfePoints, levelNameIds, ...rest }) => {
               if (maePoints !== undefined) void setManualExcursion(db, trade.id, { maePoints });
               if (mfePoints !== undefined) void setManualExcursion(db, trade.id, { mfePoints });

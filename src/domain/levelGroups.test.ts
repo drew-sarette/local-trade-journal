@@ -10,7 +10,7 @@ describe('starter level groups', () => {
   it('puts every starter level in its group, in the group color', () => {
     const pdh = defaultLevelNames(T).find((l) => l.name === 'pdH')!;
     const prior = DEFAULT_LEVEL_GROUPS.find((g) => g.name === 'Prior day')!;
-    expect(pdh).toMatchObject({ groupId: seedIdFor('levelGroups', 'Prior day'), color: prior.color, archived: false });
+    expect(pdh).toMatchObject({ groupId: seedIdFor('levelGroups', 'Prior day'), color: prior.color });
   });
 
   it('a starter level without a group has its own color', () =>

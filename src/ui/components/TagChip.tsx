@@ -8,14 +8,21 @@ export function tagLabel(tag: Tag, categoryById: Map<string, TagCategory>): stri
 }
 
 /** A chip in a color (border, and a light fill of it): tags and levels. */
-export function ColorChip({ color, children }: { color: string; children: ReactNode }) {
+/** `deleted`: no longer on its list (a deleted level still on a trade): dashed and faded. */
+export function ColorChip({ color, deleted = false, children }: { color: string; deleted?: boolean; children: ReactNode }) {
   return (
-    <span className="chip" style={{ borderColor: color, background: `${color}22` }}>
+    <span className={deleted ? 'chip chip-deleted' : 'chip'} style={{ borderColor: color, background: `${color}22` }}>
       {children}
     </span>
   );
 }
 
+/** A tag's chip. A deleted tag (still on a trade or day) is dashed and struck through. */
 export default function TagChip({ tag, categoryById }: { tag: Tag; categoryById: Map<string, TagCategory> }) {
-  return <ColorChip color={tag.color}>{tagLabel(tag, categoryById)}</ColorChip>;
+  const chip = (
+    <ColorChip color={tag.color} deleted={tag.deleted}>
+      {tagLabel(tag, categoryById)}
+    </ColorChip>
+  );
+  return tag.deleted ? <span title="Deleted from your tags (Settings → Tags). Kept here until you remove it.">{chip}</span> : chip;
 }

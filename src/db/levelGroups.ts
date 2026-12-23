@@ -2,6 +2,9 @@
  * Level groups and level colors. Groups are only for display: level names are unique across
  * all of them. A level takes its group's color when it joins the group, and recoloring a group
  * recolors all its levels; a level can then get a color of its own.
+ *
+ * Level names are created here (in a group); renamed and deleted with the other named lists
+ * (db/lists.ts).
  */
 import { newBase, nowIso } from '../domain/ids';
 import { colorForName, sameName } from '../domain/tags';
@@ -66,19 +69,21 @@ export async function recolorLevel(db: JournalDB, id: string, color: string): Pr
 }
 
 /**
- * Create a level name in a group. Level names are unique across all groups (groups are only
- * for display): one that exists in this group is returned (and unarchived), and one that
- * exists elsewhere is refused rather than moved.
+ * Create a level name, in a group or without one. Names are unique across all groups (groups only
+ * give colors): one that exists in this group is returned, and one that exists elsewhere is
+ * refused rather than moved. A deleted level of that name comes back instead of a new one, so the
+ * trades still marked with it are on the list again (see createNamed).
  */
 export async function createLevel(db: JournalDB, rawName: string, groupId: string | null): Promise<string> {
   const name = cleanName(rawName);
   const existing = (await db.levelNames.toArray()).find((l) => !l.deleted && sameName(l.name, name));
-  if (existing && existing.groupId !== groupId) {
+  if (existing) {
+    if (existing.groupId === groupId) return existing.id;
     const group = existing.groupId ? (await db.levelGroups.get(existing.groupId))?.name : null;
-    const where = group ? `in ${group}` : 'without a group';
-    throw new Error(`"${existing.name}" already exists ${where}${existing.archived ? ' (archived)' : ''}. Level names are unique: move it with its group menu instead.`);
+    throw new Error(`"${existing.name}" already exists ${group ? `in ${group}` : 'without a group'}. Level names are unique: move it with its group menu instead.`);
   }
   const id = await createNamed(db, 'levelNames', name);
-  if (groupId && !existing) await setLevelGroup(db, id, groupId);
+  // In a group it takes the group's color; without one, a level that came back keeps its color.
+  if (groupId || (await db.levelNames.get(id))?.groupId) await setLevelGroup(db, id, groupId);
   return id;
 }

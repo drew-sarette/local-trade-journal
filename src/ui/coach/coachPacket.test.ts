@@ -41,7 +41,7 @@ function trade(i: number, date: string, pnl: number, over: Partial<Trade> = {}):
 
 const journal = (id: string, over: Partial<TradeJournal>): TradeJournal => ({ ...base, id, ...EMPTY_JOURNAL, ...over });
 
-const playbooks: Playbook[] = [{ ...base, id: 's1', name: 'Breakout', archived: false } as Playbook];
+const playbooks: Playbook[] = [{ ...base, id: 's1', name: 'Breakout' } as Playbook];
 const tags: Tag[] = [{ ...base, id: 'fomo', name: 'fomo', color: '#f00', categoryId: null } as Tag];
 
 // 12 trades over 3 days: 12/01 green, 12/02 red (hits a $100 loss limit), 12/03 green.

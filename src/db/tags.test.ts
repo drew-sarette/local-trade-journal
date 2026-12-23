@@ -91,14 +91,20 @@ describe('rename / merge / delete', () => {
     expect((await db.tags.get(fomo))?.deleted).toBe(true);
   });
 
-  it('delete removes the tag from trades and days', async () => {
-    const a = await findOrCreateTag(db, 'a', 'trade');
+  it('a deleted tag stays on its trades and days, and typing it again brings it back', async () => {
+    const a = await findOrCreateTag(db, 'mistake: chased', 'trade');
     const b = await findOrCreateTag(db, 'b', 'trade');
     await updateJournal(db, 't1', { tagIds: [a, b] });
     await addDay('2026-12-08', [a]);
     await deleteTag(db, a);
-    expect(await tagsOf('t1')).toEqual([b]);
-    expect((await db.days.get(dayIdFor('2026-12-08')))?.tagIds).toEqual([]);
+    expect((await db.tags.get(a))?.deleted).toBe(true);
+    expect(await tagsOf('t1')).toEqual([a, b]);
+    expect((await db.days.get(dayIdFor('2026-12-08')))?.tagIds).toEqual([a]);
+    // Another kind or category is another tag; the same kind, category and name is this one.
+    expect(await findOrCreateTag(db, 'chased', 'trade')).not.toBe(a);
+    expect(await findOrCreateTag(db, 'mistake: chased', 'day')).not.toBe(a);
+    expect(await findOrCreateTag(db, 'Mistake: CHASED', 'trade')).toBe(a);
+    expect(await db.tags.get(a)).toMatchObject({ deleted: false, name: 'CHASED' });
   });
 
   it('usage counts trades and days', async () => {

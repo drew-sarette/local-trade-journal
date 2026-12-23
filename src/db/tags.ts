@@ -5,8 +5,9 @@
  * category, so "tired" can be both a trade tag and a day tag. Categories are shared.
  *
  * Trades (tradeJournals.tagIds) and days (days.tagIds) store tag *ids*, so renaming or
- * recoloring a tag shows up everywhere without touching them. Merging and deleting do
- * rewrite those lists, inside one transaction.
+ * recoloring a tag shows up everywhere without touching them. Merging rewrites those lists,
+ * inside one transaction. Deleting doesn't: tags are a named list (domain/namedLists.ts), so a
+ * deleted tag stays on its trades and days until changed there, and typing it again brings it back.
  */
 import { newBase, nowIso } from '../domain/ids';
 import { colorForName, parseTagInput, sameName } from '../domain/tags';
@@ -27,7 +28,8 @@ async function findOrCreateCategory(db: JournalDB, name: string): Promise<TagCat
 
 /**
  * Turn typed text ("mistake: chased" or "fomo") into the id of a tag of that kind, creating
- * the tag (and its category) if needed.
+ * the tag (and its category) if needed. A deleted tag of that kind, category and name comes back
+ * instead of a new one, so the trades and days that still have it are on the list again.
  */
 export async function findOrCreateTag(db: JournalDB, text: string, kind: TagKind): Promise<string> {
   const parsed = parseTagInput(text);
@@ -35,8 +37,14 @@ export async function findOrCreateTag(db: JournalDB, text: string, kind: TagKind
   return db.transaction('rw', db.tags, db.tagCategories, async () => {
     const category = parsed.category ? await findOrCreateCategory(db, parsed.category) : null;
     const categoryId = category?.id ?? null;
-    const existing = (await aliveTags(db)).find((t) => t.kind === kind && t.categoryId === categoryId && sameName(t.name, parsed.name));
+    const same = (await db.tags.toArray()).filter((t) => t.kind === kind && t.categoryId === categoryId && sameName(t.name, parsed.name));
+    const existing = same.find((t) => !t.deleted);
     if (existing) return existing.id;
+    const deleted = same.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    if (deleted) {
+      await db.tags.update(deleted.id, { name: parsed.name, deleted: false, updatedAt: nowIso() });
+      return deleted.id;
+    }
     const tag: Tag = { ...newBase(), name: parsed.name, kind, categoryId, color: category?.color ?? colorForName(parsed.name) };
     await db.tags.add(tag);
     return tag.id;
@@ -82,12 +90,9 @@ export async function mergeTags(db: JournalDB, sourceId: string, targetId: strin
   });
 }
 
-/** Delete a tag and remove it from every trade and day. */
+/** Delete a tag. Trades and days tagged with it keep it until changed there (see the top of this file). */
 export async function deleteTag(db: JournalDB, id: string): Promise<void> {
-  await db.transaction('rw', db.tags, db.tradeJournals, db.days, async () => {
-    await rewriteTagRefs(db, id, null);
-    await db.tags.update(id, { deleted: true, updatedAt: nowIso() });
-  });
+  await db.tags.update(id, { deleted: true, updatedAt: nowIso() });
 }
 
 /** How many trades and days use each tag. */
@@ -135,8 +140,9 @@ export async function deleteCategory(db: JournalDB, id: string): Promise<void> {
   await db.transaction('rw', [db.tags, db.tagCategories, db.tradeJournals, db.days], async () => {
     const now = nowIso();
     const all = await aliveTags(db);
-    for (const tag of all.filter((t) => t.categoryId === id)) {
-      const twin = all.find((t) => t.kind === tag.kind && t.categoryId === null && sameName(t.name, tag.name));
+    // Deleted tags of the category too, so the trades and days that still have them show them without it.
+    for (const tag of (await db.tags.where('categoryId').equals(id).toArray())) {
+      const twin = !tag.deleted && all.find((t) => t.kind === tag.kind && t.categoryId === null && sameName(t.name, tag.name));
       if (twin) {
         await rewriteTagRefs(db, tag.id, twin.id);
         await db.tags.update(tag.id, { deleted: true, updatedAt: now });

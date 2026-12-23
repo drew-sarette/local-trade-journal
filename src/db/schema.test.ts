@@ -100,7 +100,74 @@ describe('schema', () => {
     expect(out.expenses).toEqual([]);
     expect(out.expenseCategories).toHaveLength(DEFAULT_EXPENSE_CATEGORIES.length);
     const own = [{ id: 'mine', name: 'Mine' }];
-    expect(upgradeFileTables({ expenseCategories: own }, 6).expenseCategories).toBe(own);
+    expect(upgradeFileTables({ expenseCategories: own }, 6).expenseCategories).toEqual(own);
+  });
+  it('a version 7 database: archived levels are deleted, and duplicate names merged', async () => {
+    const name = `upgrade-v7-${Math.random()}`;
+    const v7 = new Dexie(name);
+    v7.version(7).stores({ levelNames: 'id, name, groupId', tradeJournals: 'id', settings: 'id, &key' });
+    const base = { updatedAt: 'u', deleted: false, groupId: null, color: '#000000' };
+    await v7.table('levelNames').bulkAdd([
+      { ...base, id: 'arch', name: 'Weekly Band', archived: true, createdAt: '2026-01-01' },
+      { ...base, id: 'a', name: 'Round', archived: false, createdAt: '2026-01-01' },
+      { ...base, id: 'b', name: 'round', archived: true, createdAt: '2026-02-01' },
+    ]);
+    await v7.table('tradeJournals').add({ id: 't', levelNameIds: ['arch', 'b'], tagIds: [], updatedAt: 'u', deleted: false });
+    v7.close();
+
+    const db = new JournalDB(name);
+    await db.open();
+    expect(await db.levelNames.get('arch')).toMatchObject({ deleted: true });
+    expect(await db.levelNames.get('arch')).not.toHaveProperty('archived');
+    expect(await db.levelNames.get('a')).toMatchObject({ deleted: false });
+    expect(await db.levelNames.get('b')).toMatchObject({ deleted: true });
+    // 'b' was archived (so deleted), not a duplicate on the list: the trade keeps it.
+    expect((await db.tradeJournals.get('t'))?.levelNameIds).toEqual(['arch', 'b']);
+    await db.delete();
+  });
+  it('a version 8 database: archived playbooks and categories are deleted, and duplicates merged', async () => {
+    const name = `upgrade-v8-${Math.random()}`;
+    const v8 = new Dexie(name);
+    v8.version(8).stores({ playbooks: 'id, name', expenseCategories: 'id, name', expenses: 'id, date, categoryId', tradeJournals: 'id', settings: 'id, &key' });
+    const base = { updatedAt: 'u', deleted: false, createdAt: '2026-01-01' };
+    await v8.table('playbooks').bulkAdd([
+      { ...base, id: 'old', name: 'Fade', archived: true, description: '', checklist: [] },
+      { ...base, id: 'orb', name: 'ORB', archived: false, description: '', checklist: [] },
+    ]);
+    await v8.table('expenseCategories').bulkAdd([
+      { ...base, id: 'c1', name: 'Data', archived: false },
+      { ...base, id: 'c2', name: 'data', archived: false, createdAt: '2026-02-01' },
+    ]);
+    await v8.table('expenses').add({ ...base, id: 'e', date: '2026-12-01', amount: 5, categoryId: 'c2', description: '' });
+    await v8.table('tradeJournals').add({ ...base, id: 't', playbookId: 'old', levelNameIds: [], tagIds: [] });
+    v8.close();
+
+    const db = new JournalDB(name);
+    await db.open();
+    expect(await db.playbooks.get('old')).toMatchObject({ deleted: true });
+    expect(await db.playbooks.get('orb')).not.toHaveProperty('archived');
+    expect((await db.tradeJournals.get('t'))?.playbookId).toBe('old');
+    expect((await db.expenseCategories.get('c2'))?.deleted).toBe(true);
+    expect((await db.expenses.get('e'))?.categoryId).toBe('c1');
+    await db.delete();
+  });
+  it('a version 7 file: duplicate level names are merged and trades follow', () => {
+    const base = { updatedAt: 'u', deleted: false, archived: false };
+    const out = upgradeFileTables<Record<string, Record<string, unknown>[]>>(
+      {
+        levelNames: [
+          { ...base, id: 'a', name: 'POC', createdAt: '2026-01-01' },
+          { ...base, id: 'b', name: 'poc', createdAt: '2026-02-01' },
+        ],
+        tradeJournals: [{ id: 't', levelNameIds: ['b'], updatedAt: 'u' }],
+      },
+      7,
+    );
+    expect(out.levelNames.map((l) => [l.id, l.deleted, 'archived' in l])).toEqual([
+      ['a', false, false],
+      ['b', true, false],
+    ]);
+    expect(out.tradeJournals[0].levelNameIds).toEqual(['a']);
   });
   it('a version 6 database gets level groups, its levels sorted into them', async () => {
     const name = `upgrade-v6-${Math.random()}`;

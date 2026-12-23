@@ -33,7 +33,8 @@ export default function TagManager() {
       <h2>Tags</h2>
       <p className="muted small">
         Type <code>category: name</code> to put a tag in a category (e.g. <code>mistake: chased</code>). Renaming,
-        recoloring and merging update every trade and day. Changing a category's color recolors all its tags; categories
+        recoloring and merging update every trade and day. Deleting a tag takes it off this list, but trades and days that have it
+        keep it until you change them; typing the same tag again brings it back. Changing a category's color recolors all its tags; categories
         are shared by trade and day tags.
       </p>
       <TagKindList kind="trade" {...data} />
@@ -164,7 +165,8 @@ function TagRow({ tag, label, usage, others }: RowProps) {
         type="button"
         className="link"
         onClick={() => {
-          if (confirm(`Delete tag "${label}"? It will be removed from ${used === 'unused' ? 'nothing' : used}.`)) void deleteTag(db, tag.id);
+          const keeps = used === 'unused' ? '' : ` It's on ${used}, which keep it until you change them. Typing the tag again brings it back.`;
+          if (confirm(`Delete tag "${label}"?${keeps}`)) void deleteTag(db, tag.id);
         }}
       >
         Delete

@@ -8,6 +8,8 @@ import { importFiles } from './importService';
 import { updateJournal } from './journal';
 import { clearAllData, JournalDB } from './schema';
 import { getSetting, setSetting } from './settings';
+import { createLevel } from './levelGroups';
+import { setTradeLevels } from './journal';
 import { parseSyncFile, syncWithDrive, wipedSyncFile, type SyncDrive, type SyncFileRef, type SyncMemory } from './sync';
 import { unpackSyncFile } from './syncFileCodec';
 import { findOrCreateTag } from './tags';
@@ -102,6 +104,24 @@ describe('syncWithDrive', () => {
     await syncB();
     await syncA(false);
     expect((await a.tags.get(tagId))?.name).toBe('FOMO');
+  });
+
+  it('the same level created on two devices ends up once on both, with the trades moved to it', async () => {
+    await syncA();
+    await syncB();
+    const onA = await createLevel(a, 'Round number', null);
+    await new Promise((r) => setTimeout(r, 5)); // B's is created later
+    const onB = await createLevel(b, 'round NUMBER', null);
+    await setTradeLevels(b, 't', [onB]);
+    await syncA();
+    await syncB(); // B gets A's level and merges its own into it
+    await syncB(); // and sends that to Drive
+    await syncA(false);
+    for (const device of [a, b]) {
+      const listed = (await device.levelNames.toArray()).filter((l) => !l.deleted && l.name.toLowerCase() === 'round number');
+      expect(listed.map((l) => l.id)).toEqual([onA]);
+      expect((await device.tradeJournals.get('t'))?.levelNameIds).toEqual([onA]);
+    }
   });
 
   it('does nothing when neither side changed', async () => {

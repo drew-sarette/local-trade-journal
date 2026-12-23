@@ -74,7 +74,7 @@ function TagBreakdown({ data, rows, unit, group: wanted, onGroup, onRemove, open
     () =>
       tagShares(
         rows.filter((r) => r.trade.status === 'closed'),
-        data.tags,
+        [...data.tagById.values()], // deleted tags too: the trades still have them
         data.tagCategories,
         { group },
       ),

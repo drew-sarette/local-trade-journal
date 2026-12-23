@@ -350,6 +350,12 @@ button.sort {
   border-radius: 999px;
   font-size: 0.8rem;
 }
+/* Not on its list any more (a deleted level still on a trade). */
+.chip-deleted {
+  border-style: dashed;
+  opacity: 0.65;
+  text-decoration: line-through;
+}
 .badge {
   display: inline-block;
   padding: 1px 6px;
@@ -2155,4 +2161,24 @@ main.page {
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 16px;
   align-items: start;
+}
+
+/* Help page: a readable line length, and a contents list of link buttons. */
+.help-page {
+  max-width: 48rem;
+}
+.help-contents ol {
+  margin: 0.25rem 0 0;
+  padding-left: 1.5rem;
+  columns: 2;
+}
+.help-section {
+  scroll-margin-top: 4.5rem;
+}
+.help-section ul,
+.help-section ol {
+  padding-left: 1.25rem;
+}
+.help-section li + li {
+  margin-top: 0.4rem;
 }

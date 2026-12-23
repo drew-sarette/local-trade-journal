@@ -38,7 +38,8 @@ const GROUPS: { label: string; topics: Topic[] }[] = [
           <NamedListManager
             table="expenseCategories"
             title="Expense categories"
-            help="Categories for the Expenses page, e.g. Subscriptions, Market data, Education. Archived ones are hidden when adding an expense; expenses that have one keep it."
+            help="Categories for the Expenses page, e.g. Subscriptions, Market data, Education. Deleting one takes it off this list; expenses in it keep it until you change them, and adding the same name again brings it back."
+            listName="expense categories"
           />
         ),
       },

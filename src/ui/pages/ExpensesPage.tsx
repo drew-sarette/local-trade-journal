@@ -31,7 +31,8 @@ export default function ExpensesPage() {
   const today = dateInZone(new Date().toISOString(), tz);
   const loaded = useLiveQuery(async () => {
     const [expenses, categories] = await Promise.all([db.expenses.toArray(), db.expenseCategories.toArray()]);
-    return { expenses, categories: categories.filter((c) => !c.deleted) };
+    // Deleted categories too: expenses in one still show it.
+    return { expenses, categories };
   }, []);
 
   // The period lives in the URL (?from=…&to=…, or ?period=all), so Back and bookmarks keep it. Default: this year.
@@ -282,11 +283,11 @@ function ExpenseForm({ initial, categories, submitLabel, onSubmit, onCancel, res
   const [fields, setFields] = useState<ExpenseFields>({ ...initial });
   const [amount, setAmount] = useState(initial.amount ? String(initial.amount) : '');
   const [error, setError] = useState<string | null>(null);
-  // Archived categories are hidden, except the one this expense already has.
+  // Deleted categories are left out, except the one this expense already has.
   const options = categories
-    .filter((c) => !c.archived || c.id === fields.categoryId)
+    .filter((c) => !c.deleted || c.id === fields.categoryId)
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((c) => ({ value: c.id, label: c.name }));
+    .map((c) => ({ value: c.id, label: c.deleted ? `${c.name} (deleted)` : c.name }));
 
   async function submit() {
     try {

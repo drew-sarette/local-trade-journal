@@ -27,7 +27,7 @@ export default function TagInput({ kind, value, onChange, inherited = [] }: Prop
   const data = useLiveQuery(async () => {
     const [tags, categories] = await Promise.all([db.tags.toArray(), db.tagCategories.toArray()]);
     return {
-      all: tags.filter((t) => !t.deleted),
+      all: tags, // deleted ones too: a trade or day can still have one (shown struck through)
       categoryById: new Map(categories.filter((c) => !c.deleted).map((c) => [c.id, c])),
     };
   }, []);
@@ -38,7 +38,8 @@ export default function TagInput({ kind, value, onChange, inherited = [] }: Prop
 
   if (!data) return null;
   const { all, categoryById } = data;
-  const tags = all.filter((t) => t.kind === kind);
+  // Suggested and matched: only tags on the list. Typing a deleted tag brings it back (findOrCreateTag).
+  const tags = all.filter((t) => t.kind === kind && !t.deleted);
   const tagById = new Map(all.map((t) => [t.id, t]));
 
   // Suggestions: unselected tags whose "category: name" contains the text; prefix matches first.

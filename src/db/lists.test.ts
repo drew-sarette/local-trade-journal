@@ -6,11 +6,13 @@ import {
   setPlaybookDescription,
   addGrade,
   createNamed,
-  deleteGrade,
   moveGrade,
+  deleteNamed,
+  namedUsage,
+  removeDuplicateNames,
   renameNamed,
-  setArchived,
 } from './lists';
+import { seedIdFor } from '../domain/ids';
 import { JournalDB } from './schema';
 
 let db: JournalDB;
@@ -20,13 +22,52 @@ beforeEach(async () => {
 });
 afterEach(() => db.delete());
 
-describe('playbooks / level names', () => {
-  it('creating an existing name (any case) returns it and un-archives it', async () => {
+describe('named lists (levels, playbooks, expense categories)', () => {
+  it('creating an existing name (any case) returns it', async () => {
     const id = await createNamed(db, 'playbooks', 'Opening drive');
-    await setArchived(db, 'playbooks', id, true);
     expect(await createNamed(db, 'playbooks', '  opening DRIVE ')).toBe(id);
-    expect(await db.playbooks.get(id)).toMatchObject({ name: 'Opening drive', archived: false });
     expect(await db.playbooks.count()).toBe(1);
+  });
+
+  it('a deleted playbook stays on its trades, and adding its name again brings it back', async () => {
+    const id = await createNamed(db, 'playbooks', 'Opening drive');
+    await updateJournal(db, 't', { playbookId: id });
+    expect(await namedUsage(db, 'playbooks', id)).toBe(1);
+    await deleteNamed(db, 'playbooks', id);
+    expect((await db.playbooks.get(id))?.deleted).toBe(true);
+    expect((await db.tradeJournals.get('t'))?.playbookId).toBe(id);
+    // The name is free while it's deleted…
+    await expect(renameNamed(db, 'playbooks', await createNamed(db, 'playbooks', 'Other'), 'x')).resolves.toBeUndefined();
+    // …and adding it again brings the same playbook back, as typed now.
+    expect(await createNamed(db, 'playbooks', 'OPENING drive')).toBe(id);
+    expect(await db.playbooks.get(id)).toMatchObject({ name: 'OPENING drive', deleted: false });
+  });
+
+  it('a deleted expense category stays on its expenses', async () => {
+    const id = await createNamed(db, 'expenseCategories', 'Charting');
+    await db.expenses.add({ id: 'e', createdAt: '', updatedAt: '', deleted: false, date: '2026-12-01', amount: 30, categoryId: id, description: '' });
+    expect(await namedUsage(db, 'expenseCategories', id)).toBe(1);
+    await deleteNamed(db, 'expenseCategories', id);
+    expect((await db.expenses.get('e'))?.categoryId).toBe(id);
+  });
+
+  it('duplicate names are merged into the first created, in every list, and what pointed to them follows', async () => {
+    const later = '2030-01-01T00:00:00.000Z';
+    const base = { createdAt: later, updatedAt: later, deleted: false };
+    const first = await createNamed(db, 'playbooks', 'ORB');
+    await db.playbooks.add({ ...base, id: 'dupP', name: 'orb', description: '', checklist: [] });
+    await db.levelNames.add({ ...base, id: 'dupL', name: 'PDH', groupId: null, color: '#000000' });
+    const cat = await createNamed(db, 'expenseCategories', 'Data');
+    await db.expenseCategories.add({ ...base, id: 'dupC', name: 'data' });
+    await db.expenses.add({ ...base, id: 'e', date: '2026-12-01', amount: 30, categoryId: 'dupC', description: '' });
+    await updateJournal(db, 't', { playbookId: 'dupP' });
+    await setTradeLevels(db, 't', ['dupL']);
+
+    expect(await removeDuplicateNames(db)).toBe(3);
+    expect(await db.tradeJournals.get('t')).toMatchObject({ playbookId: first, levelNameIds: [seedIdFor('levelNames', 'pdH')] });
+    expect((await db.expenses.get('e'))?.categoryId).toBe(cat);
+    expect((await db.playbooks.get('dupP'))?.deleted).toBe(true);
+    expect(await removeDuplicateNames(db)).toBe(0);
   });
 
   it('rename refuses duplicates and empty names', async () => {
@@ -38,12 +79,6 @@ describe('playbooks / level names', () => {
     expect((await db.playbooks.get(a))?.name).toBe('A2');
   });
 
-  it('level names are seeded and can be extended', async () => {
-    const pdh = (await db.levelNames.toArray()).find((l) => l.name === 'pdH')!;
-    expect(await createNamed(db, 'levelNames', 'PDH')).toBe(pdh.id);
-    await createNamed(db, 'levelNames', 'IB high');
-    expect((await db.levelNames.toArray()).map((l) => l.name)).toContain('IB high');
-  });
 });
 
 describe('playbooks', () => {
@@ -72,13 +107,16 @@ describe('grades', () => {
     expect(await labels()).toEqual(['A++', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'F']);
   });
 
-  it('cannot delete a grade that is in use', async () => {
-    const d = (await db.grades.toArray()).find((g) => g.label === 'C+')!;
-    await updateJournal(db, 'trade-1', { gradeId: d.id });
-    await expect(deleteGrade(db, d.id)).rejects.toThrow('used by 1 trade');
-    await updateJournal(db, 'trade-1', { gradeId: null });
-    await deleteGrade(db, d.id);
+  it('a deleted grade stays on its trades, and adding it again brings it back at the bottom', async () => {
+    const c = (await db.grades.toArray()).find((g) => g.label === 'C+')!;
+    await updateJournal(db, 'trade-1', { gradeId: c.id });
+    expect(await namedUsage(db, 'grades', c.id)).toBe(1);
+    await deleteNamed(db, 'grades', c.id);
     expect(await labels()).toEqual(['A+', 'A', 'B+', 'B', 'C', 'F']);
+    expect((await db.tradeJournals.get('trade-1'))?.gradeId).toBe(c.id);
+    await expect(addGrade(db, 'a')).rejects.toThrow('already exists');
+    expect(await addGrade(db, 'c+')).toBe(c.id);
+    expect(await labels()).toEqual(['A+', 'A', 'B+', 'B', 'C', 'F', 'c+']);
   });
 });
 

@@ -97,7 +97,7 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagOption
       {!hide.includes('playbook') && (
         <MultiSelect
           label="Playbook"
-          options={data.playbooks.map((s) => ({ value: s.id, label: s.archived ? `${s.name} (archived)` : s.name }))}
+          options={playbookFilterOptions(data)}
           selected={filter.playbookIds}
           onChange={(v) => set('playbookIds', v)}
         />
@@ -105,7 +105,7 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagOption
       {!hide.includes('grade') && (
         <MultiSelect
           label="Grade"
-          options={data.grades.map((g) => ({ value: g.id, label: g.label }))}
+          options={gradeFilterOptions(data)}
           selected={filter.gradeIds}
           onChange={(v) => set('gradeIds', v)}
         />
@@ -113,14 +113,14 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagOption
       {!hide.includes('level') && (
         <MultiSelect
           label="Level"
-          options={levelsByGroup(data.levelNames, data.levelGroups).map(({ level, group }) => ({ value: level.id, label: level.name, group: group?.name ?? 'No group' }))}
+          options={levelFilterOptions(data)}
           selected={filter.levelNameIds}
           onChange={(v) => set('levelNameIds', v)}
         />
       )}
       <MultiSelect
         label="Tags"
-        options={tagFilterOptions(tagOptions, data)}
+        options={[...tagFilterOptions(tagOptions, data), ...deletedTagOptions(tagOptions, data)]}
         selected={filter.tagIds}
         onChange={(v) => set('tagIds', v)}
       />
@@ -138,4 +138,45 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagOption
       )}
     </div>
   );
+}
+
+/** Deleted items that trades still have, for a filter: listed after the others, under their own heading. */
+function deletedInUse(ids: Iterable<string>, byId: Map<string, { id: string; name: string; deleted: boolean }>): Option[] {
+  return [...new Set(ids)]
+    .map((id) => byId.get(id))
+    .filter((x) => x?.deleted)
+    .map((x) => ({ value: x!.id, label: x!.name, group: 'Deleted from your list' }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** The playbooks on the list, then deleted ones that trades still use. */
+function playbookFilterOptions(data: JournalData): Option[] {
+  const listed = [...data.playbooks].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ value: p.id, label: p.name, group: 'Playbooks' }));
+  const deleted = deletedInUse(data.rows.flatMap((r) => (r.journal?.playbookId ? [r.journal.playbookId] : [])), data.playbookById);
+  return deleted.length ? [...listed, ...deleted] : listed.map(({ group: _, ...o }) => o);
+}
+
+/** The levels on the list, by group, then deleted levels that trades are still marked with. */
+function levelFilterOptions(data: JournalData): Option[] {
+  const listed = levelsByGroup(data.levelNames, data.levelGroups).map(({ level, group }) => ({ value: level.id, label: level.name, group: group?.name ?? 'No group' }));
+  return [...listed, ...deletedInUse(data.rows.flatMap((r) => r.levelNameIds), data.levelNameById)];
+}
+
+/** The grades on the scale, then deleted ones that trades still have. */
+function gradeFilterOptions(data: JournalData): Option[] {
+  const listed = data.grades.map((g) => ({ value: g.id, label: g.label, group: 'Grades' }));
+  const deleted = deletedInUse(
+    data.rows.flatMap((r) => (r.gradeId ? [r.gradeId] : [])),
+    new Map([...data.gradeById].map(([id, g]) => [id, { id, name: g.label, deleted: g.deleted }])),
+  );
+  return deleted.length ? [...listed, ...deleted] : listed.map(({ group: _, ...o }) => o);
+}
+
+/** Deleted tags that trades (or their days) still have, of the kinds offered. */
+function deletedTagOptions(offered: Tag[], data: JournalData): Option[] {
+  const kinds = new Set(offered.map((t) => t.kind));
+  const labelled = new Map(
+    [...data.tagById].filter(([, t]) => kinds.has(t.kind)).map(([id, t]) => [id, { id, name: tagLabel(t, data.categoryById), deleted: t.deleted }]),
+  );
+  return deletedInUse(data.rows.flatMap((r) => r.tagIds), labelled);
 }

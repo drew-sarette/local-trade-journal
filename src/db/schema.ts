@@ -10,10 +10,11 @@
  * `this.version(5).stores({...}).upgrade(...)`, below this one and bump SCHEMA_VERSION;
  * Dexie upgrades existing databases in place. Only list tables that change.
  */
-import Dexie, { type Table } from 'dexie';
+import Dexie, { type Table, type Transaction } from 'dexie';
 import { DEFAULT_CONTRACT_SPECS } from '../domain/contracts';
 import { newBase, seedIdFor } from '../domain/ids';
 import { addLevelGroups, defaultLevelGroups, defaultLevelNames } from '../domain/levelGroups';
+import { dedupeNamedLists, NAMED_LIST_TABLES, retireArchived, withChanges, type NamedListTable } from '../domain/namedLists';
 import { sortTagKinds } from '../domain/tagKinds';
 import { DEFAULT_TAG_CATEGORIES } from '../domain/tags';
 import type {
@@ -35,7 +36,7 @@ import type {
   TradeJournal,
 } from '../domain/types';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 10;
 export const DEFAULT_GRADES = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'F'];
 /** createdAt/updatedAt of records seeded on first run (older than any real edit). */
 export const SEED_TIME = '2000-01-01T00:00:00.000Z';
@@ -43,7 +44,7 @@ export const DEFAULT_EXPENSE_CATEGORIES = ['Subscriptions', 'Market data', 'Plat
 
 /** The seeded expense categories (fixed ids and timestamp, like the other defaults). */
 export const defaultExpenseCategories = (): ExpenseCategory[] =>
-  DEFAULT_EXPENSE_CATEGORIES.map((name) => ({ ...newBase(seedIdFor('expenseCategories', name), SEED_TIME), name, archived: false }));
+  DEFAULT_EXPENSE_CATEGORIES.map((name) => ({ ...newBase(seedIdFor('expenseCategories', name), SEED_TIME), name }));
 
 /** The layout of version 4, the first one kept (null = a table it removed). */
 const V4_STORES: Record<string, string | null> = {
@@ -126,6 +127,21 @@ export class JournalDB extends Dexie {
         await tx.table('settings').where('key').equals('schemaVersion').modify({ value: 7 });
       });
 
+    // Version 8: levels are deleted, not archived, and their names are unique (see domain/namedLists.ts).
+    this.version(8)
+      .stores({})
+      .upgrade((tx) => retireAndDedupe(tx, ['levelNames'], 8));
+
+    // Version 9: the same for playbooks and expense categories.
+    this.version(9)
+      .stores({})
+      .upgrade((tx) => retireAndDedupe(tx, ['playbooks', 'expenseCategories'], 9));
+
+    // Version 10: tags and grades too: names unique, and deleting one keeps it on its trades and days.
+    this.version(10)
+      .stores({})
+      .upgrade((tx) => retireAndDedupe(tx, [], 10));
+
     // Runs once, when the database is first created: fill in sensible defaults.
     // Seeded records get deterministic IDs and a fixed old timestamp, so every device
     // seeds identical records, and when syncing any real edit (newer) beats a fresh default.
@@ -180,3 +196,16 @@ export async function clearAllData(db: JournalDB, fromSync = false): Promise<voi
 
 /** The app's single database instance. */
 export const db = new JournalDB();
+
+/** Upgrade step: archived items of these lists become deleted, then every list's names are made unique. */
+async function retireAndDedupe(tx: Transaction, retire: NamedListTable[], version: number): Promise<void> {
+  const names = NAMED_LIST_TABLES;
+  const tables = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await tx.table(n).toArray()] as const)));
+  for (const n of retire) tables[n] = retireArchived(tables[n], SEED_TIME);
+  const changes = dedupeNamedLists(tables, SEED_TIME);
+  for (const n of names) {
+    if (retire.includes(n as NamedListTable)) await tx.table(n).bulkPut(withChanges(tables[n], changes[n]));
+    else if (changes[n]) await tx.table(n).bulkPut(changes[n]);
+  }
+  await tx.table('settings').where('key').equals('schemaVersion').modify({ value: version });
+}

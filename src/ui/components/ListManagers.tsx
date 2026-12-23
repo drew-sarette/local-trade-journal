@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import {
   addGrade,
   createNamed,
-  deleteGrade,
-  gradeUsage,
   moveGrade,
   renameGrade,
+  deleteNamed,
+  namedUsage,
   renameNamed,
-  setArchived,
+  type ListTable,
   type NamedListTable,
 } from '../../db/lists';
 import { db } from '../../db/schema';
@@ -68,65 +68,62 @@ export function AddBox({ placeholder, onAdd }: { placeholder: string; onAdd: (na
   );
 }
 
-/** A named list (expense categories): rename inline, archive / unarchive, add. */
-export function NamedListManager({ table, title, help }: { table: NamedListTable; title: string; help: string }) {
+/** What points to each named list, for the delete question: "3 trades are marked with it". */
+const USED_BY: Record<ListTable, [one: string, many: string, verb: string]> = {
+  levelNames: ['1 trade is', 'trades are', 'marked with'],
+  playbooks: ['1 trade uses', 'trades use', ''],
+  expenseCategories: ['1 expense is', 'expenses are', 'in'],
+  grades: ['1 trade has', 'trades have', ''],
+  tags: ['1 trade or day has', 'trades and days have', ''],
+};
+
+/**
+ * Ask, then delete an item of a named list. Says how many trades or expenses have it: they keep
+ * it until changed, and adding the same name again brings it back.
+ */
+export async function confirmDeleteNamed(table: ListTable, item: { id: string; name: string }, listName: string): Promise<void> {
+  const used = await namedUsage(db, table, item.id);
+  const [one, many, verb] = USED_BY[table];
+  const who = used === 1 ? one : `${used} ${many}`;
+  const keeps = used ? ` ${who}${verb ? ` ${verb}` : ''} it and will keep it until you change ${used === 1 ? 'it' : 'them'}.` : '';
+  if (confirm(`Delete "${item.name}" from your ${listName}?${keeps}`)) await deleteNamed(db, table, item.id);
+}
+
+/** A named list (expense categories): rename inline, delete, add. */
+export function NamedListManager({ table, title, help, listName }: { table: NamedListTable; title: string; help: string; listName: string }) {
   const items = useLiveQuery(async () => (await db[table].toArray()).filter((x) => !x.deleted).sort((a, b) => a.name.localeCompare(b.name)), [table]);
   if (!items) return null;
-  const active = items.filter((x) => !x.archived);
-  const archived = items.filter((x) => x.archived);
 
   return (
     <section className="card stack-tight">
       <h2>{title}</h2>
       <p className="muted small">{help}</p>
-      {active.length === 0 && <p className="muted small">None yet.</p>}
-      {active.map((x) => (
+      {items.length === 0 && <p className="muted small">None yet.</p>}
+      {items.map((x) => (
         <div key={x.id} className="row">
           <InlineRename value={x.name} onSave={(name) => renameNamed(db, table, x.id, name)} />
-          <button type="button" className="link" onClick={() => void setArchived(db, table, x.id, true)}>
-            Archive
+          <button type="button" className="link" onClick={() => void confirmDeleteNamed(table, x, listName)}>
+            Delete
           </button>
         </div>
       ))}
       <AddBox placeholder="New name" onAdd={(name) => createNamed(db, table, name)} />
-      {archived.length > 0 && (
-        <details>
-          <summary className="muted">Archived ({archived.length})</summary>
-          {archived.map((x) => (
-            <div key={x.id} className="row">
-              <span className="muted">{x.name}</span>
-              <button type="button" className="link" onClick={() => void setArchived(db, table, x.id, false)}>
-                Unarchive
-              </button>
-            </div>
-          ))}
-        </details>
-      )}
     </section>
   );
 }
 
-/** Grade scale: best first. Rename, reorder, add, remove (only when unused). */
+/** Grade scale: best first. Rename, reorder, add, delete. */
 export function GradeManager() {
   const grades = useLiveQuery(async () => (await db.grades.orderBy('sortOrder').toArray()).filter((g) => !g.deleted), []);
-  const [error, setError] = useState<string | null>(null);
   if (!grades) return null;
-
-  async function remove(id: string, label: string) {
-    const used = await gradeUsage(db, id);
-    if (used > 0) {
-      setError(`"${label}" is used by ${used} trade(s): change those trades first.`);
-      return;
-    }
-    if (!confirm(`Remove grade "${label}"?`)) return;
-    await deleteGrade(db, id);
-    setError(null);
-  }
 
   return (
     <section className="card stack-tight">
       <h2>Grades</h2>
-      <p className="muted small">Best grade first. The order is used when sorting trades by grade.</p>
+      <p className="muted small">
+        Best grade first. The order is used when sorting trades by grade. Deleting a grade takes it off the scale, but trades that
+        have it keep it until you change them; adding the same grade again brings it back.
+      </p>
       {grades.map((g, i) => (
         <div key={g.id} className="row">
           <InlineRename value={g.label} onSave={(label) => renameGrade(db, g.id, label)} />
@@ -136,12 +133,11 @@ export function GradeManager() {
           <button type="button" className="link" disabled={i === grades.length - 1} onClick={() => void moveGrade(db, g.id, 1)} title="Move down">
             ▼
           </button>
-          <button type="button" className="link" onClick={() => void remove(g.id, g.label)}>
-            Remove
+          <button type="button" className="link" onClick={() => void confirmDeleteNamed('grades', { id: g.id, name: g.label }, 'grades')}>
+            Delete
           </button>
         </div>
       ))}
-      {error && <p className="loss small">{error}</p>}
       <AddBox placeholder="New grade" onAdd={(label) => addGrade(db, label)} />
     </section>
   );

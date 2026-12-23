@@ -35,7 +35,7 @@ export function defaultLevelGroups(time: string): LevelGroup[] {
 
 /** The starter levels as records, each in its group (or ungrouped, in its own color). */
 export function defaultLevelNames(time: string): LevelName[] {
-  const level = (name: string, groupId: string | null, color: string): LevelName => ({ ...newBase(levelIdFor(name), time), name, archived: false, groupId, color });
+  const level = (name: string, groupId: string | null, color: string): LevelName => ({ ...newBase(levelIdFor(name), time), name, groupId, color });
   return [
     ...DEFAULT_LEVEL_GROUPS.flatMap((g) => g.levels.map((name) => level(name, groupIdFor(g.name), g.color))),
     ...DEFAULT_UNGROUPED_LEVELS.map((l) => level(l.name, null, l.color)),

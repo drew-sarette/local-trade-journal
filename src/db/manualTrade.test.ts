@@ -66,7 +66,7 @@ describe('logManualTrade', () => {
   it('saves the review fields with the trade, snapshotting the playbook checklist', async () => {
     const a = { id: 'a', label: 'At a level' };
     const b = { id: 'b', label: 'Waited for confirmation' };
-    await db.playbooks.add({ id: 'orb', createdAt: '', updatedAt: '', deleted: false, name: 'ORB', archived: false, description: '', checklist: [a, b] });
+    await db.playbooks.add({ id: 'orb', createdAt: '', updatedAt: '', deleted: false, name: 'ORB', description: '', checklist: [a, b] });
     const id = await logManualTrade(db, input(), {
       ...EMPTY_REVIEW,
       playbookId: 'orb',
