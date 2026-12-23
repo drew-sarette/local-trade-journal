@@ -4,7 +4,7 @@ A personal futures trade journal that runs entirely in the browser. There is no 
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) LTS (includes `npm`)
+- [Node.js](https://nodejs.org) 26, the current LTS (includes `npm`). The version is in `.nvmrc`; the deploy uses the same one.
 
 ## Getting started
 
