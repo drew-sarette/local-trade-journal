@@ -6,6 +6,7 @@
  * screenshots are links only; kept so a future binary field works without changes).
  */
 import { nowIso } from '../domain/ids';
+import { upgradeV4Tables } from '../domain/tagKinds';
 import { SCHEMA_VERSION, type JournalDB } from './schema';
 
 export const BACKUP_APP = 'offline-trade-journal';
@@ -97,7 +98,7 @@ export function checkBackup(db: JournalDB, text: string): BackupCheck {
   if (typeof b.schemaVersion !== 'number' || b.schemaVersion > SCHEMA_VERSION) {
     throw new Error('This backup was made by a newer version of the app. Update the app first, then import it.');
   }
-  if (b.schemaVersion < SCHEMA_VERSION) throw new Error('This backup was made by an older version of the app, which this one can’t read.');
+  if (b.schemaVersion < 4) throw new Error('This backup was made by an older version of the app, which this one can’t read.');
   if (typeof b.tables !== 'object' || b.tables === null) throw new Error('The backup has no tables.');
 
   const known = new Set(db.tables.map((t) => t.name));
@@ -107,9 +108,11 @@ export function checkBackup(db: JournalDB, text: string): BackupCheck {
     if (!Array.isArray(rows) || rows.some((r) => typeof r !== 'object' || r === null || typeof (r as { id?: unknown }).id !== 'string')) {
       throw new Error(`Table "${name}" in the backup is damaged (every row needs an id).`);
     }
-    counts[name] = rows.length;
   }
-  return { backup: b as BackupFile, counts };
+  // A version 4 backup is read as version 5: its tags sorted into trade and day tags.
+  const tables = b.schemaVersion < SCHEMA_VERSION ? upgradeV4Tables(b.tables as BackupFile['tables']) : (b.tables as BackupFile['tables']);
+  for (const [name, rows] of Object.entries(tables)) counts[name] = rows.length;
+  return { backup: { ...(b as BackupFile), schemaVersion: SCHEMA_VERSION, tables }, counts };
 }
 
 /**

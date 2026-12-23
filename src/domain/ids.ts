@@ -16,6 +16,8 @@ export const fillIdFor = (source: string, externalId: string) => uuidv5(`fill|${
 export const tradeIdFor = (tradeKey: string) => uuidv5(`trade|${tradeKey}`, NAMESPACE);
 export const dayIdFor = (date: string) => uuidv5(`day|${date}`, NAMESPACE);
 export const seedIdFor = (table: string, name: string) => uuidv5(`seed|${table}|${name}`, NAMESPACE);
+/** The day-tag twin of a tag that was used on both trades and days before tags had kinds. */
+export const dayTagIdFor = (tagId: string) => uuidv5(`daytag|${tagId}`, NAMESPACE);
 export const randomId = () => uuidv4();
 
 export const nowIso = () => new Date().toISOString();

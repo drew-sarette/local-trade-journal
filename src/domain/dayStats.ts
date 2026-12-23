@@ -201,15 +201,3 @@ export function tagDayStats(days: DayResult[], include: (tagId: string) => boole
     .map((t) => ({ ...t, net: cents(t.net), onGreen: totalGreen ? t.green / totalGreen : 0, onRed: totalRed ? t.red / totalRed : 0 }))
     .sort((a, b) => b.days - a.days || a.tagId.localeCompare(b.tagId));
 }
-
-/**
- * Days whose DAY JOURNAL has the tags (any or all of them); trade tags don't count here.
- * No tags: every day.
- */
-export function filterByDayTags(days: DayResult[], dayTags: Map<string, string[]>, tagIds: string[], mode: 'any' | 'all'): DayResult[] {
-  if (tagIds.length === 0) return days;
-  return days.filter((d) => {
-    const own = new Set(dayTags.get(d.date) ?? []);
-    return mode === 'all' ? tagIds.every((id) => own.has(id)) : tagIds.some((id) => own.has(id));
-  });
-}

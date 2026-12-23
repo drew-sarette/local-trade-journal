@@ -34,7 +34,7 @@ export const DAY_HELP: Record<string, StatHelp> = {
   },
   overTime: {
     title: 'Over time',
-    text: 'Net P&L, green and red days per week, month or year. Weeks start on Sunday. Click a column or row to see its trades (with a Day tags filter, that list also shows the period’s other days).',
+    text: 'Net P&L, green and red days per week, month or year. Weeks start on Sunday. Click a column or row to see its trades.',
   },
   tags: {
     title: 'Tags on green and red days',

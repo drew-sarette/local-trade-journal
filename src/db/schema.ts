@@ -13,6 +13,7 @@
 import Dexie, { type Table } from 'dexie';
 import { DEFAULT_CONTRACT_SPECS } from '../domain/contracts';
 import { newBase, seedIdFor } from '../domain/ids';
+import { sortTagKinds } from '../domain/tagKinds';
 import type {
   ContractSpec,
   Day,
@@ -29,7 +30,7 @@ import type {
   TradeJournal,
 } from '../domain/types';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const DEFAULT_GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'];
 /** createdAt/updatedAt of records seeded on first run (older than any real edit). */
 export const SEED_TIME = '2000-01-01T00:00:00.000Z';
@@ -55,7 +56,7 @@ export class JournalDB extends Dexie {
 
     // Version 4 is the first and only layout: databases from before it (which only ever held
     // sample data) are emptied and reseeded once on upgrade.
-    this.version(SCHEMA_VERSION)
+    this.version(4)
       .stores({
         fills: 'id, &externalId, [account+symbol], time, importBatchId',
         trades: 'id, &key, entryTime, tradingDate, root, symbol, status',
@@ -77,6 +78,17 @@ export class JournalDB extends Dexie {
       .upgrade(async (tx) => {
         for (const t of tx.db.tables) await tx.table(t.name).clear();
         await seedDefaults(tx.table.bind(tx));
+      });
+
+    // Version 5: every tag is a trade tag or a day tag (see domain/tagKinds.ts).
+    this.version(5)
+      .stores({})
+      .upgrade(async (tx) => {
+        const [tags, tradeJournals, days] = await Promise.all(['tags', 'tradeJournals', 'days'].map((t) => tx.table(t).toArray()));
+        const sorted = sortTagKinds({ tags, tradeJournals, days });
+        await tx.table('tags').bulkPut(sorted.tags);
+        await tx.table('days').bulkPut(sorted.days);
+        await tx.table('settings').where('key').equals('schemaVersion').modify({ value: 5 });
       });
 
     // Runs once, when the database is first created: fill in sensible defaults.

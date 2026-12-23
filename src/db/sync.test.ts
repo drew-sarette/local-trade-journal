@@ -89,7 +89,7 @@ describe('syncWithDrive', () => {
   });
 
   it('edits flow both ways; the later edit of the same record wins', async () => {
-    const tagId = await findOrCreateTag(a, 'fomo');
+    const tagId = await findOrCreateTag(a, 'fomo', 'trade');
     await syncA();
     await syncB(false);
     expect((await b.tags.get(tagId))?.name).toBe('fomo');
@@ -128,8 +128,8 @@ describe('syncWithDrive', () => {
   it('starts over when another device uploads in the middle of a round', async () => {
     await syncA();
     await syncB(false);
-    await findOrCreateTag(a, 'from-a');
-    await findOrCreateTag(b, 'from-b');
+    await findOrCreateTag(a, 'from-a', 'trade');
+    await findOrCreateTag(b, 'from-b', 'trade');
     // B uploads (to a copy of the drive) ...
     const other = new FakeDrive();
     other.file = { ...drive.file! };
@@ -150,7 +150,7 @@ describe('syncWithDrive', () => {
   });
 
   it('the sync file is a valid backup file', async () => {
-    await findOrCreateTag(a, 'x');
+    await findOrCreateTag(a, 'x', 'trade');
     await syncA();
     expect(checkBackup(a, drive.file!.content).counts.tags).toBe(1);
   });
@@ -181,7 +181,7 @@ describe('syncWithDrive', () => {
 
     it('a device that synced before deletes its data on its next sync, once', async () => {
       await importFiles(a, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
-      await findOrCreateTag(a, 'fomo');
+      await findOrCreateTag(a, 'fomo', 'trade');
       await syncA();
       await syncB(false);
       expect(await b.fills.count()).toBe(279);
@@ -196,7 +196,7 @@ describe('syncWithDrive', () => {
       expect(await b.grades.count()).toBeGreaterThan(0); // defaults are back
 
       // New data after the wipe syncs normally and is not wiped again.
-      await findOrCreateTag(b, 'after');
+      await findOrCreateTag(b, 'after', 'trade');
       const r1 = await syncWithDrive(b, drive, memB, true);
       expect(r1.wiped).toBe(false);
       memB = r1.memory;
@@ -208,7 +208,7 @@ describe('syncWithDrive', () => {
     it('a device connecting for the first time after a wipe keeps its data', async () => {
       await syncA();
       await wipeFromA();
-      await findOrCreateTag(b, 'mine');
+      await findOrCreateTag(b, 'mine', 'trade');
       const r = await syncWithDrive(b, drive, memB, true);
       expect(r.wiped).toBe(false);
       expect((await b.tags.toArray()).map((t) => t.name)).toEqual(['mine']);

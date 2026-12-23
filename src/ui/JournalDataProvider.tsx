@@ -5,14 +5,15 @@
  * and the live queries refresh it whenever the tables change.
  *
  * Trades and day records are two separate queries on purpose: saving a day's notes
- * then refreshes only the small day index, not every trade row.
+ * then refreshes only the small day index, not every trade row. Trades inherit their
+ * day's tags (withDayTags), redone only when day tags change.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useMemo, type ReactNode } from 'react';
 import { loadDayIndex, type DayIndex } from '../db/days';
 import { db } from '../db/schema';
 import { selectAccounts } from '../domain/filters';
-import { buildTradeRows } from '../domain/tradeRows';
+import { buildTradeRows, withDayTags } from '../domain/tradeRows';
 import { useSettings, type JournalData } from './hooks';
 
 export const JournalDataContext = createContext<JournalData | undefined>(undefined);
@@ -54,15 +55,21 @@ async function loadJournalData(): Promise<LoadedData> {
 
 export default function JournalDataProvider({ children }: { children: ReactNode }) {
   const loaded = useLiveQuery(loadJournalData, []);
+  const days = useLiveQuery(() => loadDayIndex(db), []);
+  // Keyed on text, so saving a day's notes (a new day index) doesn't redo the rows.
+  const dayTagsKey = days ? JSON.stringify([...days.tagsByDate].filter(([, ids]) => ids.length)) : '';
+  const rows = useMemo(
+    () => loaded && days && withDayTags(loaded.rows, days.tagsByDate),
+    [loaded, dayTagsKey], // eslint-disable-line react-hooks/exhaustive-deps -- days is read through dayTagsKey
+  );
   // Only the trades of the accounts chosen in the top bar, for every page. Keyed on the
   // choice's text: the settings query returns a new array each time a setting changes.
   const chosen = useSettings().accountFilter;
   const chosenKey = chosen.join('\n');
   const journal = useMemo<JournalData | undefined>(
-    () => loaded && { ...loaded, allRows: loaded.rows, ...selectAccounts(loaded.rows, chosen) },
-    [loaded, chosenKey], // eslint-disable-line react-hooks/exhaustive-deps -- chosen is read through chosenKey
+    () => loaded && rows && { ...loaded, allRows: rows, ...selectAccounts(rows, chosen) },
+    [loaded, rows, chosenKey], // eslint-disable-line react-hooks/exhaustive-deps -- chosen is read through chosenKey
   );
-  const days = useLiveQuery(() => loadDayIndex(db), []);
   return (
     <JournalDataContext.Provider value={journal}>
       <DayIndexContext.Provider value={days}>{children}</DayIndexContext.Provider>

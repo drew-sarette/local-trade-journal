@@ -114,8 +114,8 @@ export default function StatsPage() {
       above={<Breadcrumbs />}
       links={
         <>
-          {/* Tags mean trade tags here and day tags on Day stats, so they don't carry over. */}
-          <MenuLink to={`/days/stats?${filterToParams({ ...filter, tagIds: [], tagMode: 'any' }).toString()}`} sameFilters />
+          {/* Day stats keeps only the day tags of the filter. */}
+          <MenuLink to={`/days/stats${search}`} sameFilters />
           <MenuLink to={`/trades${search}`} sameFilters />
         </>
       }

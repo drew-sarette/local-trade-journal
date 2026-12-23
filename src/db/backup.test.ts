@@ -25,7 +25,7 @@ beforeEach(async () => {
   await setSetting(db, 'displayTimeZone', 'America/Chicago');
   await importFiles(db, [{ name: 'Fills.csv', text: fillsCsv }], { accountOverride: null });
   const [trade] = await db.trades.toArray();
-  const tag = await findOrCreateTag(db, 'mistake: chased');
+  const tag = await findOrCreateTag(db, 'mistake: chased', 'trade');
   await updateJournal(db, trade.id, { notes: 'late entry', tagIds: [tag], stopPrice: 26500 });
   await updateDay(db, '2026-12-08', { notes: 'choppy' });
 });
@@ -44,7 +44,7 @@ describeWithSamples('backup', () => {
   it('export → JSON text → import into another database gives identical data', async () => {
     const text = JSON.stringify(await exportDatabase(db));
     const target = await freshDb();
-    await findOrCreateTag(target, 'something that will be replaced');
+    await findOrCreateTag(target, 'something that will be replaced', 'trade');
 
     const check = checkBackup(target, text);
     expect(check.counts.fills).toBe(279);

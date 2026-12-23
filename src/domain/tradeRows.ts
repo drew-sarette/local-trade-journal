@@ -29,7 +29,12 @@ export interface TradeRow {
   pointValue: number;
   playbookId: string | null;
   gradeId: string | null;
+  /** The trade's own tags and its day's tags, each once: what filters and breakdowns use. */
   tagIds: string[];
+  /** Tags set on the trade itself. */
+  ownTagIds: string[];
+  /** Tags of the trade's day in the day journal (see withDayTags). */
+  dayTagIds: string[];
   /** Level *names* (e.g. "PDH") the trade was taken at. */
   levelNameIds: string[];
   maePoints: number | null;
@@ -65,6 +70,8 @@ export function buildTradeRows(
         playbookId: journal?.playbookId ?? null,
         gradeId: journal?.gradeId ?? null,
         tagIds: journal?.tagIds ?? [],
+        ownTagIds: journal?.tagIds ?? [],
+        dayTagIds: [],
         levelNameIds: journal?.levelNameIds ?? [],
         maePoints: journal?.maePoints ?? null,
         mfePoints: journal?.mfePoints ?? null,
@@ -75,6 +82,18 @@ export function buildTradeRows(
         skippedItems: judged.skipped,
       };
     });
+}
+
+/**
+ * The rows with the day tags of their trading day added: trades inherit their day's tags.
+ * Kept out of buildTradeRows so a day edit doesn't rebuild every row from the tables.
+ */
+export function withDayTags(rows: TradeRow[], tagsByDate: Map<string, string[]>): TradeRow[] {
+  return rows.map((row) => {
+    const dayTagIds = tagsByDate.get(row.trade.tradingDate) ?? [];
+    if (dayTagIds.length === 0 && row.dayTagIds.length === 0) return row;
+    return { ...row, dayTagIds, tagIds: [...new Set([...row.ownTagIds, ...dayTagIds])] };
+  });
 }
 
 /**

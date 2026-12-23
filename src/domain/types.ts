@@ -167,8 +167,15 @@ export interface TagCategory extends BaseRecord {
   color: string;
 }
 
+/**
+ * Trade tags go on trades, day tags on day journals. A trade also counts as having its
+ * day's tags (TradeRow.dayTagIds), so trades can be filtered and broken down by them.
+ */
+export type TagKind = 'trade' | 'day';
+
 export interface Tag extends BaseRecord {
   name: string;
+  kind: TagKind;
   categoryId: string | null; // null = uncategorized
   color: string;
 }

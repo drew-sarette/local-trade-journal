@@ -195,9 +195,9 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
       label: (k) => (k === NONE_KEY ? 'No grade' : (data.gradeById.get(k)?.label ?? '?')),
     },
     {
-      title: 'By tag',
+      title: 'By tag (a trade has its own tags and its day’s tags)',
       groups: breakdown(closed, (r) => r.tagIds.filter((id) => data.tagById.has(id)), unit),
-      label: (k) => (k === NONE_KEY ? 'No tag' : (tagName(k) ?? '?')),
+      label: (k) => (k === NONE_KEY ? 'No tag' : `${tagName(k) ?? '?'}${data.tagById.get(k)?.kind === 'day' ? ' (day tag)' : ''}`),
     },
     { title: 'By hour entered', groups: breakdown(closed, (r) => [String(entryHour(r, tz))], unit).sort(byNum), label: (k) => hourLabel(Number(k)) },
     { title: 'By weekday', groups: breakdown(closed, (r) => [String(weekdayOf(r))], unit).sort(byNum), label: (k) => WEEKDAYS[Number(k)] },
@@ -304,7 +304,7 @@ export function buildCoachPacket(input: CoachInput): CoachPacket {
         r.playbookId ? (data.playbookById.get(r.playbookId)?.name ?? '') : '',
         r.process === 'followed' ? 'followed' : r.process === 'broken' ? `not followed${r.skippedItems.length ? ` (skipped: ${r.skippedItems.map((i) => i.label).join(', ')})` : ''}` : '',
         r.gradeId ? (data.gradeById.get(r.gradeId)?.label ?? '') : '',
-        r.tagIds.map(tagName).filter(Boolean).join(', '),
+        r.ownTagIds.map(tagName).filter(Boolean).join(', '), // the day's tags are listed with the day
       ];
       if (options.includeNotes) cols.push(trimNote(r.journal?.notes ?? ''));
       line(`| ${cols.map(cell).join(' | ')} |`);

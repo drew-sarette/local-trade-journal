@@ -3,26 +3,31 @@
  * - Type to filter existing tags; ↑/↓ to move, Enter to pick.
  * - If nothing matches exactly, Enter creates the tag ("mistake: chased" creates it in a category).
  * - Backspace in an empty box removes the last tag.
+ * Offers and creates tags of one kind: trade tags on a trade, day tags on a day.
+ * `inherited`: tags shown faded and not removable here (a trade's day tags).
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db } from '../../db/schema';
 import { findOrCreateTag } from '../../db/tags';
 import { parseTagInput, sameName } from '../../domain/tags';
+import type { TagKind } from '../../domain/types';
 import TagChip, { tagLabel } from './TagChip';
 
 interface Props {
+  kind: TagKind;
   value: string[];
   onChange: (tagIds: string[]) => void;
+  inherited?: string[];
 }
 
 const MAX_SUGGESTIONS = 8;
 
-export default function TagInput({ value, onChange }: Props) {
+export default function TagInput({ kind, value, onChange, inherited = [] }: Props) {
   const data = useLiveQuery(async () => {
     const [tags, categories] = await Promise.all([db.tags.toArray(), db.tagCategories.toArray()]);
     return {
-      tags: tags.filter((t) => !t.deleted),
+      all: tags.filter((t) => !t.deleted),
       categoryById: new Map(categories.filter((c) => !c.deleted).map((c) => [c.id, c])),
     };
   }, []);
@@ -32,8 +37,9 @@ export default function TagInput({ value, onChange }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   if (!data) return null;
-  const { tags, categoryById } = data;
-  const tagById = new Map(tags.map((t) => [t.id, t]));
+  const { all, categoryById } = data;
+  const tags = all.filter((t) => t.kind === kind);
+  const tagById = new Map(all.map((t) => [t.id, t]));
 
   // Suggestions: unselected tags whose "category: name" contains the text; prefix matches first.
   const query = text.trim().toLowerCase();
@@ -75,7 +81,7 @@ export default function TagInput({ value, onChange }: Props) {
 
   async function pick(option: (typeof options)[number]) {
     try {
-      const id = option.kind === 'tag' ? option.id : await findOrCreateTag(db, option.label);
+      const id = option.kind === 'tag' ? option.id : await findOrCreateTag(db, option.label, kind);
       if (!value.includes(id)) onChange([...value, id]);
       reset();
     } catch (e) {
@@ -86,6 +92,16 @@ export default function TagInput({ value, onChange }: Props) {
   return (
     <div className="taginput">
       <div className="taginput-box">
+        {inherited.map((id) => {
+          const tag = tagById.get(id);
+          if (!tag) return null;
+          return (
+            <span key={`day-${id}`} className="taginput-chip inherited" title="From the day journal: change it on the day">
+              <TagChip tag={tag} categoryById={categoryById} />
+              <span className="muted small">day</span>
+            </span>
+          );
+        })}
         {value.map((id) => {
           const tag = tagById.get(id);
           if (!tag) return null;

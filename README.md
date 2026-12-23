@@ -65,7 +65,7 @@ On a trade's page:
 - **Process:** once you tick *Reviewed*, the trade is rated. It **followed its playbook** when it has one and every checklist item is ticked; otherwise it **didn't** (the line under the checklist says which items were missed). A playbook with an empty checklist leaves its trades unrated. The trade is judged against the checklist as it was when you last ticked or reviewed it, so adding an item to a playbook later doesn't change old trades.
 - **Grade:** one click, A+ to F. The scale is editable in Settings.
 - **Levels:** the key levels the trade was taken at (PDH, VWAP, POC…), picked on the trade's page like tags; *+ New level name…* adds one. Level names are managed in Settings → Level names.
-- **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`).
+- **Tags:** type to search or create. Use `category: name` for categorized tags (`mistake: chased`, `emotion: FOMO`). A trade also has its day's **day tags** (set in the day journal): they show faded next to its own tags and are changed on the day.
 - **Notes**, **initial stop** as a **price** (e.g. 21490.25, not "10 points"), and **MAE / MFE** in **points** per contract from the average entry (e.g. 4.5), not prices. Next to the stop, the page shows the risk it set (points, and dollars for the whole position) and the P&L in R (net P&L ÷ risk). It warns when the stop looks like a distance or is on the wrong side of the entry.
 - **Screenshots:** see below.
 
@@ -97,7 +97,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 - **Values you typed by hand are kept** unless you choose to replace them.
 - **Values are approximate.** A bar's high and low cover the whole bar, including the moments before your entry and after your exit, so computed values can be larger than what the trade actually experienced. The smaller the bars, the smaller that error.
 
-**Export CSV** (on All trades and To review): downloads the trades in the list as a CSV file for a spreadsheet: the current filters, the accounts picked in the top bar and the list's sort order. Each row has the account, contract, direction, size, entry and exit (times in your display timezone), P&L in points and dollars, fees, stop, R, MAE/MFE in points and dollars, playbook, process, grade, tags, levels, Reviewed and notes. Text that a spreadsheet would treat as a formula (starting with =, +, - or @) gets a leading apostrophe so it shows as typed.
+**Export CSV** (on All trades and To review): downloads the trades in the list as a CSV file for a spreadsheet: the current filters, the accounts picked in the top bar and the list's sort order. Each row has the account, contract, direction, size, entry and exit (times in your display timezone), P&L in points and dollars, fees, stop, R, MAE/MFE in points and dollars, playbook, process, grade, tags, day tags (a column of their own), levels, Reviewed and notes. Text that a spreadsheet would treat as a formula (starting with =, +, - or @) gets a leading apostrophe so it shows as typed.
 
 ### 5. Review
 
@@ -112,7 +112,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 - **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed*; the account switch in the top bar picks the accounts.
 
 - **Breadcrumbs** at the top of a trade, a day and Day stats (for example *Days › December 2026 › Thu 12/10/26*) lead back up. *Trades* and *Days* return to the list as you left it (filters, sort, month), within the same browser tab.
-- **Trades:** a sortable table with filters for date, **instrument**, direction, playbook, grade, level, tags (any/all), winners/losers, reviewed and **process** (followed playbook, didn't, not rated yet), with a *Process* column (hover ✗ for what was skipped). Filters live in the URL, so the browser's Back button and bookmarks keep them. An **instrument** combines all sizes and expiries of a product: NQ, MNQ and NNQ are all *NQ* (likewise ES/MES, YM/MYM, RTY/M2K, CL/MCL, GC/MGC). The Instrument column still shows the exact contract you traded, such as MNQZ6.
+- **Trades:** a sortable table with filters for date, **instrument**, direction, playbook, grade, level, tags (trade tags and day tags, any/all: a day tag picks every trade of the days that have it), winners/losers, reviewed and **process** (followed playbook, didn't, not rated yet), with a *Process* column (hover ✗ for what was skipped). Filters live in the URL, so the browser's Back button and bookmarks keep them. An **instrument** combines all sizes and expiries of a product: NQ, MNQ and NNQ are all *NQ* (likewise ES/MES, YM/MYM, RTY/M2K, CL/MCL, GC/MGC). The Instrument column still shows the exact contract you traded, such as MNQZ6.
 - **Days:** each day's P&L as a **month calendar** (the default) with a total per week and for the month, or as a list. Each day has a page with its **day journal entry**, one card with:
   - **Day P&L against your limits:** type a **loss limit** and a **profit target** for the day, in dollars net of fees (each day has its own; leave them empty if you don't use them). The day's net $ P&L is shown against both, with a bar for each, and a warning when you are close to the loss limit (80% used), past it, or at the target.
   - The **day checklist** (edited in Settings), with a count of items ticked.
@@ -124,7 +124,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 
   Above the calendar, one line sums up all your trading days: green and red days, the average day, the longest green and red streaks and the current one.
 
-  **Day stats** (menu: Stats › Day stats, or *Open in Day stats* in the Days summary): statistics per trading day (a day with at least one closed trade; green when its trades add up to a profit, red for a loss, flat at 0), filtered by date, account, instrument and **day tags** (the tags on a day journal, not on its trades; match any or all). Filters that pick trades within a day (direction, winners/losers, reviewed, playbook, grade, level) are left out: a day counts all its trades. Tags mean trade tags on Trade stats and day tags here, so the links between the two pages leave the tag filter behind.
+  **Day stats** (menu: Stats › Day stats, or *Open in Day stats* in the Days summary): statistics per trading day (a day with at least one closed trade; green when its trades add up to a profit, red for a loss, flat at 0), filtered by date, account, instrument and **day tags** (match any or all). Filters that pick trades within a day (direction, winners/losers, reviewed, playbook, grade, level, trade tags) are left out: a day counts all its trades. The tags filter is shared with Trade stats and the trades list, so day tags picked here carry over to them (and trade tags picked there are ignored here).
   - Trading days, share of green days, the average day (and average green and red day), best and worst day, the **longest green streak** and **longest red streak** (with their dates), and the current streak. Streaks count trading days only: a weekend or a day off doesn't break one, a flat day does.
   - **Over time:** net P&L per **week**, **month** (the default) or **year**, as a column chart and a table with days, green and red days, average, best and worst day. Click a column or row to see its trades.
   - **Tags on green and red days**, for all tags or one tag group: for each tag, on how many green and red days it appears, the share of all green days and of all red days that have it, and the net P&L of those days, plus the tags most tilted toward green days and toward red days (with 3+ days). A day has a tag when its day journal or any of its trades has it.
@@ -180,7 +180,7 @@ Settings has a sidebar of topics grouped into Trading, Journal, Stats and Data; 
   - **Default fee per contract**, used only when the export has no commission.
 - **Contracts:** point value and tick size per product root. Changing a point value recalculates P&L.
 - **Playbooks:** each has a name, a description (when to take it, entry, stop, targets) and a checklist ticked on every trade that uses it. Add, rename, reorder and remove checklist items; items already ticked on past trades stay there. Archive a playbook to hide it from the picker without touching old trades.
-- **Grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day.
+- **Grades, level names, tags:** rename, archive, reorder, recolor or merge. Renaming or merging a tag updates every trade and day. Tags are listed as **trade tags** and **day tags**: a tag is one or the other, so the same name can exist as both (merging works only within a kind). Categories are shared by both kinds.
 - **Day checklist:** the items ticked on each day's journal entry, e.g. your pre-market routine. It starts with five common items. Removing an item keeps it on the past days where it was ticked.
 - **Storage:** whether the browser granted persistent storage.
 - **Backup:** see below.
@@ -278,7 +278,8 @@ samples/    Your own Tradovate, IBKR and TradingView exports for the tests (git-
 - **Schema changes:** the database schema is versioned in `src/db/schema.ts`.
   - Never edit an existing version. Add the next one, with an upgrade step if data needs converting.
   - Version 4 is the first layout kept. Databases from earlier versions (sample data only) are emptied and reseeded once when opened. Backups and Drive sync data from earlier versions are refused: delete the Drive data in Settings → Danger zone and sync again.
-  - Backups and sync data must come from the same schema version as the app.
+  - Version 5 makes every tag a trade tag or a day tag (`src/domain/tagKinds.ts`): a tag used only on days becomes a day tag, any other a trade tag, and a tag used on both trades and days stays a trade tag while its days get a day tag of the same name. Version 4 databases, backups and Drive sync data are converted this way when opened or read.
+  - Backups and sync data from a newer version than the app are refused.
 - **Broker format changes:** if Tradovate, IBKR or TradingView renames a column, fix it in `src/import/tradovateColumns.ts`, `src/import/ibkrColumns.ts` or `TRADINGVIEW_TRADES_COLUMNS` in `src/import/parseTradingViewTrades.ts`.
 
 ## Not built yet

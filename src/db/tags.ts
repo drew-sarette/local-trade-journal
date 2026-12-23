@@ -1,13 +1,16 @@
 /**
  * Tags and tag categories.
  *
+ * Every tag is a trade tag or a day tag (Tag.kind). Names are unique within a kind and
+ * category, so "tired" can be both a trade tag and a day tag. Categories are shared.
+ *
  * Trades (tradeJournals.tagIds) and days (days.tagIds) store tag *ids*, so renaming or
  * recoloring a tag shows up everywhere without touching them. Merging and deleting do
  * rewrite those lists, inside one transaction.
  */
 import { newBase, nowIso } from '../domain/ids';
 import { colorForName, parseTagInput, sameName } from '../domain/tags';
-import type { Tag, TagCategory } from '../domain/types';
+import type { Tag, TagCategory, TagKind } from '../domain/types';
 import type { JournalDB } from './schema';
 
 const aliveTags = async (db: JournalDB) => (await db.tags.toArray()).filter((t) => !t.deleted);
@@ -23,18 +26,18 @@ async function findOrCreateCategory(db: JournalDB, name: string): Promise<TagCat
 }
 
 /**
- * Turn typed text ("mistake: chased" or "fomo") into a tag id, creating the tag
- * (and its category) if needed.
+ * Turn typed text ("mistake: chased" or "fomo") into the id of a tag of that kind, creating
+ * the tag (and its category) if needed.
  */
-export async function findOrCreateTag(db: JournalDB, text: string): Promise<string> {
+export async function findOrCreateTag(db: JournalDB, text: string, kind: TagKind): Promise<string> {
   const parsed = parseTagInput(text);
   if (!parsed) throw new Error('Tag cannot be empty.');
   return db.transaction('rw', db.tags, db.tagCategories, async () => {
     const category = parsed.category ? await findOrCreateCategory(db, parsed.category) : null;
     const categoryId = category?.id ?? null;
-    const existing = (await aliveTags(db)).find((t) => t.categoryId === categoryId && sameName(t.name, parsed.name));
+    const existing = (await aliveTags(db)).find((t) => t.kind === kind && t.categoryId === categoryId && sameName(t.name, parsed.name));
     if (existing) return existing.id;
-    const tag: Tag = { ...newBase(), name: parsed.name, categoryId, color: category?.color ?? colorForName(parsed.name) };
+    const tag: Tag = { ...newBase(), name: parsed.name, kind, categoryId, color: category?.color ?? colorForName(parsed.name) };
     await db.tags.add(tag);
     return tag.id;
   });
@@ -46,7 +49,9 @@ export async function renameTag(db: JournalDB, id: string, text: string): Promis
   if (!parsed) throw new Error('Tag cannot be empty.');
   await db.transaction('rw', db.tags, db.tagCategories, async () => {
     const categoryId = parsed.category ? (await findOrCreateCategory(db, parsed.category)).id : null;
-    const clash = (await aliveTags(db)).find((t) => t.id !== id && t.categoryId === categoryId && sameName(t.name, parsed.name));
+    const all = await aliveTags(db);
+    const kind = all.find((t) => t.id === id)?.kind;
+    const clash = all.find((t) => t.id !== id && t.kind === kind && t.categoryId === categoryId && sameName(t.name, parsed.name));
     if (clash) throw new Error(`A tag named "${text.trim()}" already exists. Use Merge to combine them.`);
     await db.tags.update(id, { name: parsed.name, categoryId, updatedAt: nowIso() });
   });
@@ -66,10 +71,12 @@ async function rewriteTagRefs(db: JournalDB, fromId: string, toId: string | null
   await db.days.bulkPut(days.map((d) => ({ ...d, tagIds: swap(d.tagIds), updatedAt: now })));
 }
 
-/** Merge `sourceId` into `targetId`: everything tagged with the source gets the target instead. */
+/** Merge `sourceId` into `targetId`, of the same kind: everything tagged with the source gets the target instead. */
 export async function mergeTags(db: JournalDB, sourceId: string, targetId: string): Promise<void> {
   if (sourceId === targetId) return;
   await db.transaction('rw', db.tags, db.tradeJournals, db.days, async () => {
+    const [source, target] = await Promise.all([db.tags.get(sourceId), db.tags.get(targetId)]);
+    if (source?.kind !== target?.kind) throw new Error('A trade tag and a day tag can’t be merged.');
     await rewriteTagRefs(db, sourceId, targetId);
     await db.tags.update(sourceId, { deleted: true, updatedAt: nowIso() });
   });
@@ -129,7 +136,7 @@ export async function deleteCategory(db: JournalDB, id: string): Promise<void> {
     const now = nowIso();
     const all = await aliveTags(db);
     for (const tag of all.filter((t) => t.categoryId === id)) {
-      const twin = all.find((t) => t.categoryId === null && sameName(t.name, tag.name));
+      const twin = all.find((t) => t.kind === tag.kind && t.categoryId === null && sameName(t.name, tag.name));
       if (twin) {
         await rewriteTagRefs(db, tag.id, twin.id);
         await db.tags.update(tag.id, { deleted: true, updatedAt: now });

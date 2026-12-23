@@ -21,6 +21,10 @@ function asText(value: string): string {
 export function tradesCsv(rows: TradeRow[], data: JournalData, timeZone: string): string {
   const time = (iso: string | null) => (iso ? formatInZone(iso, timeZone, 'yyyy-MM-dd HH:mm:ss') : '');
   const names = (ids: string[], name: (id: string) => string | undefined) => asText(ids.map((id) => name(id) ?? '').filter(Boolean).join(', '));
+  const tagText = (id: string) => {
+    const t = data.tagById.get(id);
+    return t && tagLabel(t, data.categoryById);
+  };
   const columns: [string, (r: TradeRow) => string | number | null][] = [
     ['Trade date', (r) => r.trade.tradingDate],
     ['Account', (r) => asText(r.trade.account)],
@@ -49,7 +53,8 @@ export function tradesCsv(rows: TradeRow[], data: JournalData, timeZone: string)
     ['Process', (r) => (r.process === 'followed' ? 'followed' : r.process === 'broken' ? 'not followed' : '')],
     ['Skipped checklist items', (r) => asText(r.skippedItems.map((i) => i.label).join(', '))],
     ['Grade', (r) => names(r.gradeId ? [r.gradeId] : [], (id) => data.gradeById.get(id)?.label)],
-    ['Tags', (r) => names(r.tagIds, (id) => { const t = data.tagById.get(id); return t && tagLabel(t, data.categoryById); })],
+    ['Tags', (r) => names(r.ownTagIds, tagText)],
+    ['Day tags', (r) => names(r.dayTagIds, tagText)],
     ['Levels', (r) => names(r.levelNameIds, (id) => data.levelNameById.get(id)?.name)],
     ['Reviewed', (r) => (r.journal?.reviewedAt ? 'yes' : 'no')],
     ['Notes', (r) => asText(r.journal?.notes ?? '')],

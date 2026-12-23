@@ -3,7 +3,7 @@ import { instrumentOf } from '../../domain/contracts';
 import { EMPTY_FILTER, isFilterEmpty, type TradeFilter } from '../../domain/filters';
 import type { Tag } from '../../domain/types';
 import type { JournalData } from '../hooks';
-import MultiSelect from './MultiSelect';
+import MultiSelect, { type Option } from './MultiSelect';
 import { tagLabel } from './TagChip';
 
 export type HideableFilter = 'direction' | 'outcome' | 'review' | 'process' | 'playbook' | 'grade' | 'level';
@@ -14,12 +14,25 @@ interface Props {
   onChange: (f: TradeFilter) => void;
   /** Filters to leave out, e.g. the per-trade ones on the day stats page. */
   hide?: HideableFilter[];
-  /** Tags filter: its label and the tags it offers (default "Tags", every tag). Day stats offers day tags only. */
-  tagsLabel?: string;
+  /** The tags the Tags filter offers (default every tag). Day stats offers day tags only. */
   tagOptions?: Tag[];
 }
 
-export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel = 'Tags', tagOptions }: Props) {
+/**
+ * Trade tags, then day tags (a trade has its day's tags too), each by name. Headed by kind
+ * when both kinds are offered.
+ */
+export function tagFilterOptions(tags: Tag[], data: Pick<JournalData, 'categoryById'>): Option[] {
+  const both = new Set(tags.map((t) => t.kind)).size > 1;
+  return (['trade', 'day'] as const).flatMap((kind) =>
+    tags
+      .filter((t) => t.kind === kind)
+      .map((t) => ({ value: t.id, label: tagLabel(t, data.categoryById), group: both ? (kind === 'trade' ? 'Trade tags' : 'Day tags') : undefined }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  );
+}
+
+export default function FilterBar({ data, filter, onChange, hide = [], tagOptions = data.tags }: Props) {
   const set = <K extends keyof TradeFilter>(key: K, value: TradeFilter[K]) => onChange({ ...filter, [key]: value });
 
   // Only offer contracts that actually have trades (accounts are chosen in the top bar).
@@ -105,10 +118,8 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagsLabel
         />
       )}
       <MultiSelect
-        label={tagsLabel}
-        options={(tagOptions ?? data.tags)
-          .map((t) => ({ value: t.id, label: tagLabel(t, data.categoryById) }))
-          .sort((a, b) => a.label.localeCompare(b.label))}
+        label="Tags"
+        options={tagFilterOptions(tagOptions, data)}
         selected={filter.tagIds}
         onChange={(v) => set('tagIds', v)}
       />

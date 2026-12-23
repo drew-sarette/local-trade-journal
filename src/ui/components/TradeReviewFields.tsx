@@ -47,6 +47,8 @@ interface Props {
   afterLevels?: ReactNode;
   /** Show "Saving…/Saved" by the notes (only where they save as you type). */
   notesStatus?: boolean;
+  /** The tags of the trade's day, shown with its tags: the trade has them too. */
+  dayTagIds?: string[];
 }
 
 export default function TradeReviewFields(props: Props) {
@@ -133,7 +135,7 @@ export default function TradeReviewFields(props: Props) {
 
       <label className="stack-tight">
         Tags
-        <TagInput value={values.tagIds} onChange={(tagIds) => onChange({ tagIds })} />
+        <TagInput kind="trade" value={values.tagIds} onChange={(tagIds) => onChange({ tagIds })} inherited={props.dayTagIds} />
       </label>
       <div className="stack-tight">
         <span className="field-label">Levels the trade was taken at</span>

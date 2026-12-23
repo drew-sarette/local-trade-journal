@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { JournalDB, SCHEMA_VERSION } from './schema';
+import { dayTagIdFor } from '../domain/ids';
+import { checkBackup, exportDatabase } from './backup';
 import { getSetting } from './settings';
 
 describe('schema', () => {
@@ -36,6 +38,44 @@ describe('schema', () => {
     await db.open();
     expect(await db.levelNames.count()).toBeGreaterThan(0);
     expect(await getSetting(db, 'schemaVersion')).toBe(SCHEMA_VERSION);
+    await db.delete();
+  });
+  it('a version 4 database keeps its data, with its tags sorted into trade and day tags', async () => {
+    const name = `upgrade-v4-${Math.random()}`;
+    const v4 = new Dexie(name);
+    v4.version(4).stores({ tradeJournals: 'id, playbookId, gradeId, *tagIds', days: 'id, &date, *tagIds', tags: 'id, name, categoryId', settings: 'id, &key' });
+    const base = { createdAt: 'c', updatedAt: 'u', deleted: false };
+    await v4.table('tags').bulkAdd(['fomo', 'tired', 'news'].map((id) => ({ ...base, id, name: id, categoryId: null, color: '#000' })));
+    await v4.table('tradeJournals').add({ ...base, id: 't1', tagIds: ['fomo', 'news'] });
+    await v4.table('days').add({ ...base, id: 'd1', date: '2026-12-10', tagIds: ['tired', 'news'] });
+    await v4.table('settings').add({ ...base, id: 's1', key: 'schemaVersion', value: 4 });
+    v4.close();
+
+    const db = new JournalDB(name);
+    await db.open();
+    expect(db.verno).toBe(SCHEMA_VERSION);
+    expect((await db.tags.get('fomo'))?.kind).toBe('trade');
+    expect((await db.tags.get('tired'))?.kind).toBe('day');
+    expect((await db.tags.get('news'))?.kind).toBe('trade');
+    expect((await db.tags.get(dayTagIdFor('news')))?.kind).toBe('day');
+    expect((await db.days.get('d1'))?.tagIds).toEqual(['tired', dayTagIdFor('news')]);
+    expect((await db.tradeJournals.get('t1'))?.tagIds).toEqual(['fomo', 'news']);
+    expect(await getSetting(db, 'schemaVersion')).toBe(SCHEMA_VERSION);
+    await db.delete();
+  });
+
+  it('a version 4 backup is read with its tags sorted', async () => {
+    const db = new JournalDB(`backup-v4-${Math.random()}`);
+    await db.open();
+    const file = await exportDatabase(db);
+    const base = { createdAt: 'c', updatedAt: 'u', deleted: false };
+    file.schemaVersion = 4;
+    file.tables.tags = [{ ...base, id: 'tired', name: 'tired', categoryId: null, color: '#000' }];
+    file.tables.days = [{ ...base, id: 'd1', date: '2026-12-10', tagIds: ['tired'] }];
+    const check = checkBackup(db, JSON.stringify(file));
+    expect(check.backup.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(check.backup.tables.tags[0]).toMatchObject({ id: 'tired', kind: 'day' });
+    expect(() => checkBackup(db, JSON.stringify({ ...file, schemaVersion: 3 }))).toThrow('older version');
     await db.delete();
   });
 });

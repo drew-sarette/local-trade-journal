@@ -548,6 +548,25 @@ code {
 .tag-manager {
   grid-column: 1 / -1;
 }
+.tag-kind + .tag-kind {
+  margin-top: 12px;
+}
+.tag-kind h3 {
+  margin: 0;
+}
+/* A trade's day tags in its tag box: from the day journal, not removable here. */
+.taginput-chip.inherited,
+.inherited-tag {
+  opacity: 0.6;
+}
+/* Headings between trade tags and day tags in a tags filter. */
+.multiselect-group {
+  margin-top: 4px;
+  font-size: 0.8em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .tag-group {
   display: flex;
   flex-direction: column;

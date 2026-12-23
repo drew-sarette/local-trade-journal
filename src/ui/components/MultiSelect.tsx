@@ -1,12 +1,14 @@
 /**
  * A compact multi-select dropdown built on the native <details> element:
- * click the summary to open a list of checkboxes.
+ * click the summary to open a list of checkboxes. Options with a `group` get a heading
+ * where their group starts (list them group by group).
  */
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 
 export interface Option {
   value: string;
   label: string;
+  group?: string;
 }
 
 interface Props {
@@ -47,11 +49,14 @@ export default function MultiSelect({ label, options, selected, onChange, classN
       </summary>
       <div className="multiselect-menu">
         {options.length === 0 && <div className="muted">None yet</div>}
-        {options.map((o) => (
-          <label key={o.value} className="row">
-            <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)} />
-            {o.label}
-          </label>
+        {options.map((o, i) => (
+          <Fragment key={o.value}>
+            {o.group && o.group !== options[i - 1]?.group && <div className="multiselect-group muted">{o.group}</div>}
+            <label className="row">
+              <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)} />
+              {o.label}
+            </label>
+          </Fragment>
         ))}
         {selected.length > 0 && (
           <button type="button" className="link" onClick={() => onChange([])}>

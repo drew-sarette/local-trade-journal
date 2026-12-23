@@ -45,8 +45,8 @@ const addDay = (date: string, tagIds: string[]) => db.days.put({ ...newBase(dayI
 
 describe('findOrCreateTag', () => {
   it('creates category + tag once, matching names in any case', async () => {
-    const a = await findOrCreateTag(db, 'mistake: chased');
-    const b = await findOrCreateTag(db, 'Mistake: CHASED');
+    const a = await findOrCreateTag(db, 'mistake: chased', 'trade');
+    const b = await findOrCreateTag(db, 'Mistake: CHASED', 'trade');
     expect(b).toBe(a);
     expect(await db.tagCategories.count()).toBe(1);
     const tag = await db.tags.get(a);
@@ -56,16 +56,16 @@ describe('findOrCreateTag', () => {
   });
 
   it('same name in different categories = different tags', async () => {
-    const a = await findOrCreateTag(db, 'chased');
-    const b = await findOrCreateTag(db, 'mistake: chased');
+    const a = await findOrCreateTag(db, 'chased', 'trade');
+    const b = await findOrCreateTag(db, 'mistake: chased', 'trade');
     expect(a).not.toBe(b);
   });
 });
 
 describe('rename / merge / delete', () => {
   it('rename can move a tag to another category, and refuses clashes', async () => {
-    const id = await findOrCreateTag(db, 'fomo');
-    await findOrCreateTag(db, 'emotion: greed');
+    const id = await findOrCreateTag(db, 'fomo', 'trade');
+    await findOrCreateTag(db, 'emotion: greed', 'trade');
     await renameTag(db, id, 'emotion: FOMO');
     const tag = await db.tags.get(id);
     expect(tag?.name).toBe('FOMO');
@@ -74,9 +74,9 @@ describe('rename / merge / delete', () => {
   });
 
   it('merge rewrites trades and days without duplicates', async () => {
-    const fomo = await findOrCreateTag(db, 'fomo');
-    const fomo2 = await findOrCreateTag(db, 'emotion: FOMO');
-    const other = await findOrCreateTag(db, 'trend day');
+    const fomo = await findOrCreateTag(db, 'fomo', 'trade');
+    const fomo2 = await findOrCreateTag(db, 'emotion: FOMO', 'trade');
+    const other = await findOrCreateTag(db, 'trend day', 'trade');
     await updateJournal(db, 't1', { tagIds: [fomo, other] });
     await updateJournal(db, 't2', { tagIds: [fomo, fomo2] });
     await addDay('2026-12-08', [fomo]);
@@ -90,8 +90,8 @@ describe('rename / merge / delete', () => {
   });
 
   it('delete removes the tag from trades and days', async () => {
-    const a = await findOrCreateTag(db, 'a');
-    const b = await findOrCreateTag(db, 'b');
+    const a = await findOrCreateTag(db, 'a', 'trade');
+    const b = await findOrCreateTag(db, 'b', 'trade');
     await updateJournal(db, 't1', { tagIds: [a, b] });
     await addDay('2026-12-08', [a]);
     await deleteTag(db, a);
@@ -100,7 +100,7 @@ describe('rename / merge / delete', () => {
   });
 
   it('usage counts trades and days', async () => {
-    const a = await findOrCreateTag(db, 'a');
+    const a = await findOrCreateTag(db, 'a', 'trade');
     await db.trades.put({ id: 't1', deleted: false } as never);
     await updateJournal(db, 't1', { tagIds: [a] });
     await updateJournal(db, 'gone-trade', { tagIds: [a] }); // no live trade: not counted
@@ -111,8 +111,8 @@ describe('rename / merge / delete', () => {
 
 describe('categories', () => {
   it('recolor applies to all tags in the category', async () => {
-    const a = await findOrCreateTag(db, 'mistake: a');
-    const b = await findOrCreateTag(db, 'mistake: b');
+    const a = await findOrCreateTag(db, 'mistake: a', 'trade');
+    const b = await findOrCreateTag(db, 'mistake: b', 'trade');
     const catId = (await db.tags.get(a))!.categoryId!;
     await recolorCategory(db, catId, '#000000');
     expect((await db.tags.get(a))?.color).toBe('#000000');
@@ -120,8 +120,8 @@ describe('categories', () => {
   });
 
   it('rename refuses ":" and duplicates', async () => {
-    const a = await findOrCreateTag(db, 'mistake: a');
-    await findOrCreateTag(db, 'emotion: b');
+    const a = await findOrCreateTag(db, 'mistake: a', 'trade');
+    await findOrCreateTag(db, 'emotion: b', 'trade');
     const catId = (await db.tags.get(a))!.categoryId!;
     await expect(renameCategory(db, catId, 'x:y')).rejects.toThrow();
     await expect(renameCategory(db, catId, 'EMOTION')).rejects.toThrow('already exists');
@@ -130,9 +130,9 @@ describe('categories', () => {
   });
 
   it('delete makes tags uncategorized, merging with same-named uncategorized tags', async () => {
-    const plain = await findOrCreateTag(db, 'chased');
-    const inCat = await findOrCreateTag(db, 'mistake: chased');
-    const solo = await findOrCreateTag(db, 'mistake: late');
+    const plain = await findOrCreateTag(db, 'chased', 'trade');
+    const inCat = await findOrCreateTag(db, 'mistake: chased', 'trade');
+    const solo = await findOrCreateTag(db, 'mistake: late', 'trade');
     await updateJournal(db, 't1', { tagIds: [inCat, solo] });
     const catId = (await db.tags.get(inCat))!.categoryId!;
 
@@ -141,5 +141,35 @@ describe('categories', () => {
     expect(await tagsOf('t1')).toEqual([plain, solo]);
     expect((await db.tags.get(solo))?.categoryId).toBeNull();
     expect((await db.tags.get(inCat))?.deleted).toBe(true);
+  });
+});
+
+describe('trade tags and day tags', () => {
+  it('the same name is a different tag in each kind', async () => {
+    const trade = await findOrCreateTag(db, 'tired', 'trade');
+    const day = await findOrCreateTag(db, 'Tired', 'day');
+    expect(day).not.toBe(trade);
+    expect((await db.tags.get(day))?.kind).toBe('day');
+    expect(await findOrCreateTag(db, 'tired', 'day')).toBe(day);
+  });
+
+  it('rename only clashes within the kind', async () => {
+    await findOrCreateTag(db, 'tired', 'trade');
+    const day = await findOrCreateTag(db, 'sleepy', 'day');
+    await renameTag(db, day, 'tired');
+    expect((await db.tags.get(day))?.name).toBe('tired');
+  });
+
+  it('a trade tag and a day tag cannot be merged', async () => {
+    const trade = await findOrCreateTag(db, 'a', 'trade');
+    const day = await findOrCreateTag(db, 'b', 'day');
+    await expect(mergeTags(db, trade, day)).rejects.toThrow('can’t be merged');
+  });
+
+  it('deleting a category merges a tag only with an uncategorized tag of its kind', async () => {
+    await findOrCreateTag(db, 'tired', 'trade');
+    const inCat = await findOrCreateTag(db, 'sleep: tired', 'day');
+    await deleteCategory(db, (await db.tags.get(inCat))!.categoryId!);
+    expect(await db.tags.get(inCat)).toMatchObject({ deleted: false, categoryId: null, kind: 'day' });
   });
 });

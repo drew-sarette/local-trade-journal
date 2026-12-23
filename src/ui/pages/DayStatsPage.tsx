@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 import { Link } from 'react-router';
-import { dailyResults, daySummary, dayStreaks, filterByDayTags } from '../../domain/dayStats';
+import { dailyResults, daySummary, dayStreaks } from '../../domain/dayStats';
 import { applyFilter, filterToParams, type TradeFilter } from '../../domain/filters';
 import Breadcrumbs from '../components/Breadcrumbs';
 import MenuLink from '../components/MenuLink';
@@ -32,28 +32,37 @@ export default function DayStatsPage() {
   const calc = useMemo(() => {
     if (!data || !dayTags) return null;
     // Per-trade filters would count only part of a day's trades (and winners/losers would make every day green or red).
-    const dayFilter: TradeFilter = { ...filter, direction: null, outcome: null, review: null, process: null, playbookIds: [], gradeIds: [], levelNameIds: [] };
-    // Tags here pick days by their day-journal tags, so the trades are picked without them...
-    const tradeFilter: TradeFilter = { ...dayFilter, tagIds: [], tagMode: 'any' };
-    const rows = applyFilter(data.rows, tradeFilter, unit);
-    // ...and the days with them.
-    const days = filterByDayTags(dailyResults(rows, unit, dayTags), dayTags, dayFilter.tagIds, dayFilter.tagMode);
-    // Offer only tags used in a day journal (and any already selected).
-    const usedOnDays = new Set([...dayTags.values()].flat().concat(dayFilter.tagIds));
-    const dayTagOptions = data.tags.filter((t) => usedOnDays.has(t.id));
-    return { dayFilter, tradeFilter, days, dayTagOptions, s: daySummary(days), streak: dayStreaks(days) };
+    // Only day tags pick days (a trade tag would pick part of a day's trades), and trades
+    // have their day's tags, so filtering the trades by them picks whole days.
+    const dayTagOptions = data.tags.filter((t) => t.kind === 'day');
+    const isDayTag = new Set(dayTagOptions.map((t) => t.id));
+    const tagIds = filter.tagIds.filter((id) => isDayTag.has(id));
+    const dayFilter: TradeFilter = {
+      ...filter,
+      direction: null,
+      outcome: null,
+      review: null,
+      process: null,
+      playbookIds: [],
+      gradeIds: [],
+      levelNameIds: [],
+      tagIds,
+      tagMode: tagIds.length ? filter.tagMode : 'any',
+    };
+    const days = dailyResults(applyFilter(data.rows, dayFilter, unit), unit, dayTags);
+    return { dayFilter, days, dayTagOptions, s: daySummary(days), streak: dayStreaks(days) };
   }, [data, dayTags, filter, unit]);
 
   if (!data || !calc) return <p className="muted">Loading…</p>;
-  const { dayFilter, tradeFilter, days, dayTagOptions, s, streak } = calc;
+  const { dayFilter, days, dayTagOptions, s, streak } = calc;
 
   return (
     <StatsLayout
       title="Day stats"
       unit={unit}
       above={<Breadcrumbs />}
-      links={<MenuLink to={`/stats?${filterToParams(tradeFilter).toString()}`} sameFilters />}
-      sidebar={<FilterBar data={data} filter={dayFilter} onChange={setFilter} hide={DAY_HIDDEN_FILTERS} tagsLabel="Day tags" tagOptions={dayTagOptions} />}
+      links={<MenuLink to={`/stats?${filterToParams(dayFilter).toString()}`} sameFilters />}
+      sidebar={<FilterBar data={data} filter={dayFilter} onChange={setFilter} hide={DAY_HIDDEN_FILTERS} tagOptions={dayTagOptions} />}
       footnote="Only closed trades are counted. Hover or tap ⓘ for what a number means."
     >
       {days.length === 0 ? (
@@ -119,7 +128,7 @@ export default function DayStatsPage() {
             />
           </div>
 
-          <DayOverTime days={days} unit={unit} filter={tradeFilter} />
+          <DayOverTime days={days} unit={unit} filter={dayFilter} />
           <DayTagsOnDays data={data} days={days} unit={unit} />
         </>
       )}

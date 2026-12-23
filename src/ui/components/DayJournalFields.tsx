@@ -22,7 +22,7 @@ export default function DayJournalFields({ date, day, rows = 8 }: Props) {
       <DayChecklist date={date} day={day} />
       <label className="stack-tight">
         Day tags
-        <TagInput value={day?.tagIds ?? []} onChange={(tagIds) => updateDay(db, date, { tagIds })} />
+        <TagInput kind="day" value={day?.tagIds ?? []} onChange={(tagIds) => updateDay(db, date, { tagIds })} />
       </label>
       <label className="stack-tight">
         Notes

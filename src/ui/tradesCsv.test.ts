@@ -1,7 +1,7 @@
 import Papa from 'papaparse';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_JOURNAL } from '../db/journal';
-import { buildTradeRows } from '../domain/tradeRows';
+import { buildTradeRows, withDayTags } from '../domain/tradeRows';
 import type { Playbook, Tag, Trade, TradeJournal } from '../domain/types';
 import type { JournalData } from './hooks';
 import { tradesCsv } from './tradesCsv';
@@ -36,11 +36,14 @@ const trade = (over: Partial<Trade>): Trade =>
   }) as Trade;
 
 const playbooks = [{ ...base, id: 'p1', name: 'Breakout', archived: false, checklist: [] }] as unknown as Playbook[];
-const tags = [{ ...base, id: 'fomo', name: 'fomo', color: '#f00', categoryId: null }] as Tag[];
+const tags = [
+  { ...base, id: 'fomo', name: 'fomo', kind: 'trade', color: '#f00', categoryId: null },
+  { ...base, id: 'tired', name: 'tired', kind: 'day', color: '#00f', categoryId: null },
+] as Tag[];
 const journals: TradeJournal[] = [
   { ...base, id: 't1', ...EMPTY_JOURNAL, playbookId: 'p1', tagIds: ['fomo'], stopPrice: 20990, notes: '=1+1, "quoted"\nsecond line', reviewedAt: '2026-12-10T20:00:00.000Z' },
 ];
-const rows = buildTradeRows([trade({}), trade({ id: 't2', key: 't2', status: 'open', exitTime: null, avgExit: null, pnlPoints: null, pnlGross: null, pnlNet: null })], journals, new Map([['MNQ', 2]]), new Map(playbooks.map((p) => [p.id, p])));
+const rows = withDayTags(buildTradeRows([trade({}), trade({ id: 't2', key: 't2', status: 'open', exitTime: null, avgExit: null, pnlPoints: null, pnlGross: null, pnlNet: null })], journals, new Map([['MNQ', 2]]), new Map(playbooks.map((p) => [p.id, p]))), new Map([['2026-12-10', ['tired']]]));
 const data = {
   rows,
   playbookById: new Map(playbooks.map((p) => [p.id, p])),
@@ -67,6 +70,7 @@ describe('tradesCsv', () => {
     expect(closed['R']).toBe('0.94'); // 37.5 / (10 pts × $2 × 2)
     expect(closed['Playbook']).toBe('Breakout');
     expect(closed['Tags']).toBe('fomo');
+    expect(closed['Day tags']).toBe('tired'); // inherited from the day, in a column of their own
     expect(closed['Reviewed']).toBe('yes');
   });
 

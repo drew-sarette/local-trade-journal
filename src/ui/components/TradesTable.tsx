@@ -91,11 +91,21 @@ export function buildColumns(data: JournalData, timeZone: string, unit: Unit): C
     {
       id: 'tags',
       label: 'Tags',
-      render: (r) =>
-        r.tagIds.map((id) => {
+      // The trade's own tags, then its day's tags (faded).
+      render: (r) => [
+        ...r.ownTagIds.map((id) => {
           const tag = data.tagById.get(id);
           return tag ? <TagChip key={id} tag={tag} categoryById={data.categoryById} /> : null;
         }),
+        ...r.dayTagIds.map((id) => {
+          const tag = data.tagById.get(id);
+          return tag ? (
+            <span key={`day-${id}`} className="inherited-tag" title="Day tag: from the day journal">
+              <TagChip tag={tag} categoryById={data.categoryById} />
+            </span>
+          ) : null;
+        }),
+      ],
     },
   ];
 }

@@ -16,7 +16,7 @@ import ReviewedBox from '../components/ReviewedBox';
 import ScreenshotsEditor, { tradeFileNameHint } from '../components/ScreenshotsEditor';
 import TradeReviewFields from '../components/TradeReviewFields';
 import { formatAmount, formatDate, formatMoney, formatPrice, pnlClass } from '../format';
-import { useJournalData, useSettings, useUnit } from '../hooks';
+import { useDayIndex, useJournalData, useSettings, useUnit } from '../hooks';
 
 export default function TradeDetailPage() {
   const { id = '' } = useParams();
@@ -24,6 +24,7 @@ export default function TradeDetailPage() {
   const settings = useSettings();
   const [unit] = useUnit();
   const journalData = useJournalData(); // playbooks and grades, already loaded for the app
+  const dayIndex = useDayIndex();
   const tz = settings.displayTimeZone;
 
   // Load the trade, its journal entry, its fills and its contract spec together.
@@ -127,6 +128,7 @@ export default function TradeDetailPage() {
 
           <TradeReviewFields
             values={journal}
+            dayTagIds={dayIndex?.tagsByDate.get(trade.tradingDate)}
             position={{ ...trade, pointValue }}
             playbooks={journalData.playbooks}
             grades={journalData.grades}
