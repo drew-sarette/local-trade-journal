@@ -26,50 +26,51 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 export default function App() {
   const [unit, setUnit] = useUnit();
   return (
-    <div className="app">
-      <header className="topbar">
-        <span className="brand">Trade Journal</span>
-        <NavMenu />
-        {/* P&L and MAE/MFE unit for every page. Points = per contract, before fees. */}
-        <AccountSwitch />
-        <Segmented
-          className="unit-toggle"
-          title="Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net)"
-          options={[
-            { value: 'points', label: 'Points' },
-            { value: 'dollars', label: '$' },
-          ]}
-          value={unit}
-          onChange={setUnit}
-        />
-        <SyncIndicator />
-      </header>
-      <main className="page">
-        <JournalDataProvider>
-          <QuickActionsProvider>
-            <Suspense fallback={<p className="muted">Loading…</p>}>
-              <Routes>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/trades" element={<TradesPage />} />
-                <Route path="/trades/new" element={<LogTradePage />} />
-                <Route path="/trades/:id" element={<TradeDetailPage />} />
-                <Route path="/days" element={<DaysPage />} />
-                {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}
-                <Route path="/days/stats" element={<DayStatsPage />} />
-                <Route path="/days/:date" element={<DayPage />} />
-                <Route path="/stats" element={<StatsPage />} />
-                <Route path="/stats/coach" element={<Navigate to="/stats" replace />} />
-                <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
-                <Route path="/import" element={<ImportPage />} />
-                <Route path="/import/bars" element={<BarImportPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/settings/:topic" element={<SettingsPage />} />
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
-              </Routes>
-            </Suspense>
-          </QuickActionsProvider>
-        </JournalDataProvider>
-      </main>
-    </div>
+    // The journal data wraps the top bar too: the account switch there needs it.
+    <JournalDataProvider>
+      <div className="app">
+        <header className="topbar">
+          <span className="brand">Trade Journal</span>
+          <NavMenu />
+          <AccountSwitch />
+          {/* P&L and MAE/MFE unit for every page. Points = per contract, before fees. */}
+          <Segmented
+            className="unit-toggle"
+            title="Show P&L and MAE/MFE in points (per contract, before fees) or dollars (net)"
+            options={[
+              { value: 'points', label: 'Points' },
+              { value: 'dollars', label: '$' },
+            ]}
+            value={unit}
+            onChange={setUnit}
+          />
+          <SyncIndicator />
+        </header>
+        <main className="page">
+            <QuickActionsProvider>
+              <Suspense fallback={<p className="muted">Loading…</p>}>
+                <Routes>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/trades" element={<TradesPage />} />
+                  <Route path="/trades/new" element={<LogTradePage />} />
+                  <Route path="/trades/:id" element={<TradeDetailPage />} />
+                  <Route path="/days" element={<DaysPage />} />
+                  {/* A fixed segment wins over :date, so /days/stats is never read as a date. */}
+                  <Route path="/days/stats" element={<DayStatsPage />} />
+                  <Route path="/days/:date" element={<DayPage />} />
+                  <Route path="/stats" element={<StatsPage />} />
+                  <Route path="/stats/coach" element={<Navigate to="/stats" replace />} />
+                  <Route path="/day-stats" element={<Navigate to="/days/stats" replace />} />
+                  <Route path="/import" element={<ImportPage />} />
+                  <Route path="/import/bars" element={<BarImportPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/settings/:topic" element={<SettingsPage />} />
+                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                </Routes>
+              </Suspense>
+            </QuickActionsProvider>
+        </main>
+      </div>
+    </JournalDataProvider>
   );
 }

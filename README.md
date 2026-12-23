@@ -161,7 +161,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 - **A day:** use *Delete day…* on the day page. This deletes its notes, day tags and screenshot links. You can tick an option to delete the day's trades too.
 - **Everything:** see Settings → Danger zone.
 
-The **Account** switch in the top bar picks which accounts' trades every page shows: Dashboard, trades, days, calendar, both stats pages and the quick actions. *All* (nothing ticked) shows every account. Tick one or more to see, say, only your live account. While some accounts are hidden, the switch is highlighted. The choice is saved on this device only, so each computer or browser can watch its own accounts. Day journal entries (notes, checklist, limits) belong to the date, not an account, so they show whichever accounts are picked.
+The **Account** switch in the top bar (right side, next to *Points | $*; always shown) picks which accounts' trades every page shows: Dashboard, trades, days, calendar, both stats pages and the quick actions. *All* (nothing ticked) shows every account. Tick one or more to see, say, only your live account. While some accounts are hidden, the switch is highlighted. The choice is saved on this device only, so each computer or browser can watch its own accounts. Day journal entries (notes, checklist, limits) belong to the date, not an account, so they show whichever accounts are picked.
 
 The **Points | $** switch in the top bar changes how P&L and MAE/MFE are shown and counted:
 

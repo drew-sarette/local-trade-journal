@@ -9,15 +9,17 @@ import MultiSelect from './MultiSelect';
 export default function AccountSwitch() {
   const data = useJournalData();
   const [, setChosen] = useAccountFilter();
-  if (!data || data.accounts.length === 0) return null; // no trades yet
-  const filtered = data.accountFilter.length > 0;
+  // Always shown, even with one account or none yet (the list then says "None yet").
+  const accounts = data?.accounts ?? [];
+  const chosen = data?.accountFilter ?? [];
+  const filtered = chosen.length > 0;
   return (
     <MultiSelect
       label="Account"
       className={`account-switch ${filtered ? 'is-filtered' : ''}`}
       title={filtered ? 'Every page shows only these accounts' : 'Show only some accounts, on every page'}
-      options={data.accounts.map((a) => ({ value: a, label: a || '(no account)' }))}
-      selected={data.accountFilter}
+      options={accounts.map((a) => ({ value: a, label: a || '(no account)' }))}
+      selected={chosen}
       onChange={setChosen}
     />
   );
