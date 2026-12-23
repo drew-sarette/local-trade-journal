@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { correlationWords, linearFit, minuteOfDay, SCATTER_AXIS_BY_ID, scatterPoints } from './scatter';
+import { correlationWords, linearFit, SCATTER_AXIS_BY_ID, scatterPoints } from './scatter';
+import { minuteOfDay } from './time';
 import type { TradeRow } from './tradeRows';
 
 const row = (over: Partial<TradeRow['trade']>, r: number | null = null, stopPrice: number | null = null) =>

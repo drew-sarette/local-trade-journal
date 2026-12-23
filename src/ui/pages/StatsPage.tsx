@@ -47,7 +47,7 @@ export default function StatsPage() {
   // Cached on the data, filter and unit: changing which stats are shown, or a tab, doesn't redo them.
   const calc = useMemo(() => {
     if (!data) return null;
-    const rows = applyFilter(data.rows, filter, unit);
+    const rows = applyFilter(data.rows, filter, unit, tz);
     // Over time: equity curve, drawdown/run-up, streaks, risk ratios.
     const curve = equityCurve(rows, unit);
     const drawdown = maxDrawdown(curve);
@@ -63,7 +63,7 @@ export default function StatsPage() {
       ),
       streak: streaks(curve),
     };
-  }, [data, filter, unit]);
+  }, [data, filter, unit, tz]);
 
   // The AI coach, in the quick actions button: it gets the trades on this page.
   usePageQuickAction(

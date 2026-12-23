@@ -46,3 +46,9 @@ export function formatDuration(seconds: number | null): string {
   const rest = s % 60;
   return [h && `${h}h`, m && `${m}m`, `${rest}s`].filter(Boolean).join(' ');
 }
+
+/** Minutes since midnight in the display timezone (9:30 → 570). */
+export function minuteOfDay(isoUtc: string, timeZone: string): number {
+  const [h, m] = formatInZone(isoUtc, timeZone, 'HH:mm').split(':').map(Number);
+  return h * 60 + m;
+}

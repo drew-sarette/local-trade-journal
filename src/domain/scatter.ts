@@ -2,7 +2,7 @@
  * Scatter plots of trades on the Stats page: what each axis can show, and a straight line of
  * best fit with standard-deviation bands. Pure.
  */
-import { formatInZone } from './time';
+import { minuteOfDay } from './time';
 import { pnlIn, excursionIn, type TradeRow, type Unit } from './tradeRows';
 
 export type ScatterAxisId = 'pnl' | 'r' | 'mae' | 'mfe' | 'risk' | 'size' | 'duration' | 'entryTime' | 'date' | 'fees';
@@ -42,12 +42,6 @@ export function initialRisk(row: TradeRow, unit: Unit): number | null {
   if (stop === null) return null;
   const points = Math.abs(row.trade.avgEntry - stop);
   return unit === 'points' ? points : Math.round(points * row.pointValue * row.trade.totalQty * 100) / 100;
-}
-
-/** Minutes since midnight in the display timezone (9:30 → 570). */
-export function minuteOfDay(isoUtc: string, timeZone: string): number {
-  const [h, m] = formatInZone(isoUtc, timeZone, 'HH:mm').split(':').map(Number);
-  return h * 60 + m;
 }
 
 export interface ScatterPoint {

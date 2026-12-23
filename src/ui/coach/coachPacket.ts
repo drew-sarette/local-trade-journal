@@ -340,6 +340,8 @@ export function describeFilter(f: TradeFilter, data: JournalData): string {
   else parts.push('all dates');
   const accounts = data.accountFilter.length; // chosen in the top bar
   if (accounts) parts.push(`${accounts} selected account${accounts === 1 ? '' : 's'}`);
+  if (f.last) parts.push(`last ${f.last} trades`);
+  if (f.entryFrom || f.entryTo) parts.push(`entered ${f.entryFrom ? `from ${f.entryFrom} ` : ''}${f.entryTo ? `before ${f.entryTo}` : ''}`.trim());
   if (f.instruments.length) parts.push(f.instruments.join(', '));
   if (f.direction) parts.push(`${f.direction} only`);
   if (f.outcome) parts.push(f.outcome === 'win' ? 'winners only' : 'losers only');

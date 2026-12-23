@@ -273,6 +273,27 @@ fieldset.card {
 .spread {
   justify-content: space-between;
 }
+/* "Last [N] trades": a short number box between the words. */
+.filter-last input {
+  width: 5.5em;
+}
+
+/* The entry time filter: a From and a To under one small heading. */
+.filter-time {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.filter-time label {
+  justify-content: space-between;
+}
+.filter-time legend {
+  padding: 0;
+  margin-bottom: 2px;
+}
+
 .filterbar {
   display: flex;
   flex-wrap: wrap;

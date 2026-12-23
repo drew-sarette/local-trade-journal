@@ -4,11 +4,20 @@
  */
 import { instrumentOf } from './contracts';
 import type { Direction } from './types';
+import { minuteOfDay } from './time';
 import { pnlIn, type TradeRow, type Unit } from './tradeRows';
 
 export interface TradeFilter {
   from: string | null; // "YYYY-MM-DD", inclusive
   to: string | null; // "YYYY-MM-DD", inclusive
+  /**
+   * Entry time of day, "HH:mm" in the display timezone: entered at or after entryFrom and before
+   * entryTo. A From later than To wraps past midnight (17:00 to 08:00 = the overnight session).
+   */
+  entryFrom: string | null;
+  entryTo: string | null;
+  /** Only the N most recent trades (by entry time) of those matching the other filters; null = all. */
+  last: number | null;
   instruments: string[]; // e.g. ["NQ"], which covers NQ, MNQ and NNQ (see instrumentOf); empty = all
   direction: Direction | null;
   playbookIds: string[];
@@ -37,6 +46,9 @@ export function selectAccounts(rows: TradeRow[], chosen: string[]): { rows: Trad
 export const EMPTY_FILTER: TradeFilter = {
   from: null,
   to: null,
+  entryFrom: null,
+  entryTo: null,
+  last: null,
   instruments: [],
   direction: null,
   playbookIds: [],
@@ -49,13 +61,34 @@ export const EMPTY_FILTER: TradeFilter = {
   process: null,
 };
 
-/** Filter rows. Winners/losers are judged in `unit` (points before fees, or net dollars). */
-export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'dollars'): TradeRow[] {
-  return rows.filter((row) => {
+/** "09:30" → 570, or null if it isn't a time. */
+export function parseClock(text: string | null): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(text ?? '');
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** Whether a minute of the day is in [from, to), wrapping past midnight when from > to. A missing end is open. */
+export function inTimeWindow(minute: number, from: number | null, to: number | null): boolean {
+  if (from !== null && to !== null && from > to) return minute >= from || minute < to;
+  return (from === null || minute >= from) && (to === null || minute < to);
+}
+
+/**
+ * Filter rows. Winners/losers are judged in `unit` (points before fees, or net dollars).
+ * The entry time filter needs the display timezone (refused without it, rather than guessed).
+ */
+export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'dollars', timeZone?: string): TradeRow[] {
+  const entryFrom = parseClock(f.entryFrom);
+  const entryTo = parseClock(f.entryTo);
+  const byTime = entryFrom !== null || entryTo !== null;
+  if (byTime && !timeZone) throw new Error('The entry time filter needs the display timezone.');
+  const matching = rows.filter((row) => {
     const pnl = pnlIn(row, unit);
     const t = row.trade;
     if (f.from && t.tradingDate < f.from) return false;
     if (f.to && t.tradingDate > f.to) return false;
+    if (byTime && !inTimeWindow(minuteOfDay(t.entryTime, timeZone!), entryFrom, entryTo)) return false;
     if (f.instruments.length && !f.instruments.includes(instrumentOf(t.root))) return false;
     if (f.direction && t.direction !== f.direction) return false;
     if (f.playbookIds.length && !(row.playbookId && f.playbookIds.includes(row.playbookId))) return false;
@@ -71,6 +104,21 @@ export function applyFilter(rows: TradeRow[], f: TradeFilter, unit: Unit = 'doll
     if (f.process && (row.process ?? 'unrated') !== f.process) return false;
     return true;
   });
+  return f.last ? lastTrades(matching, f.last) : matching;
+}
+
+/** The `n` most recent rows by entry time, in their original order. */
+function lastTrades(rows: TradeRow[], n: number): TradeRow[] {
+  if (rows.length <= n) return rows;
+  const keep = new Set([...rows].sort((a, b) => b.trade.entryTime.localeCompare(a.trade.entryTime) || b.trade.id.localeCompare(a.trade.id)).slice(0, n));
+  return rows.filter((r) => keep.has(r));
+}
+
+/** A whole number of trades ≥ 1, or null. */
+export function parseLast(text: string | null): number | null {
+  if (!text || !/^\d+$/.test(text.trim())) return null;
+  const n = Number(text);
+  return n >= 1 ? n : null;
 }
 
 // ---------- URL query string ----------
@@ -88,6 +136,9 @@ export function filterToParams(f: TradeFilter, params = new URLSearchParams()): 
   const set = (key: string, value: string | null) => (value ? params.set(key, value) : params.delete(key));
   set('from', f.from);
   set('to', f.to);
+  set('entryFrom', f.entryFrom);
+  set('entryTo', f.entryTo);
+  set('last', f.last ? String(f.last) : null);
   set('dir', f.direction);
   set('outcome', f.outcome);
   set('review', f.review);
@@ -106,9 +157,13 @@ export function paramsToFilter(params: URLSearchParams): TradeFilter {
     return allowed.includes(v as T) ? (v as T) : null;
   };
   const date = (key: string) => (/^\d{4}-\d{2}-\d{2}$/.test(params.get(key) ?? '') ? params.get(key) : null);
+  const clock = (key: string) => (parseClock(params.get(key)) !== null ? params.get(key) : null);
   return {
     from: date('from'),
     to: date('to'),
+    entryFrom: clock('entryFrom'),
+    entryTo: clock('entryTo'),
+    last: parseLast(params.get('last')),
     instruments: list(LIST_PARAMS.instruments),
     direction: oneOf('dir', ['long', 'short'] as const),
     playbookIds: list(LIST_PARAMS.playbookIds),

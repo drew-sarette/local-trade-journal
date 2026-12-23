@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilter, EMPTY_FILTER, filterToParams, isFilterEmpty, paramsToFilter, sortRows, type TradeFilter } from './filters';
+import { applyFilter, parseLast, EMPTY_FILTER, filterToParams, inTimeWindow, isFilterEmpty, paramsToFilter, sortRows, type TradeFilter } from './filters';
 import { buildTradeRows, rMultiple } from './tradeRows';
 import { EMPTY_JOURNAL } from '../db/journal';
 import type { Trade, TradeJournal } from './types';
@@ -104,6 +104,9 @@ describe('filter ⇄ URL', () => {
     const f: TradeFilter = {
       from: '2026-12-01',
       to: '2026-12-31',
+      entryFrom: '17:00',
+      entryTo: '08:30',
+      last: 50,
       instruments: ['NQ', 'ES'],
       direction: 'long',
       playbookIds: ['s'],
@@ -144,5 +147,52 @@ describe('sortRows', () => {
 
   it('sorts strings, ties newest first', () => {
     expect(order((r) => r.trade.root, 'asc')).toEqual(['t2', 't4', 't3', 't1']);
+  });
+});
+
+describe('entry time filter', () => {
+  // Entries at 8:15, 9:30, 9:59, 10:00 and 18:00 Chicago time (UTC−6 in December).
+  const at = (id: string, utc: string) => trade(id, { entryTime: `2026-12-08T${utc}:00.000Z` });
+  const rows = buildTradeRows([at('a', '14:15'), at('b', '15:30'), at('c', '15:59'), at('d', '16:00'), at('e', '00:00')], [], new Map([['NQ', 20]]));
+  const ids = (entryFrom: string | null, entryTo: string | null) =>
+    applyFilter(rows, { ...EMPTY_FILTER, entryFrom, entryTo }, 'dollars', 'America/Chicago')
+      .map((r) => r.trade.id)
+      .sort();
+
+  it('keeps trades entered from From up to (not including) To, in the display timezone', () => {
+    expect(ids('09:30', '10:00')).toEqual(['b', 'c']);
+    expect(ids('09:30', null)).toEqual(['b', 'c', 'd', 'e']);
+    expect(ids(null, '09:30')).toEqual(['a']);
+  });
+
+  it('a From later than To runs past midnight (the overnight session)', () => {
+    expect(ids('17:00', '08:30')).toEqual(['a', 'e']);
+    expect(inTimeWindow(23 * 60, 17 * 60, 8 * 60)).toBe(true);
+    expect(inTimeWindow(12 * 60, 17 * 60, 8 * 60)).toBe(false);
+  });
+
+  it('needs the timezone, and ignores a malformed time in the address', () => {
+    expect(() => applyFilter(rows, { ...EMPTY_FILTER, entryFrom: '09:30' })).toThrow('timezone');
+    expect(paramsToFilter(new URLSearchParams('entryFrom=25:00&entryTo=9:30'))).toMatchObject({ entryFrom: null, entryTo: '9:30' });
+  });
+});
+
+describe('last N trades', () => {
+  const at = (id: string, day: string, root = 'NQ') => trade(id, { entryTime: `2026-12-${day}T15:00:00.000Z`, tradingDate: `2026-12-${day}`, root });
+  const rows = buildTradeRows([at('a', '01'), at('b', '03', 'ES'), at('c', '02'), at('d', '04'), at('e', '05', 'ES')], [], new Map([['NQ', 20], ['ES', 50]]));
+  const ids = (f: Partial<TradeFilter>) => applyFilter(rows, { ...EMPTY_FILTER, ...f }).map((r) => r.trade.id);
+
+  it('keeps the most recent N, in the original order', () => {
+    expect(ids({ last: 2 })).toEqual(['d', 'e']);
+    expect(ids({ last: 10 })).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('counts among the trades matching the other filters', () => {
+    expect(ids({ last: 2, instruments: ['NQ'] })).toEqual(['c', 'd']);
+    expect(ids({ last: 2, to: '2026-12-03' })).toEqual(['b', 'c']);
+  });
+
+  it('reads only whole numbers from 1', () => {
+    expect([parseLast('20'), parseLast('0'), parseLast('2.5'), parseLast('-3'), parseLast('')]).toEqual([20, null, null, null, null]);
   });
 });

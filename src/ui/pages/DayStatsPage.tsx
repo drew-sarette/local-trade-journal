@@ -20,7 +20,7 @@ import { useDayIndex, useJournalData, useTradeFilter, useUnit } from '../hooks';
 import { amount, pct } from '../statFormat';
 
 /** Per-trade filters: a day is all its trades, so these are not offered on day stats. */
-const DAY_HIDDEN_FILTERS: HideableFilter[] = ['direction', 'outcome', 'review', 'process', 'playbook', 'grade', 'level'];
+const DAY_HIDDEN_FILTERS: HideableFilter[] = ['last', 'entryTime', 'direction', 'outcome', 'review', 'process', 'playbook', 'grade', 'level'];
 
 export default function DayStatsPage() {
   const data = useJournalData();
@@ -39,6 +39,9 @@ export default function DayStatsPage() {
     const tagIds = filter.tagIds.filter((id) => isDayTag.has(id));
     const dayFilter: TradeFilter = {
       ...filter,
+      entryFrom: null,
+      entryTo: null,
+      last: null,
       direction: null,
       outcome: null,
       review: null,

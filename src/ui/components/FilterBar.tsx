@@ -1,13 +1,13 @@
 /** The trade filter controls. Used by the trades list and the stats page. */
 import { instrumentOf } from '../../domain/contracts';
-import { EMPTY_FILTER, isFilterEmpty, type TradeFilter } from '../../domain/filters';
+import { EMPTY_FILTER, isFilterEmpty, parseLast, type TradeFilter } from '../../domain/filters';
 import { levelsByGroup } from '../../domain/levelOrder';
 import type { Tag } from '../../domain/types';
-import type { JournalData } from '../hooks';
+import { useSettings, type JournalData } from '../hooks';
 import MultiSelect, { type Option } from './MultiSelect';
 import { tagLabel } from './TagChip';
 
-export type HideableFilter = 'direction' | 'outcome' | 'review' | 'process' | 'playbook' | 'grade' | 'level';
+export type HideableFilter = 'last' | 'entryTime' | 'direction' | 'outcome' | 'review' | 'process' | 'playbook' | 'grade' | 'level';
 
 interface Props {
   data: JournalData;
@@ -39,6 +39,8 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagOption
   // Only offer contracts that actually have trades (accounts are chosen in the top bar).
   // NQ, MNQ and NNQ are one instrument (NQ), and so on.
   const instruments = [...new Set(data.rows.map((r) => instrumentOf(r.trade.root)))].sort();
+  const timeZone = useSettings().displayTimeZone;
+  const wraps = !!filter.entryFrom && !!filter.entryTo && filter.entryFrom > filter.entryTo;
 
   return (
     <div className="filterbar">
@@ -50,6 +52,39 @@ export default function FilterBar({ data, filter, onChange, hide = [], tagOption
         To
         <input type="date" value={filter.to ?? ''} onChange={(e) => set('to', e.target.value || null)} />
       </label>
+
+      {!hide.includes('last') && (
+        <label className="row filter-last" title="Only your most recent trades (by entry time) among those matching the other filters, e.g. your last 50 NQ trades. Empty = all.">
+          Last
+          <input
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            placeholder="all"
+            value={filter.last ?? ''}
+            onChange={(e) => set('last', parseLast(e.target.value))}
+          />
+          trades
+        </label>
+      )}
+
+      {!hide.includes('entryTime') && (
+        <fieldset
+          className="filter-time"
+          title={`Time the trade was entered, in your display timezone (${timeZone}). From is included, To isn't: 09:30 to 10:00 is the first half hour. A From later than To runs past midnight, e.g. 17:00 to 08:00 for the overnight session.`}
+        >
+          <legend className="small muted">Entry time{wraps ? ' (overnight)' : ''}</legend>
+          <label className="row">
+            From
+            <input type="time" value={filter.entryFrom ?? ''} onChange={(e) => set('entryFrom', e.target.value || null)} />
+          </label>
+          <label className="row">
+            To
+            <input type="time" value={filter.entryTo ?? ''} onChange={(e) => set('entryTo', e.target.value || null)} />
+          </label>
+        </fieldset>
+      )}
 
       <MultiSelect
         label="Instrument"

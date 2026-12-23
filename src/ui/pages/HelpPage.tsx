@@ -163,7 +163,7 @@ export default function HelpPage() {
             <strong>
               <Link to="/trades">All trades</Link>:
             </strong>{' '}
-            every trade in one sortable table. Filter by date, instrument, direction, playbook, grade, level, tags, winners or losers,
+            every trade in one sortable table. Filter by date, your last N trades, entry time (e.g. 09:30 to 10:00, or 17:00 to 08:30 overnight), instrument, direction, playbook, grade, level, tags, winners or losers,
             reviewed and process. Filters stay in the address, so you can bookmark a view. <em>Export CSV</em> downloads the list for a
             spreadsheet.
           </li>

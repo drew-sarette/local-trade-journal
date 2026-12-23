@@ -20,7 +20,7 @@ export default function TradesPage() {
   const [unit] = useUnit();
   useRememberListUrl(); // so the "Trades" breadcrumb returns to this filtered list
   // Cached: re-sorting doesn't re-filter.
-  const filtered = useMemo(() => (data ? applyFilter(data.rows, filter, unit) : []), [data, filter, unit]);
+  const filtered = useMemo(() => (data ? applyFilter(data.rows, filter, unit, settings.displayTimeZone) : []), [data, filter, unit, settings.displayTimeZone]);
 
   if (!data) return <p className="muted">Loading…</p>;
 
