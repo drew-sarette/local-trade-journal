@@ -14,6 +14,7 @@ import type { TradeRow, Unit } from '../../domain/tradeRows';
 import { buildCoachPacket, DEFAULT_COACH_OPTIONS, estimateTokens, type CoachOptions } from '../coach/coachPacket';
 import { DEFAULT_COACH_PROMPTS, type CoachPrompt } from '../coach/prompts';
 import { useDayIndex, useSettings, type JournalData } from '../hooks';
+import { downloadText } from '../download';
 
 const TRADE_LIMITS = [50, 150, 300, 1000];
 
@@ -63,12 +64,7 @@ export default function CoachPanel({ data, rows, filter, unit, tz, onClose }: Pr
   function download(prompt: CoachPrompt) {
     const { packet, today } = build(prompt);
     const slug = prompt.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'prompt';
-    const url = URL.createObjectURL(new Blob([packet.text], { type: 'text/markdown' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `coach-${slug}-${today}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadText(`coach-${slug}-${today}.md`, packet.text, 'text/markdown');
     setStatus({ kind: 'downloaded', name: prompt.name, trades: packet.closedTrades, tokens: estimateTokens(packet.text) });
   }
 

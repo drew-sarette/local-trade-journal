@@ -4,7 +4,10 @@ import { applyFilter, filterToParams } from '../../domain/filters';
 import Breadcrumbs, { useRememberListUrl } from '../components/Breadcrumbs';
 import MenuLink from '../components/MenuLink';
 import FilterBar from '../components/FilterBar';
-import TradesTable, { type SortState } from '../components/TradesTable';
+import TradesTable, { buildColumns, sortTradeRows, type SortState } from '../components/TradesTable';
+import { dateInZone } from '../../domain/time';
+import { downloadText } from '../download';
+import { tradesCsv } from '../tradesCsv';
 import { pnlIn } from '../../domain/tradeRows';
 import { formatAmount, pnlClass } from '../format';
 import { useJournalData, useSettings, useTradeFilter, useUnit, useUrlParams } from '../hooks';
@@ -51,6 +54,18 @@ export default function TradesPage() {
             <strong className={pnlClass(total)}>{formatAmount(total, unit)}</strong>
           </span>
           <MenuLink to={`/stats?${filterToParams(filter).toString()}`} sameFilters />
+          <button
+            type="button"
+            disabled={filtered.length === 0}
+            title="Download the trades in this list (filters, accounts and sort as shown) as a CSV file for a spreadsheet"
+            onClick={() => {
+              const rows = sortTradeRows(filtered, buildColumns(data, settings.displayTimeZone, unit), sort);
+              const today = dateInZone(new Date().toISOString(), settings.displayTimeZone);
+              downloadText(`trades-${today}.csv`, tradesCsv(rows, data, settings.displayTimeZone), 'text/csv');
+            }}
+          >
+            Export CSV
+          </button>
           <Link to="/trades/new" className="button">
             + Log a trade
           </Link>

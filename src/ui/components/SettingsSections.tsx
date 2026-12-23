@@ -17,6 +17,7 @@ import { browserTimeZone, dateInZone, formatInZone } from '../../domain/time';
 import { useSettings } from '../hooks';
 import { getSyncStatus, localDataReplaced } from '../../sync/syncManager';
 import { NumberField } from './fields';
+import { downloadText } from '../download';
 
 /** Run an async action, showing "Saving…" and any error message. */
 function useAction() {
@@ -233,16 +234,6 @@ const TABLE_LABELS: Record<string, string> = {
   settings: 'Settings',
 };
 
-/** Save a text file to the user's Downloads folder. */
-function downloadText(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 export function BackupSection() {
   const settings = useSettings();
   const tz = settings.displayTimeZone;
@@ -254,7 +245,7 @@ export function BackupSection() {
     setBusy(true);
     try {
       const backup = await exportDatabase(db);
-      downloadText(backupFileName(dateInZone(backup.exportedAt, tz)), JSON.stringify(backup));
+      downloadText(backupFileName(dateInZone(backup.exportedAt, tz)), JSON.stringify(backup), 'application/json');
       await setSetting(db, 'lastBackupAt', backup.exportedAt);
       setMessage({ text: 'Backup downloaded. Keep it somewhere safe (e.g. a cloud drive).', ok: true });
     } catch (e) {

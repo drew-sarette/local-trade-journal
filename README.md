@@ -97,6 +97,8 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
 - **Values you typed by hand are kept** unless you choose to replace them.
 - **Values are approximate.** A bar's high and low cover the whole bar, including the moments before your entry and after your exit, so computed values can be larger than what the trade actually experienced. The smaller the bars, the smaller that error.
 
+**Export CSV** (on All trades and To review): downloads the trades in the list as a CSV file for a spreadsheet: the current filters, the accounts picked in the top bar and the list's sort order. Each row has the account, contract, direction, size, entry and exit (times in your display timezone), P&L in points and dollars, fees, stop, R, MAE/MFE in points and dollars, playbook, process, grade, tags, levels, Reviewed and notes. Text that a spreadsheet would treat as a formula (starting with =, +, - or @) gets a leading apostrophe so it shows as typed.
+
 ### 5. Review
 
 - **Dashboard** (the start page) shows:
@@ -107,7 +109,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
   - **Recent trading days:** the last 10 days you traded, colored by P&L like the month calendar, with ✓ on reviewed days.
   - **Accounts:** each account's P&L, only when you have more than one. It always lists every account, whatever the account switch shows. Click an account to show only that account everywhere; click it again to show all.
   - When you last imported, synced and backed up, in one line at the bottom. It turns into a warning when something needs doing (no recent backup while not syncing, or a Drive sync problem).
-- **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed* and by account.
+- **Reviewed:** tick the *Reviewed* box at the top of a trade's journal or a day's journal. That is the only place to change it. Reviewed trades get a ✓ in the trades list and on the day page, and reviewed days get a ✓ in the Days list and the month calendar. The trades list can filter by *Not reviewed*; the account switch in the top bar picks the accounts.
 
 - **Breadcrumbs** at the top of a trade, a day and Day stats (for example *Days › December 2026 › Thu 12/10/26*) lead back up. *Trades* and *Days* return to the list as you left it (filters, sort, month), within the same browser tab.
 - **Trades:** a sortable table with filters for date, **instrument**, direction, playbook, grade, level, tags (any/all), winners/losers, reviewed and **process** (followed playbook, didn't, not rated yet), with a *Process* column (hover ✗ for what was skipped). Filters live in the URL, so the browser's Back button and bookmarks keep them. An **instrument** combines all sizes and expiries of a product: NQ, MNQ and NNQ are all *NQ* (likewise ES/MES, YM/MYM, RTY/M2K, CL/MCL, GC/MGC). The Instrument column still shows the exact contract you traded, such as MNQZ6.
@@ -118,7 +120,7 @@ Import your fills first. Then, in TradingView, export a chart of the contract yo
   - **Day tags** and **notes**, with *Insert template* for Plan / Execution / Lessons headings, and the *Reviewed* box.
   - **Screenshots.**
 
-  Below the entry are the day's **trades**: the trades list filtered to that date, sortable by any column (in time order to start), with *Open in Trades list* for the same list on the Trades page. Each trade keeps its own journal on its page.
+  Below the entry are the day's **trades**: the trades list filtered to that date, sortable by any column (in time order to start), with *Open in All trades* for the same list on the Trades page (with **Export CSV**). Each trade keeps its own journal on its page.
 
   Above the calendar, one line sums up all your trading days: green and red days, the average day, the longest green and red streaks and the current one.
 

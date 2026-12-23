@@ -127,6 +127,12 @@ export function ReviewedMark() {
   );
 }
 
+/** The rows in the order the table shows them for `sort` (also used by the CSV export). */
+export function sortTradeRows(rows: TradeRow[], columns: Column[], sort: SortState): TradeRow[] {
+  const column = columns.find((c) => c.id === sort.id && c.sortValue) ?? columns.find((c) => c.sortValue);
+  return column?.sortValue ? sortRows(rows, column.sortValue, sort.order) : rows;
+}
+
 /** The trades table, shared by the trades list and the day view. Click a row to open the trade. */
 export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, hide = [], emptyText }: Props) {
   const navigate = useNavigate();
@@ -134,7 +140,7 @@ export default function TradesTable({ rows, data, timeZone, unit, sort, onSort, 
   const sortColumn = sort ? (columns.find((c) => c.id === sort.id && c.sortValue) ?? columns[0]) : null;
   // Sorting is cached; it only redoes when the rows, the sort or what the columns show changes.
   const shown = useMemo(
-    () => (sort && sortColumn?.sortValue ? sortRows(rows, sortColumn.sortValue, sort.order) : rows),
+    () => (sort ? sortTradeRows(rows, columns, sort) : rows),
     // sortColumn is rebuilt each render; its id (with data, unit and timeZone) says what it sorts by.
     [rows, sortColumn?.id, sort?.order, data, unit, timeZone],
   );

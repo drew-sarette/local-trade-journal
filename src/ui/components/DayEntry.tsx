@@ -18,6 +18,7 @@ import { pnlIn, type TradeRow, type Unit } from '../../domain/tradeRows';
 import type { Day } from '../../domain/types';
 import { formatAmount, formatMoney, pnlClass } from '../format';
 import type { JournalData } from '../hooks';
+import MenuLink from './MenuLink';
 import ReviewedBox from './ReviewedBox';
 import DayJournalFields from './DayJournalFields';
 import { NumberField } from './fields';
@@ -100,9 +101,7 @@ export function DayTrades({ date, rows, data, unit, timeZone, title = 'Trades', 
         {rows.length > 0 && (
           <div className="row">
             <strong className={pnlClass(total)}>{formatAmount(total, unit)}</strong>
-            <Link to={`/trades?${filterToParams(dayFilter(date)).toString()}`} className="small">
-              Open in Trades list →
-            </Link>
+            <MenuLink to={`/trades?${filterToParams(dayFilter(date)).toString()}`} />
           </div>
         )}
       </div>
