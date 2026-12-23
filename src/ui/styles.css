@@ -832,9 +832,22 @@ button.danger:disabled {
 }
 
 /* ---------- Google Drive sync ---------- */
-.sync-indicator {
-  text-decoration: none;
+/* The top bar's sync button: plain text, until there's something to sync. */
+button.sync-indicator {
   white-space: nowrap;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+button.sync-indicator:hover:not(:disabled) {
+  border-color: var(--border);
+}
+button.sync-indicator.attention {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
 }
 
 /* A <label> (wrapping a hidden file input) or a link that looks like a button. */
@@ -2112,17 +2125,10 @@ main.page {
 }
 
 /* The top bar's "Drive: reconnect" is a button that looks like the other sync statuses. */
-button.sync-reconnect {
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-}
 .reconnect-error {
   margin-left: 6px;
 }
-.sync-reconnect + .reconnect-error {
+.sync-indicator + .reconnect-error {
   display: inline-block;
   max-width: 260px;
   overflow: hidden;

@@ -205,28 +205,24 @@ Settings has a sidebar of topics grouped into Trading, Journal, Stats and Data; 
 - **Review next trade:** the latest closed trade not marked Reviewed, with how many are left.
 - **Today's journal.** Greyed out on the Dashboard, which already shows it.
 - **Import fills.**
-- **Sync now:** needs Google Drive connected.
+- **Sync now:** needs Google Drive connected; signs in to Google again first if the sign-in expired.
 
 ## Google Drive sync and screenshot uploads
 
-This is optional. When it is on, the journal syncs between browsers and computers through your own Google Drive, in the same way [StackEdit](https://stackedit.io) does. You can also upload screenshots to Drive.
+This is optional. When it is on, the journal syncs between browsers and computers through your own Google Drive when you ask it to. You can also upload screenshots to Drive.
 
 ### How it works
 
 - **The journal lives in one file in Drive's hidden app folder.** You won't see it in My Drive. It uses the same format as a backup file.
 - **What the app can access:** only that hidden folder and the files the app creates itself (the *Trade Journal Screenshots* folder and its images). It cannot see anything else in your Drive.
-- **When it syncs:**
-  - when the app opens
-  - about 5 seconds after any change
-  - every 5 minutes
-  - when you switch back to the tab
-  - when you click **Sync now** in Settings
-
-  The top bar shows the status.
+- **When it syncs: only when you ask.** Each sync moves the whole journal, so it never runs on its own. Click **☁ Sync now** in the top bar, **Sync now** in Settings → Backup & sync, or *Sync now* in the quick actions. Connecting Google Drive also syncs once.
+  - The top bar button reads **Sync now** (highlighted) when this browser has changes not in Drive yet, or when another device has synced changes since this one last did, and **Synced** otherwise. That second check runs when the app opens and when you come back to the tab: it reads only the sync file's version number, no data.
+  - **Closing the tab** (or reloading it) with changes not synced yet makes the browser ask whether to leave. Choose to stay, then click Sync now. The browser shows its own wording ("Leave site? Changes may not be saved"), and a page can't sync while it closes, so the question is a reminder. Phones often close tabs without asking, so sync before you switch away there.
+  - **Start with a sync** on a device you haven't used for a while, so you work on the latest data. If you don't, nothing is lost: the next sync merges both sides.
 - **How it merges:** record by record. When the same record was changed on two devices, the most recent change wins. Deletions sync too. Trades themselves aren't synced: each device rebuilds them from the synced fills.
 - **Settings that sync:** timezone, default fee, the Points/$ choice and the AI coach prompts. Settings about this browser, such as the last backup date and storage status, are not synced.
-- **Sign-in expiry:** Google sign-ins in the browser last about an hour. When yours runs out, the top bar shows **Drive: reconnect**. Click it to sign in again right where you are (Google's sign-in window opens; you stay on the page). This usually needs no password. The Dashboard reminder and Settings have the same Reconnect button.
-- **Restoring a backup:** with sync connected, a restored backup is merged with the copy in Drive.
+- **Sign-in expiry:** Google sign-ins in the browser last about an hour. When yours has run out, *Sync now* first signs you in again right where you are (Google's sign-in window opens; you stay on the page), then syncs. This usually needs no password. The Dashboard reminder has a Reconnect button too.
+- **Restoring a backup:** with sync connected, a restored backup is merged with the copy in Drive on your next Sync now.
 - **Delete all data** (Settings → Danger zone), with sync connected, works one of two ways:
   - *This browser only:* this browser also disconnects from Drive, because otherwise the next sync would bring the data back. The copy in Drive is kept.
   - *Also in Google Drive:* the data in Drive is replaced by an empty copy with a "wiped" marker. Your other synced browsers and computers see the marker and delete their data on their next sync. A device connecting to Drive for the first time afterwards keeps its data and uploads it. You can also have the *Trade Journal Screenshots* folder moved to the Drive trash, where it can be restored for 30 days.
@@ -273,7 +269,7 @@ src/
             parseTradingViewTrades.ts (paper trades), TRADINGVIEW_COLUMNS in parseTradingView.ts (price bars)
   db/       Dexie (IndexedDB) schema and everything that reads or writes the database,
             including sync.ts (one sync round with Drive; merge rules in domain/syncMerge.ts)
-  sync/     Google sign-in, Drive API calls, and the background sync scheduler
+  sync/     Google sign-in, Drive API calls, and running sync when asked (syncManager.ts)
   ui/       React pages and components. JournalDataProvider.tsx loads the trades and the day
             records once for the whole app; pages read them with useJournalData / useDayIndex.
             Each page's code is downloaded the first time it is opened (App.tsx).

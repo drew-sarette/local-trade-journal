@@ -7,7 +7,7 @@
  * - Log a trade, Import (greyed out on those pages);
  * - Review next trade: the latest closed trade not marked Reviewed (greyed out when none are left);
  * - Today's journal (greyed out on today's page and on the Dashboard, which shows it);
- * - Sync now (needs Google Drive connected and signed in; greyed out while syncing).
+ * - Sync now (needs Google Drive connected; signs in again first if needed; greyed out while syncing).
  *
  * A page adds its action with usePageQuickAction(); it's removed when the page closes.
  */
@@ -15,7 +15,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Link, useLocation, useNavigate } from 'react-router';
 import { isReviewed } from '../../domain/filters';
 import { dateInZone } from '../../domain/time';
-import { syncNow } from '../../sync/syncManager';
+import { syncFromClick } from '../../sync/syncManager';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import { useJournalData, useSettings } from '../hooks';
 import { useDismiss } from '../useDismiss';
@@ -119,15 +119,9 @@ function QuickActions({ pageAction }: { pageAction: PageQuickAction | null }) {
       key: 'sync',
       icon: '↻',
       label: 'Sync now',
-      hint: sync.localChanges ? 'Changes not synced yet' : undefined,
-      onClick: () => void syncNow(),
-      disabled: !sync.connected
-        ? 'Connect Google Drive in Settings'
-        : sync.needsSignIn
-          ? 'Reconnect Google Drive in Settings'
-          : sync.syncing
-            ? 'Syncing…'
-            : undefined,
+      hint: sync.localChanges ? 'Changes not synced yet' : sync.remoteChanges ? 'Changes from another device' : undefined,
+      onClick: () => void syncFromClick().catch(() => undefined), // a failed sign-in shows in Settings
+      disabled: !sync.connected ? 'Connect Google Drive in Settings' : sync.syncing ? 'Syncing…' : undefined,
     },
   ];
 

@@ -3,10 +3,9 @@
  * Plus SyncIndicator, the small status shown in the top bar.
  */
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { formatInZone } from '../../domain/time';
 import { BUILT_IN_CLIENT_ID, getClientId, loadGoogleIdentity, setClientId } from '../../sync/googleAuth';
-import { clientIdChanged, connectDrive, disconnectDrive, reconnectDrive, syncNow } from '../../sync/syncManager';
+import { clientIdChanged, connectDrive, disconnectDrive, reconnectDrive, syncFromClick } from '../../sync/syncManager';
 import { useSyncStatus } from '../../sync/useSyncStatus';
 import { useSettings } from '../hooks';
 
@@ -43,6 +42,10 @@ export function DriveSyncSection() {
         Keeps the journal in sync between browsers and computers through a hidden app folder in your Google Drive, and lets you upload
         screenshots to a <em>Trade Journal Screenshots</em> folder. The app can only see files it created.
       </p>
+      <p className="muted small">
+        It syncs only when you click <strong>Sync now</strong> (here, in the top bar or in the quick actions). Closing the tab with
+        changes not synced yet asks you first. Sync when you start on another device too, to get what you changed elsewhere.
+      </p>
 
       {/* Only when the app was built without a client ID (see README). */}
       {!status.connected && !BUILT_IN_CLIENT_ID && (
@@ -77,17 +80,12 @@ export function DriveSyncSection() {
                 ? `Last synced ${formatInZone(status.lastSyncAt, settings.displayTimeZone, 'MM/dd HH:mm:ss')}`
                 : 'Not synced yet.'}
             {status.localChanges && !status.syncing && ' · changes waiting to sync'}
+            {status.remoteChanges && !status.syncing && ' · another device synced changes since'}
           </p>
           <div className="row">
-            {status.needsSignIn ? (
-              <button type="button" disabled={busy} onClick={() => void run(reconnectDrive)}>
-                Reconnect
-              </button>
-            ) : (
-              <button type="button" disabled={busy || status.syncing} onClick={() => void run(syncNow)}>
-                Sync now
-              </button>
-            )}
+            <button type="button" disabled={busy || status.syncing} onClick={() => void run(syncFromClick)}>
+              Sync now
+            </button>
             <button
               type="button"
               className="link"
@@ -99,7 +97,7 @@ export function DriveSyncSection() {
               Disconnect
             </button>
           </div>
-          {status.needsSignIn && <p className="small muted">Google sign-ins last about an hour. Click Reconnect to continue syncing.</p>}
+          {status.needsSignIn && <p className="small muted">Google sign-ins last about an hour, so Sync now may ask you to sign in again first.</p>}
         </>
       )}
       {status.notice && <p className="small">{status.notice}</p>}
@@ -146,21 +144,42 @@ export function ReconnectButton({ className, label = 'Reconnect' }: { className?
   );
 }
 
-/** Top-bar status: only shown once Drive is connected. Links to Settings, except Reconnect, which works in place. */
+/**
+ * Top-bar sync button: only shown once Drive is connected. Click to sync (signing in again
+ * first if the sign-in expired). Says when there's something to sync, either way.
+ */
 export function SyncIndicator() {
   const s = useSyncStatus();
+  const [error, setError] = useState<string | null>(null);
   if (!s.connected) return null;
-  if (!s.error && s.needsSignIn) return <ReconnectButton className="sync-indicator sync-reconnect small loss" label="☁ Drive: reconnect" />;
-  const [text, cls] = s.error
-    ? ['Sync error', 'loss']
-    : s.syncing
-        ? ['Syncing…', 'muted']
-        : s.localChanges
-          ? ['Not synced yet', 'muted']
-          : ['Synced', 'muted'];
+  const [text, cls, title] = s.syncing
+    ? ['Syncing…', 'muted', 'Syncing with Google Drive']
+    : s.error
+      ? ['Sync failed: retry', 'loss', s.error]
+      : s.localChanges
+        ? ['Sync now', 'attention', 'You have changes not synced to Google Drive yet']
+        : s.remoteChanges
+          ? ['Sync now', 'attention', 'Another device synced changes to Google Drive since this one last synced']
+          : ['Synced', 'muted', s.email ? `Google Drive: ${s.email}. Click to sync.` : 'Click to sync.'];
   return (
-    <Link to="/settings/backup-sync" className={`sync-indicator small ${cls}`} title={s.error ?? (s.email ? `Google Drive: ${s.email}` : undefined)}>
-      ☁ {text}
-    </Link>
+    <>
+      <button
+        type="button"
+        className={`sync-indicator small ${cls}`}
+        disabled={s.syncing}
+        title={error ?? title}
+        onClick={() => {
+          setError(null);
+          void syncFromClick().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+        }}
+      >
+        ☁ {text}
+      </button>
+      {error && (
+        <span className="loss small reconnect-error" role="alert" title={error}>
+          {error}
+        </span>
+      )}
+    </>
   );
 }

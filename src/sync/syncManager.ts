@@ -1,7 +1,10 @@
 /**
- * Runs Google Drive sync in the background, like StackEdit does:
- * - on startup (if connected), 5 seconds after you change something, every 5 minutes,
- *   and when you come back to the tab; plus "Sync now" in Settings.
+ * Google Drive sync, only when the user asks for it ("Sync now" in the top bar, Settings or
+ * the quick actions, and connecting Drive). Each round moves the whole journal, so it never
+ * runs on its own. Instead:
+ * - edits mark "changes not synced yet", and closing the tab with such changes asks first;
+ * - on startup and when you come back to the tab, a tiny check (the sync file's version
+ *   number, no data) tells whether another device has synced changes since.
  * - only one round at a time (also across browser tabs, using a Web Lock).
  *
  * Also uploads screenshot images and loads previews of private Drive images.
@@ -13,8 +16,6 @@ import { DriveApi, DriveAuthError } from './driveApi';
 import { forgetToken, getClientId, getValidToken, loadGoogleIdentity, requestToken, revokeToken } from './googleAuth';
 
 const STATE_KEY = 'tj.sync';
-const AFTER_EDIT_MS = 5_000;
-const EVERY_MS = 5 * 60_000;
 
 /** Kept in localStorage (shared by tabs, survives reloads). */
 interface StoredState extends SyncMemory {
@@ -40,6 +41,8 @@ export interface SyncStatus {
   error: string | null;
   /** Something the user should know that isn't an error (e.g. "wiped from another device"). */
   notice: string | null;
+  /** Another device synced since this one last did: Drive has changes this device doesn't. */
+  remoteChanges: boolean;
 }
 
 function load(): StoredState {
@@ -60,6 +63,7 @@ function save(patch: Partial<StoredState>): void {
 let syncing = false;
 let lastError: string | null = null;
 let notice: string | null = null;
+let remoteChanges = false;
 const listeners = new Set<() => void>();
 let snapshot = buildStatus();
 
@@ -75,6 +79,7 @@ function buildStatus(): SyncStatus {
     localChanges: s.localChanges,
     error: lastError,
     notice,
+    remoteChanges,
   };
 }
 
@@ -89,23 +94,52 @@ export function subscribeSync(listener: () => void): () => void {
 }
 export const getSyncStatus = (): SyncStatus => snapshot;
 
-// ---------- background sync ----------
+// ---------- syncing (when asked) ----------
 
 let theDb: JournalDB | null = null;
-let editTimer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | null = null;
 let again = false;
 
-/** Call once at startup. */
+/** Call once at startup. Doesn't sync: see the top of this file. */
 export function startSync(db: JournalDB): void {
   theDb = db;
   trackLocalChanges(db);
-  window.addEventListener('storage', (e) => e.key === STATE_KEY && emit()); // another tab synced
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void syncNow());
-  setInterval(() => void syncNow(), EVERY_MS);
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STATE_KEY) return;
+    emit(); // another tab synced, or changed something
+    if (remoteChanges) void checkDrive(); // maybe that tab just pulled them
+  });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void checkDrive());
+  // Closing or reloading the tab with changes Drive doesn't have: the browser asks "Leave site?".
+  // (Browsers show their own wording, and don't let a page sync while it closes.)
+  window.addEventListener('beforeunload', (e) => {
+    const state = load();
+    if (state.connected && state.localChanges) {
+      e.preventDefault();
+      e.returnValue = ''; // older browsers need this to ask
+    }
+  });
   setInterval(emit, 60_000); // notice when the sign-in expires
-  if (getClientId()) void loadGoogleIdentity().catch(() => undefined); // so "Connect" can open its popup at once
-  void syncNow();
+  if (getClientId()) void loadGoogleIdentity().catch(() => undefined); // so "Connect" and "Sync now" can open a popup at once
+  void checkDrive();
+}
+
+/**
+ * Whether another device synced since this one last did: compares the sync file's version
+ * number in Drive with the one this device last saw. Downloads no data. Quietly does
+ * nothing when it can't check (offline, signed out, never synced).
+ */
+async function checkDrive(): Promise<void> {
+  const state = load();
+  const token = getValidToken();
+  if (!state.connected || !token || !state.fileId || !navigator.onLine || syncing) return;
+  try {
+    const version = await new DriveApi(token).getVersion(state.fileId);
+    remoteChanges = version !== state.version;
+  } catch {
+    // Not worth an error: "Sync now" reports problems.
+  }
+  emit();
 }
 
 /** Mark "this device changed" on every write to synced data, except writes made by sync itself. */
@@ -127,8 +161,18 @@ function trackLocalChanges(db: JournalDB): void {
 
 function noteLocalChange(): void {
   if (!load().localChanges) save({ localChanges: true });
-  clearTimeout(editTimer);
-  editTimer = setTimeout(() => void syncNow(), AFTER_EDIT_MS);
+}
+
+/**
+ * Sync because the user clicked: first signs in again if the sign-in expired (the click
+ * allows Google's popup), then runs a round. Throws if signing in fails.
+ */
+export async function syncFromClick(): Promise<void> {
+  if (load().connected && getValidToken() === null) {
+    await requestToken(false);
+    lastError = null;
+  }
+  await syncNow();
 }
 
 /** Run a sync round now (or right after the one in progress). Never throws: errors go to the status. */
@@ -169,6 +213,7 @@ async function syncRound(): Promise<void> {
     if (result.wiped) notice = 'All data was deleted from another device ("Delete all data" in Settings), so it was deleted here too.';
     save({ ...result.memory, lastSyncAt: new Date().toISOString() });
     lastError = null;
+    remoteChanges = false;
   } catch (e) {
     if (hadChanges) save({ localChanges: true });
     if (e instanceof DriveAuthError) forgetToken();
@@ -198,11 +243,12 @@ export async function connectDrive(): Promise<void> {
   await syncNow();
 }
 
-/** After the sign-in expired. Usually no prompt. */
+/** After the sign-in expired. Usually no prompt. Doesn't sync (that's "Sync now"), only checks Drive for changes. */
 export async function reconnectDrive(): Promise<void> {
   await requestToken(false);
   lastError = null;
-  await syncNow();
+  emit();
+  await checkDrive();
 }
 
 /** Stop syncing and revoke the app's access. Local data and Drive files are kept. */
@@ -211,6 +257,7 @@ export async function disconnectDrive(): Promise<void> {
   localStorage.removeItem(STATE_KEY);
   lastError = null;
   notice = null;
+  remoteChanges = false;
   previews.forEach((url) => URL.revokeObjectURL(url));
   previews.clear();
   emit();
@@ -219,10 +266,10 @@ export async function disconnectDrive(): Promise<void> {
 /**
  * Local data was replaced wholesale (backup restored, or everything deleted). Forget the
  * remembered Drive version so the next round does a full merge instead of "no changes".
+ * Doesn't sync: the data waits for "Sync now" like any other change.
  */
 export function localDataReplaced(): void {
   save({ version: null, localChanges: true });
-  void syncNow();
 }
 
 /**
@@ -235,7 +282,6 @@ export async function wipeEverywhere(options: { trashScreenshots: boolean }): Pr
   const db = theDb;
   if (!db) throw new Error('Sync is not running.');
   const drive = new DriveApi(tokenOrThrow());
-  clearTimeout(editTimer);
   try {
     await withSyncLock(async () => {
       const state = load();
@@ -254,6 +300,7 @@ export async function wipeEverywhere(options: { trashScreenshots: boolean }): Pr
     });
     lastError = null;
     notice = null;
+    remoteChanges = false;
   } catch (e) {
     if (e instanceof DriveAuthError) forgetToken();
     throw e;
